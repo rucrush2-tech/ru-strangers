@@ -40,8 +40,22 @@ const REACTIONS = ['❤️', '😂', '😮', '😢', '👍'];
 // Deliberate leaves ("client namespace disconnect") still end the chat immediately.
 const GRACE_REASONS = new Set(['ping timeout', 'transport close', 'transport error']);
 
+/* ---- Optional Google Sheets chat archive (Apps Script webhook) ---- */
+const SHEET_WEBHOOK_URL = (process.env.SHEET_WEBHOOK_URL || '').trim();   // empty = archive disabled
+const SHEET_WEBHOOK_SECRET = process.env.SHEET_WEBHOOK_SECRET || '';      // optional shared secret
+const SHEET_ONLY_REPORTED = process.env.SHEET_ONLY_REPORTED === '1';      // 1 = archive only reported/banned rooms
+const ARCHIVE_MSG_MAX = 500;          // max messages kept per room for the archive
+const ARCHIVE_TIMEOUT_MS = 10000;     // webhook request timeout
+
+/* ---- Bans ---- */
+// IP bans can hit unrelated users on shared mobile-carrier / campus IPs. Set BAN_BY_IP=0 to ban by session only.
+const BAN_BY_IP = process.env.BAN_BY_IP !== '0';
+
 if (!process.env.ADMIN_PASSWORD) {
   console.warn('[WARN] ADMIN_PASSWORD is not set. Using the default password "admin123". Set ADMIN_PASSWORD in your environment before going public!');
+}
+if (SHEET_WEBHOOK_URL) {
+  console.log('[archive] Google Sheets chat archive is ENABLED' + (SHEET_ONLY_REPORTED ? ' (reported/banned rooms only)' : ' (all rooms)'));
 }
 
 /* ------------------------------ App setup ------------------------------ */
@@ -63,6 +77,12 @@ app.use((req, res, next) => {
 });
 
 app.get('/health', (req, res) => res.type('text').send('ok'));
+
+// Lets the client show truthful privacy wording (true only when the Sheets archive is on).
+app.get('/config', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ archive: !!SHEET_WEBHOOK_URL });
+});
 
 app.get('/admin', (req, res) => {
   res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -102,6 +122,7 @@ const banIp = new Map();          // ip  -> expiresAt (24h temp ban)
 const banSid = new Map();         // sid -> expiresAt (24h temp ban)
 const adminTokens = new Map();    // token -> expiresAt
 const loginFails = new Map();     // ip -> { count, resetAt }
+const inflight = new Set();       // pending archive webhook requests
 let broadcast = null;             // { id, text, at } active announcement
 
 /* ------------------------------ Text filtering ------------------------------ */
@@ -234,6 +255,55 @@ function kickBanned(s, ms) {
   if (t.unref) t.unref();
 }
 
+/* ------------------------------ Chat archive (optional) ------------------------------ */
+// Fire-and-forget POST of the finished room's transcript to a Google Apps Script web app.
+// Never awaited by chat logic and wrapped in try/catch, so it can never break or crash the server.
+function archiveRoom(room, reason) {
+  try {
+    if (!SHEET_WEBHOOK_URL || room.archived) return;
+    room.archived = true;
+    if (!room.log || !room.log.length) return;
+    if (SHEET_ONLY_REPORTED && room.reports.size === 0 && reason !== 'banned') return;
+    if (typeof fetch !== 'function') return;
+
+    const now = Date.now();
+    const payload = {
+      secret: SHEET_WEBHOOK_SECRET || undefined,
+      roomId: room.id,
+      timestamp: new Date(now).toISOString(),
+      startedAt: new Date(room.startedAt).toISOString(),
+      durationSec: Math.round((now - room.startedAt) / 1000),
+      endReason: reason,
+      reported: room.reports.size > 0,
+      messageCount: room.count,
+      truncated: room.count > room.log.length,
+      messages: room.log.map((m) => ({
+        n: m.id,
+        from: m.from,
+        t: new Date(m.t).toISOString(),
+        text: m.text,
+        replyTo: m.reply ? m.reply.id : null
+      }))
+    };
+
+    const p = fetch(SHEET_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      redirect: 'follow',
+      signal: AbortSignal.timeout(ARCHIVE_TIMEOUT_MS)
+    })
+      .then((res) => res.text().catch(() => ''))
+      .catch((e) => {
+        console.warn('[archive] webhook failed: ' + (e && e.message ? e.message : e));
+      })
+      .finally(() => inflight.delete(p));
+    inflight.add(p);
+  } catch (e) {
+    /* archive must never crash the server */
+  }
+}
+
 /* ------------------------------ Rooms ------------------------------ */
 function newToken() {
   return crypto.randomBytes(12).toString('hex');
@@ -252,6 +322,8 @@ function createRoom(a, b) {
     startedAt: Date.now(),
     count: 0,
     buf: [],
+    log: [],                     // archive transcript (only filled when SHEET_WEBHOOK_URL is set)
+    archived: false,
     reports: new Set(),          // sides that reported this room
     away: { A: null, B: null },  // grace timers while a side is disconnected
     tokens
@@ -270,6 +342,7 @@ function endRoom(room, reason, initiator) {
   rooms.delete(room.id);
   roomOf.delete(room.a.id);
   roomOf.delete(room.b.id);
+  archiveRoom(room, reason); // non-blocking; builds its payload before the buffers are cleared below
   ['A', 'B'].forEach((sd) => {
     if (room.away[sd]) {
       clearTimeout(room.away[sd]);
@@ -282,6 +355,7 @@ function endRoom(room, reason, initiator) {
   });
   adminNs.to('watch:' + room.id).emit('room-ended', { roomId: room.id, reason });
   room.buf = [];
+  room.log = [];
 }
 
 function endChat(socket) {
@@ -296,7 +370,7 @@ function startGrace(socket, r) {
   if (room.away[side]) return;
   room.away[side] = setTimeout(() => {
     room.away[side] = null;
-    endRoom(room, 'left', null);
+    endRoom(room, 'timeout', null);
   }, GRACE_MS);
   const partner = side === 'A' ? room.b : room.a;
   partner.emit('partner-away', { ms: GRACE_MS });
@@ -509,9 +583,9 @@ adminNs.on('connection', (socket) => {
 
     const target = side === 'A' ? room.a : room.b;
     const exp = Date.now() + BAN_MS;
-    banIp.set(target.data.ip, exp);
+    if (BAN_BY_IP && target.data.ip && target.data.ip !== 'unknown') banIp.set(target.data.ip, exp);
     banSid.set(target.data.sid, exp);
-    console.log('[admin] banned user ' + side + ' of room ' + room.id + ' for 24h');
+    console.log('[admin] banned user ' + side + ' of room ' + room.id + ' for 24h' + (BAN_BY_IP ? ' (ip + session)' : ' (session only)'));
 
     endRoom(room, 'banned', target); // partner gets "partner-left"
     kickBanned(target, BAN_MS);
@@ -659,6 +733,7 @@ io.on('connection', (socket) => {
     const entry = { id, from: r.side, text: clean, t: Date.now(), reply: replyRef };
     room.buf.push(entry);
     if (room.buf.length > ROOM_BUFFER_MAX) room.buf.shift();
+    if (SHEET_WEBHOOK_URL && room.log.length < ARCHIVE_MSG_MAX) room.log.push(entry);
 
     const view = (viewerSide) =>
       replyRef ? { id: replyRef.id, text: replyRef.text, mine: replyRef.from === viewerSide } : null;
@@ -786,8 +861,16 @@ server.listen(PORT, () => {
   console.log('RU Strangers running on port ' + PORT);
 });
 
+// On restart/redeploy, flush live rooms to the archive (if enabled) before exiting.
+let shuttingDown = false;
 process.on('SIGTERM', () => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  rooms.forEach((room) => archiveRoom(room, 'server_restart'));
   io.close();
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 5000).unref();
+  const done = () => process.exit(0);
+  Promise.race([
+    Promise.allSettled(Array.from(inflight)),
+    new Promise((resolve) => setTimeout(resolve, 4500))
+  ]).then(done, done);
 });
