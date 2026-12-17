@@ -17,6 +17,7 @@
     --bubble-a:#262629;
     --glass:rgba(24,24,26,.68); --glass-card:rgba(44,44,46,.5); --glass-border:rgba(255,255,255,.09);
     --glow-a:rgba(10,132,255,.20); --glow-b:rgba(48,217,160,.14);
+    --shadow:0 8px 30px rgba(0,0,0,.55);
     --spring:cubic-bezier(.34,1.56,.64,1); --ease-ios:cubic-bezier(.32,.72,0,1);
   }
   [data-theme="light"] {
@@ -26,15 +27,16 @@
     --bubble-a:#e9e9eb;
     --glass:rgba(249,249,249,.76); --glass-card:rgba(255,255,255,.74); --glass-border:rgba(255,255,255,.9);
     --glow-a:rgba(0,122,255,.13); --glow-b:rgba(18,184,134,.12);
+    --shadow:0 8px 30px rgba(0,0,0,.16);
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   [hidden] { display:none !important; }
   html, body { margin:0; min-height:100%; background:var(--bg); color:var(--label);
     font-family:"Hind Siliguri", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
     font-size:16px; line-height:1.45; -webkit-font-smoothing:antialiased; transition:background .3s, color .3s; }
-  button, input { font:inherit; color:inherit; }
+  button, input, textarea { font:inherit; color:inherit; }
   button { cursor:pointer; }
-  button:focus-visible, input:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
 
   .ambient { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
   .ambient::before, .ambient::after { content:""; position:absolute; width:420px; height:420px; border-radius:50%; filter:blur(90px); }
@@ -46,19 +48,24 @@
 
   /* Buttons with tactile press */
   .btn { border:0; border-radius:12px; padding:12px 16px; font-weight:600; background:var(--fill);
-    transition:transform .4s var(--spring), opacity .2s, background .2s, color .2s; }
+    transition:transform .4s var(--spring), opacity .2s, background .2s, color .2s, box-shadow .2s; }
   .btn:active { transform:scale(.95); transition-duration:.1s; }
   .btn:disabled { opacity:.45; cursor:not-allowed; transform:none; }
   .btn.primary { background:linear-gradient(135deg, var(--blue), #3b9dff); color:#fff; box-shadow:0 8px 22px -8px rgba(10,132,255,.65); }
   .btn.danger { background:var(--red); color:#fff; }
+  .btn.warn { background:var(--orange); color:#1a1000; }
+  .btn.armed { box-shadow:0 0 0 4px rgba(255,159,10,.3); filter:brightness(1.12); }
   .btn.danger.armed { background:#ff6a5f; box-shadow:0 0 0 4px rgba(255,69,58,.25); }
   .btn.ghost { background:var(--fill); }
+  .btn.sm { padding:8px 13px; font-size:14px; border-radius:11px; }
   .icon-btn { width:36px; height:36px; border-radius:50%; border:0; background:var(--fill); color:var(--blue); display:inline-flex; align-items:center; justify-content:center; padding:0;
     transition:transform .4s var(--spring), background .2s; }
   .icon-btn:active { transform:scale(.88); transition-duration:.1s; }
   .icon-btn svg { width:19px; height:19px; }
   [data-theme="dark"] .ico-moon { display:none; }
   [data-theme="light"] .ico-sun { display:none; }
+  .icon-btn.muted .snd-on { display:none; }
+  .icon-btn:not(.muted) .snd-off { display:none; }
 
   /* Login */
   .center { min-height:100dvh; display:flex; align-items:center; justify-content:center; padding:20px; }
@@ -74,6 +81,7 @@
   .login p { margin:0 0 8px; color:var(--label2); font-size:14.5px; text-align:center; }
   .field { background:var(--fill); border:0; border-radius:14px; padding:14px 15px; font-size:17px; outline:none; width:100%; transition:box-shadow .2s; }
   .field:focus { box-shadow:0 0 0 2px var(--cyan); }
+  textarea.field { resize:none; line-height:1.4; font-size:16px; display:block; }
   .err { color:var(--red); font-size:14px; min-height:20px; text-align:center; }
 
   /* Header */
@@ -85,7 +93,7 @@
   .brand .mark svg { width:18px; height:18px; }
   .brand h2 { margin:0; font-size:18px; letter-spacing:-.2px; white-space:nowrap; }
   .brand small { color:var(--label2); font-weight:500; font-size:13px; margin-left:4px; }
-  .bar .right { display:flex; align-items:center; gap:10px; }
+  .bar .right { display:flex; align-items:center; gap:8px; }
   .conn { display:inline-flex; align-items:center; gap:7px; font-size:13px; color:var(--label2); padding:5px 11px; border-radius:999px; background:var(--fill); }
   .dot { width:8px; height:8px; border-radius:50%; background:var(--red); }
   .dot.on { background:var(--green); animation:pulse 2s infinite; }
@@ -94,7 +102,8 @@
   .wrapper { max-width:1120px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:16px; animation:rise .6s var(--spring) both; }
 
   /* Stats */
-  .stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .stats { display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; }
+  @media (min-width:700px) { .stats { grid-template-columns:repeat(4, 1fr); } }
   .stat { position:relative; background:var(--glass-card); border:.5px solid var(--glass-border); border-radius:20px; padding:14px 14px 12px; overflow:hidden;
     -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%); }
   .stat::after { content:""; position:absolute; right:-26px; top:-26px; width:90px; height:90px; border-radius:50%; background:var(--accent); opacity:.16; filter:blur(18px); }
@@ -104,14 +113,14 @@
   .stat b { font-size:34px; line-height:1.1; letter-spacing:-.6px; display:block; margin-top:1px; font-variant-numeric:tabular-nums; color:var(--accent); transform-origin:left center; }
   .stat b.bump { animation:bump .5s var(--spring); }
   @keyframes bump { 0% { transform:scale(1); } 40% { transform:scale(1.14); } 100% { transform:scale(1); } }
-  .stat.o { --accent:var(--green); } .stat.r { --accent:var(--blue); } .stat.w { --accent:var(--orange); }
+  .stat.o { --accent:var(--green); } .stat.r { --accent:var(--blue); } .stat.w { --accent:var(--orange); } .stat.x { --accent:var(--red); }
 
   /* Panels */
   .grid { display:grid; grid-template-columns:1fr; gap:16px; }
   @media (min-width:900px) { .grid { grid-template-columns:380px 1fr; align-items:start; } }
   .panel { background:var(--glass-card); border:.5px solid var(--glass-border); border-radius:22px; overflow:hidden; display:flex; flex-direction:column;
     -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%); }
-  .panel h3 { margin:0; padding:14px 16px; font-size:15px; color:var(--label2); font-weight:600; border-bottom:.5px solid var(--sep); display:flex; justify-content:space-between; align-items:center; }
+  .panel h3 { margin:0; padding:14px 16px; font-size:15px; color:var(--label2); font-weight:600; border-bottom:.5px solid var(--sep); display:flex; justify-content:space-between; align-items:center; gap:10px; }
   .list { max-height:360px; overflow-y:auto; }
   @media (min-width:900px) { .list { max-height:560px; } }
   .rrow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; border-bottom:.5px solid var(--sep); cursor:pointer;
@@ -121,18 +130,39 @@
   .rrow:hover { background:var(--fill); }
   .rrow:active { transform:scale(.98); transition-duration:.1s; }
   .rrow.sel { background:rgba(10,132,255,.18); box-shadow:inset 3px 0 0 var(--blue); }
+  /* Reported rooms: pulsing red glow */
+  .rrow.reported { background:rgba(255,69,58,.12); animation:rowIn .5s var(--spring) both, redGlow 1.5s ease-in-out infinite; }
+  .rrow.reported:hover { background:rgba(255,69,58,.2); }
+  @keyframes redGlow {
+    0%,100% { box-shadow:inset 3px 0 0 var(--red), inset 0 0 0 rgba(255,69,58,0); }
+    50% { box-shadow:inset 3px 0 0 var(--red), inset 0 0 28px rgba(255,69,58,.55); }
+  }
   .rleft { display:flex; align-items:center; gap:12px; min-width:0; }
   .avatar { width:38px; height:38px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:14px;
     font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .rid { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-weight:700; letter-spacing:.5px; display:block; line-height:1.2; }
+  .rtop { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+  .rid { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-weight:700; letter-spacing:.5px; line-height:1.2; }
   .rsub { font-size:12.5px; color:var(--label2); font-variant-numeric:tabular-nums; }
+  .tag { font-size:11px; font-weight:700; letter-spacing:.3px; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .tag.rep { background:var(--red); color:#fff; animation:tagPulse 1.5s ease-in-out infinite; }
+  .tag.away { background:rgba(255,159,10,.2); color:var(--orange); }
+  @keyframes tagPulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,69,58,.6); } 50% { box-shadow:0 0 0 6px rgba(255,69,58,0); } }
   .meta { text-align:right; font-size:13px; color:var(--label2); font-variant-numeric:tabular-nums; white-space:nowrap; padding:3px 9px; border-radius:999px; background:var(--fill); }
   .empty { padding:34px 16px; text-align:center; color:var(--label3); }
 
+  /* Tools (broadcast + bans) */
+  .tools { padding:14px 16px 16px; display:flex; flex-direction:column; gap:10px; }
+  .tools-row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .bc-meta { display:flex; justify-content:space-between; gap:10px; font-size:12.5px; color:var(--label2); }
+  .bc-live { color:var(--green); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .bc-live.off { color:var(--label3); }
+
   /* Viewer */
-  .vhead { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 16px; border-bottom:.5px solid var(--sep); flex-wrap:wrap; }
+  .vhead { display:flex; flex-direction:column; gap:10px; padding:12px 16px; border-bottom:.5px solid var(--sep); transition:background .3s; }
+  .vhead.reported { background:rgba(255,69,58,.12); }
   .vinfo b { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:17px; margin-right:8px; }
   .vinfo div { color:var(--label2); font-size:13px; }
+  .vact { display:flex; gap:8px; flex-wrap:wrap; }
   .live { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:600; color:var(--green); padding:2px 8px; border-radius:999px; background:rgba(48,209,88,.15); vertical-align:middle; }
   .live i { width:6px; height:6px; border-radius:50%; background:var(--green); animation:pulse 2s infinite; }
   .vbody { height:min(62dvh, 520px); min-height:320px; overflow-y:auto; padding:14px 14px 18px; display:flex; flex-direction:column; gap:8px; background:var(--bg); }
@@ -143,11 +173,23 @@
   .m .tx { padding:8px 13px; border-radius:18px; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
   .m.a .tx { background:var(--bubble-a); border-bottom-left-radius:5px; }
   .m.b .tx { background:linear-gradient(180deg, #2f95ff, var(--blue)); color:#fff; border-bottom-right-radius:5px; }
+  .qt { margin:0 0 5px; padding:3px 8px; border-left:3px solid var(--cyan); border-radius:5px; background:rgba(255,255,255,.15); font-size:12.5px; line-height:1.3; white-space:normal; }
+  .m.a .qt { background:rgba(120,120,128,.2); border-left-color:var(--blue); }
+  .qt b { display:block; font-size:11.5px; opacity:.9; }
+  .qt span { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; opacity:.85; }
   @keyframes pop { from { transform:translateY(14px) scale(.6); opacity:0; } to { transform:none; opacity:1; } }
   .sysmsg { align-self:center; font-size:13px; color:var(--label2); padding:4px 10px; animation:pop .45s var(--spring) both; }
   .sysmsg.warn { color:var(--orange); }
   .vplaceholder { margin:auto; color:var(--label3); text-align:center; padding:20px; }
   .note { font-size:12.5px; color:var(--label2); padding:10px 16px; border-top:.5px solid var(--sep); }
+
+  /* Toast */
+  .toast { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:50; transform:translate(-50%,24px) scale(.92); opacity:0; pointer-events:none;
+    max-width:min(92vw, 460px); padding:11px 18px; border-radius:18px; font-size:14.5px; font-weight:600; text-align:center;
+    background:var(--glass); border:.5px solid var(--glass-border); box-shadow:var(--shadow);
+    -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%); transition:opacity .25s, transform .5s var(--spring); }
+  .toast.show { opacity:1; transform:translate(-50%,0); pointer-events:auto; }
+  .toast.alert { color:#fff; background:rgba(255,69,58,.88); border-color:rgba(255,255,255,.25); cursor:pointer; }
 
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
@@ -180,6 +222,10 @@
     </div>
     <div class="right">
       <span class="conn"><i id="connDot" class="dot"></i><span id="connTxt">Offline</span></span>
+      <button id="soundBtn" class="icon-btn" aria-label="Toggle alert sound">
+        <svg class="snd-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 004 0"/></svg>
+        <svg class="snd-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 004 0M4 4l16 16"/></svg>
+      </button>
       <button id="themeBtn" class="icon-btn" aria-label="Toggle theme">
         <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
         <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
@@ -202,6 +248,24 @@
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
         <small>Waiting Queue</small><b id="sWaiting">0</b>
       </div>
+      <div class="stat x">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg></span>
+        <small>Banned (24h)</small><b id="sBanned">0</b>
+      </div>
+    </section>
+
+    <!-- Broadcast + ban tools -->
+    <section class="panel">
+      <h3><span>📣 Live Broadcast</span><span id="bcCount" style="font-weight:400;font-size:13px">0/240</span></h3>
+      <div class="tools">
+        <textarea id="bcText" class="field" rows="2" maxlength="240" placeholder="সব অনলাইন ইউজারের কাছে লাইভ ঘোষণা পাঠান…"></textarea>
+        <div class="tools-row">
+          <button id="bcSend" class="btn primary sm">Send to all</button>
+          <button id="bcClear" class="btn ghost sm" disabled>Remove banner</button>
+          <button id="bansClear" class="btn ghost sm" disabled style="margin-left:auto">Clear all bans</button>
+        </div>
+        <div class="bc-meta"><span id="bcLive" class="bc-live off">এখন কোনো ঘোষণা লাইভ নেই</span></div>
+      </div>
     </section>
 
     <section class="grid">
@@ -212,21 +276,27 @@
       </div>
 
       <div class="panel">
-        <div class="vhead">
+        <div id="vHead" class="vhead">
           <div class="vinfo">
-            <div style="display:flex;align-items:center"><b id="vId">—</b><span id="vLive" class="live" hidden><i></i>Live</span></div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b id="vId">—</b><span id="vLive" class="live" hidden><i></i>Live</span><span id="vRep" class="tag rep" hidden>⚠️ REPORTED</span></div>
             <div id="vMeta">কোনো room সিলেক্ট করা হয়নি</div>
           </div>
-          <button id="endBtn" class="btn danger" disabled>Force End Chat</button>
+          <div class="vact">
+            <button id="endBtn" class="btn danger sm" disabled>Force End Chat</button>
+            <button id="banA" class="btn warn sm" disabled>Ban User A (24h)</button>
+            <button id="banB" class="btn warn sm" disabled>Ban User B (24h)</button>
+          </div>
         </div>
         <div id="vBody" class="vbody">
           <div class="vplaceholder">বাম পাশ থেকে একটি room বেছে নিন।<br>আপনি সাইলেন্টলি লাইভ মেসেজ দেখতে পাবেন।</div>
         </div>
-        <div class="note">👁 সাইলেন্ট মনিটরিং: ইউজাররা জানতে পারে না আপনি দেখছেন (নিয়মে এটি উল্লেখ আছে)। মেসেজ শুধু RAM-এ থাকে, room শেষ হলে মুছে যায়।</div>
+        <div id="noteTx" class="note">👁 সাইলেন্ট মনিটরিং: ইউজাররা জানতে পারে না আপনি দেখছেন (নিয়মে এটি উল্লেখ আছে)। মেসেজ শুধু RAM-এ থাকে, room শেষ হলে মুছে যায়।</div>
       </div>
     </section>
   </main>
 </div>
+
+<div id="toast" class="toast" role="status"></div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
@@ -238,6 +308,7 @@
   var socket = null;
   var rowEls = {};
   var lastList = [];
+  var repMap = {};          // roomId -> report count (instant highlight before the next state tick)
   var watching = null;      // current room id
   var watchEnded = false;
 
@@ -257,6 +328,54 @@
   });
   applyTheme();
 
+  /* ---------- Alert sound (subtle two-tone) ---------- */
+  var soundOn = getStored('ru_admin_sound') !== 'off';
+  var actx = null;
+  function ensureAudio() {
+    try {
+      if (!actx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+      if (actx && actx.state === 'suspended') actx.resume();
+    } catch (e) {}
+  }
+  document.addEventListener('pointerdown', ensureAudio);
+  function alertSound() {
+    if (!soundOn || !actx) return;
+    try {
+      var t = actx.currentTime;
+      [880, 660, 880].forEach(function (f, i) {
+        var o = actx.createOscillator(), g = actx.createGain(), s = t + i * 0.17;
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, s);
+        g.gain.exponentialRampToValueAtTime(0.12, s + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, s + 0.2);
+        o.connect(g); g.connect(actx.destination);
+        o.start(s); o.stop(s + 0.24);
+      });
+    } catch (e) {}
+  }
+  function renderSound() { $('soundBtn').classList.toggle('muted', !soundOn); }
+  $('soundBtn').addEventListener('click', function () {
+    soundOn = !soundOn; setStored('ru_admin_sound', soundOn ? 'on' : 'off'); renderSound(); ensureAudio();
+    if (soundOn) alertSound();
+  });
+  renderSound();
+
+  /* ---------- Toast ---------- */
+  var toastT = null, toastClick = null;
+  function toast(msg, opts) {
+    var t = $('toast');
+    opts = opts || {};
+    t.textContent = msg;
+    t.classList.toggle('alert', !!opts.alert);
+    toastClick = opts.onClick || null;
+    t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { t.classList.remove('show'); }, opts.ms || 2600);
+  }
+  $('toast').addEventListener('click', function () {
+    if (toastClick) { var f = toastClick; toastClick = null; $('toast').classList.remove('show'); f(); }
+  });
+
   function fmtDur(ms) {
     var s = Math.max(0, Math.floor(ms / 1000));
     var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
@@ -270,6 +389,30 @@
     if (el.textContent === v) return;
     el.textContent = v;
     el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  }
+
+  /* ---------- Two-step confirm buttons (replaces browser confirm dialogs) ---------- */
+  function makeArm(btn, armedText, onGo) {
+    var base = btn.textContent, timer = null, armed = false;
+    function disarm() {
+      armed = false; clearTimeout(timer);
+      btn.textContent = base;
+      btn.classList.remove('armed');
+    }
+    btn.addEventListener('click', function () {
+      if (btn.disabled) return;
+      if (!armed) {
+        armed = true;
+        btn.textContent = armedText;
+        btn.classList.add('armed');
+        clearTimeout(timer);
+        timer = setTimeout(disarm, 3000);
+        return;
+      }
+      disarm();
+      onGo();
+    });
+    return { disarm: disarm };
   }
 
   /* ---------- Login ---------- */
@@ -289,6 +432,7 @@
     e.preventDefault();
     var pw = $('pw').value;
     if (!pw) return;
+    ensureAudio();
     $('loginBtn').disabled = true;
     $('loginErr').textContent = '';
     fetch('/admin/login', {
@@ -357,7 +501,23 @@
     });
     socket.on('room-ended', function (d) {
       if (!d || d.roomId !== watching) return;
-      markEnded(d.reason === 'admin' ? 'আপনি এই চ্যাটটি বন্ধ করেছেন।' : 'ইউজার চ্যাট ছেড়ে চলে গেছে / সংযোগ বিচ্ছিন্ন।');
+      var why = {
+        admin: 'আপনি এই চ্যাটটি বন্ধ করেছেন।',
+        banned: 'আপনি একজন ইউজারকে ২৪ ঘণ্টার জন্য ব্যান করেছেন, চ্যাট বন্ধ হয়েছে।',
+        timeout: 'ইউজারের সংযোগ ১২ সেকেন্ডের মধ্যে ফেরেনি, চ্যাট শেষ।'
+      };
+      markEnded(why[d.reason] || 'ইউজার চ্যাট ছেড়ে চলে গেছে / সংযোগ বিচ্ছিন্ন।');
+    });
+    // A user reported a room: red glow + badge + alert sound
+    socket.on('reported', function (d) {
+      if (!d || !d.roomId) return;
+      repMap[d.roomId] = d.reports || 1;
+      renderRooms(lastList);
+      refreshViewerBadge();
+      alertSound();
+      toast('⚠️ Room #' + d.roomId + ' রিপোর্ট করা হয়েছে — খুলতে ট্যাপ করুন', {
+        alert: true, ms: 6000, onClick: function () { watchRoom(d.roomId, false); }
+      });
     });
   }
 
@@ -367,7 +527,11 @@
     setStat('sOnline', s.online);
     setStat('sRooms', s.rooms);
     setStat('sWaiting', s.waiting);
+    setStat('sBanned', s.banned || 0);
+    $('bansClear').disabled = !s.banned;
+    renderBroadcast(s.broadcast);
     lastList = s.list || [];
+    lastList.forEach(function (r) { if (r.reported) repMap[r.id] = r.reports; });
     renderRooms(lastList);
 
     if (watching && !watchEnded) {
@@ -397,17 +561,24 @@
     av.style.background = 'linear-gradient(145deg, hsl(' + h + ' 70% 56%), hsl(' + ((h + 45) % 360) + ' 70% 44%))';
     av.textContent = id.slice(0, 2);
     var txt = document.createElement('div');
+    var top = document.createElement('div');
+    top.className = 'rtop';
     var rid = document.createElement('span');
     rid.className = 'rid'; rid.textContent = '#' + id;
+    var rep = document.createElement('span');
+    rep.className = 'tag rep'; rep.hidden = true;
+    var away = document.createElement('span');
+    away.className = 'tag away'; away.hidden = true; away.textContent = '📡 reconnecting';
+    top.appendChild(rid); top.appendChild(rep); top.appendChild(away);
     var sub = document.createElement('div');
     sub.className = 'rsub';
-    txt.appendChild(rid); txt.appendChild(sub);
+    txt.appendChild(top); txt.appendChild(sub);
     left.appendChild(av); left.appendChild(txt);
 
     var meta = document.createElement('div');
     meta.className = 'meta';
     el.appendChild(left); el.appendChild(meta);
-    el._sub = sub; el._meta = meta;
+    el._sub = sub; el._meta = meta; el._rep = rep; el._away = away;
     el.addEventListener('click', function () { watchRoom(id, false); });
     return el;
   }
@@ -415,40 +586,88 @@
   function renderRooms(list) {
     var seen = {};
     var host = $('roomList');
-    list.sort(function (a, b) { return b.age - a.age; }); // oldest first (stable order)
-    list.forEach(function (r, i) {
+    var sorted = list.slice().sort(function (a, b) {
+      var ra = (a.reported || repMap[a.id]) ? 1 : 0, rb = (b.reported || repMap[b.id]) ? 1 : 0;
+      return rb - ra || b.age - a.age; // reported first, then oldest
+    });
+    sorted.forEach(function (r, i) {
       seen[r.id] = true;
       var el = rowEls[r.id];
       if (!el) { el = makeRow(r.id); rowEls[r.id] = el; }
+      var n = r.reports || repMap[r.id] || 0;
       el._sub.textContent = '💬 ' + r.count + ' মেসেজ';
       el._meta.textContent = '⏱ ' + fmtDur(r.age);
+      el._rep.hidden = !n;
+      el._rep.textContent = n > 1 ? '⚠️ REPORTED ×' + n : '⚠️ REPORTED';
+      el._away.hidden = !r.away;
+      el.classList.toggle('reported', !!n);
       el.classList.toggle('sel', r.id === watching);
       if (host.children[i] !== el) host.insertBefore(el, host.children[i] || null);
     });
     Object.keys(rowEls).forEach(function (id) {
-      if (!seen[id]) { rowEls[id].remove(); delete rowEls[id]; }
+      if (!seen[id]) { rowEls[id].remove(); delete rowEls[id]; delete repMap[id]; }
     });
     $('roomEmpty').hidden = list.length > 0;
   }
 
+  /* ---------- Broadcast ---------- */
+  function renderBroadcast(b) {
+    var el = $('bcLive');
+    $('bcClear').disabled = !b;
+    el.classList.toggle('off', !b);
+    el.textContent = b ? '🔴 লাইভ: ' + b.text : 'এখন কোনো ঘোষণা লাইভ নেই';
+  }
+  function bcCounter() { $('bcCount').textContent = Array.from($('bcText').value).length + '/240'; }
+  $('bcText').addEventListener('input', bcCounter);
+
+  makeArm($('bcSend'), 'সবাইকে পাঠাবেন? আবার ট্যাপ', function () {
+    var text = $('bcText').value.trim();
+    if (!text || !socket) { toast('আগে ঘোষণার লেখা দিন।'); return; }
+    socket.emit('broadcast', { text: text }, function (res) {
+      if (res && res.ok) {
+        toast('✅ ' + res.delivered + ' জন অনলাইন ইউজারের কাছে পাঠানো হয়েছে।');
+        $('bcText').value = ''; bcCounter();
+      } else toast('পাঠানো যায়নি।');
+    });
+  });
+  makeArm($('bcClear'), 'ব্যানার সরাবেন? আবার ট্যাপ', function () {
+    if (!socket) return;
+    socket.emit('clear-broadcast', function (res) { toast(res && res.ok ? 'ঘোষণা ব্যানার সরানো হয়েছে।' : 'ব্যর্থ হয়েছে।'); });
+  });
+  makeArm($('bansClear'), 'সব ব্যান তুলবেন? আবার ট্যাপ', function () {
+    if (!socket) return;
+    socket.emit('clear-bans', function (res) { toast(res && res.ok ? res.cleared + ' টি ব্যান তুলে নেওয়া হয়েছে।' : 'ব্যর্থ হয়েছে।'); });
+  });
+
   /* ---------- Viewer ---------- */
   var vBody = $('vBody');
-
-  // Two-step "Force End Chat" button (replaces the browser confirm dialog)
-  var endArmed = false, endTimer = null;
-  function disarmEnd() {
-    endArmed = false; clearTimeout(endTimer);
-    $('endBtn').textContent = 'Force End Chat';
-    $('endBtn').classList.remove('armed');
+  var endArm = makeArm($('endBtn'), 'নিশ্চিত? আবার ট্যাপ করুন', function () {
+    if (!watching || watchEnded || !socket) return;
+    socket.emit('end-room', watching, function (res) {
+      if (!res || !res.ok) addSys('Room বন্ধ করা যায়নি (হয়তো আগেই শেষ হয়েছে)।', true);
+    });
+  });
+  function banGo(side) {
+    if (!watching || watchEnded || !socket) return;
+    socket.emit('ban-user', { roomId: watching, side: side }, function (res) {
+      if (res && res.ok) toast('🚫 User ' + side + ' কে ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।');
+      else addSys('ব্যান করা যায়নি (হয়তো room আগেই শেষ হয়েছে)।', true);
+    });
   }
+  var banAArm = makeArm($('banA'), 'ব্যান A? আবার ট্যাপ', function () { banGo('A'); });
+  var banBArm = makeArm($('banB'), 'ব্যান B? আবার ট্যাপ', function () { banGo('B'); });
+  function disarmAll() { endArm.disarm(); banAArm.disarm(); banBArm.disarm(); }
+  function setActions(on) { $('endBtn').disabled = $('banA').disabled = $('banB').disabled = !on; }
 
   function resetViewer() {
     watching = null; watchEnded = false;
-    disarmEnd();
+    disarmAll();
     $('vId').textContent = '—';
     $('vLive').hidden = true;
+    $('vRep').hidden = true;
+    $('vHead').classList.remove('reported');
     $('vMeta').textContent = 'কোনো room সিলেক্ট করা হয়নি';
-    $('endBtn').disabled = true;
+    setActions(false);
     vBody.textContent = '';
     var p = document.createElement('div');
     p.className = 'vplaceholder';
@@ -456,8 +675,16 @@
     vBody.appendChild(p);
   }
 
+  function refreshViewerBadge() {
+    var n = watching ? (repMap[watching] || 0) : 0;
+    $('vRep').hidden = !n;
+    $('vRep').textContent = n > 1 ? '⚠️ REPORTED ×' + n : '⚠️ REPORTED';
+    $('vHead').classList.toggle('reported', !!n);
+  }
+
   function updateMeta(r) {
-    $('vMeta').textContent = '⏱ ' + fmtDur(r.age) + ' · 💬 ' + r.count + ' msgs';
+    $('vMeta').textContent = '⏱ ' + fmtDur(r.age) + ' · 💬 ' + r.count + ' msgs' + (r.away ? ' · 📡 একজন রিকানেক্ট হচ্ছে' : '');
+    refreshViewerBadge();
   }
 
   function nearBottom() { return vBody.scrollHeight - vBody.scrollTop - vBody.clientHeight < 120; }
@@ -472,7 +699,17 @@
     who.textContent = 'User ' + m.from + ' · ' + fmtTime(m.t);
     var tx = document.createElement('div');
     tx.className = 'tx';
-    tx.textContent = m.text; // XSS-safe
+    if (m.reply && typeof m.reply === 'object') {
+      var q = document.createElement('div'), qb = document.createElement('b'), qs = document.createElement('span');
+      q.className = 'qt';
+      qb.textContent = '↩ User ' + m.reply.from;
+      qs.textContent = String(m.reply.text || ''); // XSS-safe
+      q.appendChild(qb); q.appendChild(qs);
+      tx.appendChild(q);
+    }
+    var body = document.createElement('div');
+    body.textContent = m.text; // XSS-safe
+    tx.appendChild(body);
     wrap.appendChild(who); wrap.appendChild(tx);
     vBody.appendChild(wrap);
     while (vBody.children.length > 400) vBody.removeChild(vBody.firstChild);
@@ -490,9 +727,9 @@
   function markEnded(reason) {
     if (watchEnded) return;
     watchEnded = true;
-    disarmEnd();
+    disarmAll();
     $('vLive').hidden = true;
-    $('endBtn').disabled = true;
+    setActions(false);
     addSys('⛔ ' + reason, true);
   }
 
@@ -502,10 +739,11 @@
       if (!res || !res.ok) {
         if (!silentReconnect) {
           watching = id; watchEnded = true;
-          disarmEnd();
+          disarmAll();
           $('vId').textContent = '#' + id;
           $('vLive').hidden = true;
-          $('endBtn').disabled = true;
+          refreshViewerBadge();
+          setActions(false);
           vBody.textContent = '';
           addSys('Room পাওয়া যায়নি বা শেষ হয়ে গেছে।', true);
         } else {
@@ -514,11 +752,12 @@
         return;
       }
       watching = id; watchEnded = false;
-      disarmEnd();
+      disarmAll();
+      if (res.info.reports) repMap[id] = res.info.reports;
       $('vId').textContent = '#' + res.info.id;
       $('vLive').hidden = false;
       updateMeta(res.info);
-      $('endBtn').disabled = false;
+      setActions(true);
       vBody.textContent = '';
       if (!res.buf.length) addSys('এখনো কোনো মেসেজ নেই। লাইভ মেসেজ এখানে আসবে…');
       res.buf.forEach(appendMsg);
@@ -527,23 +766,12 @@
     });
   }
 
-  $('endBtn').addEventListener('click', function () {
-    if (!watching || watchEnded || !socket) return;
-    var btn = $('endBtn');
-    if (!endArmed) {
-      endArmed = true;
-      btn.textContent = 'নিশ্চিত? আবার ট্যাপ করুন';
-      btn.classList.add('armed');
-      clearTimeout(endTimer);
-      endTimer = setTimeout(disarmEnd, 3000);
-      return;
+  /* ---------- Privacy note follows the server (Sheets archive on/off) ---------- */
+  fetch('/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (c) {
+    if (c && c.archive) {
+      $('noteTx').textContent = '👁 সাইলেন্ট মনিটরিং: ইউজাররা জানতে পারে না আপনি দেখছেন। মেসেজ RAM-এ থাকে; Google Sheets আর্কাইভ চালু আছে, তাই room শেষ হলে ট্রান্সক্রিপ্ট সেখানে জমা হয়।';
     }
-    disarmEnd();
-    var id = watching;
-    socket.emit('end-room', id, function (res) {
-      if (!res || !res.ok) addSys('Room বন্ধ করা যায়নি (হয়তো আগেই শেষ হয়েছে)।', true);
-    });
-  });
+  }).catch(function () {});
 
   /* ---------- Boot ---------- */
   var saved = getToken();
