@@ -1,301 +1,158 @@
-'use strict';
-
 const express = require('express');
 const http = require('http');
-const path = require('path');
-const crypto = require('crypto');
 const { Server } = require('socket.io');
+const path = require('path');
 
-const PORT = process.env.PORT || 3000;
-
-/* ------------------------------ Settings ------------------------------ */
-const MAX_LEN = 1000;                 // max characters per message
-const MSG_WINDOW_MS = 3000;           // rate-limit window
-const MSG_MAX_IN_WINDOW = 4;          // max messages per window
-const STRIKES_BEFORE_MUTE = 4;        // rate-limit violations before temp mute
-const MUTE_MS = 15000;                // temp mute duration
-const ACTION_WINDOW_MS = 5000;        // find/next/block limiter window
-const ACTION_MAX_IN_WINDOW = 6;
-const MAX_CONN_PER_IP = 6;            // concurrent sockets per IP
-const BLOCK_TTL_MS = 10 * 60 * 1000;  // keep a user's block list this long after they leave
-const SID_RE = /^[a-zA-Z0-9_-]{16,64}$/;
-
-/* ------------------------------ App setup ------------------------------ */
 const app = express();
-app.set('trust proxy', 1);
-app.disable('x-powered-by');
-
-app.use((req, res, next) => {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('X-Frame-Options', 'DENY');
-  res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader(
-    'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-      "connect-src 'self' ws: wss:; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-  );
-  next();
-});
-
-app.get('/healthz', (req, res) => res.type('text').send('ok'));
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
-
 const server = http.createServer(app);
 const io = new Server(server, {
-  maxHttpBufferSize: 8 * 1024, // tiny payloads only
-  pingInterval: 20000,
-  pingTimeout: 25000
+  pingTimeout: 60000,
+  pingInterval: 25000
 });
 
-/* ------------------------- In-memory state (RAM only) ------------------------- */
-const queue = [];                 // sockets waiting for a partner
-const partners = new Map();       // socket.id -> partner socket
-const blocks = new Map();         // sid -> Set(blocked sids)
-const blockTimers = new Map();    // sid -> cleanup timer
-const sidConn = new Map();        // sid -> number of live sockets
-const ipCount = new Map();        // ip -> number of live sockets
+app.use(express.static(path.join(__dirname, 'public')));
 
-/* ------------------------------ Text filtering ------------------------------ */
-const LATIN_BAD = [
-  'fuck', 'fucker', 'fucking', 'shit', 'bitch', 'asshole', 'bastard', 'dick', 'pussy',
-  'slut', 'whore', 'porn', 'nude', 'nudes',
-  'madarchod', 'motherchod', 'bokachoda', 'bokachuda', 'khankir', 'khanki', 'magir',
-  'chudir', 'harami', 'haramjada', 'kuttar'
-];
-const BANGLA_BAD = [
-  'মাদারচোদ', 'বোকাচোদা', 'চুদি', 'চুদা', 'চোদা', 'খানকি', 'খানকী', 'মাগি', 'মাগী',
-  'বেশ্যা', 'হারামজাদা', 'হারামি', 'কুত্তার বাচ্চা', 'শুয়োরের বাচ্চা'
-];
-const latinRe = new RegExp('\\b(' + LATIN_BAD.join('|') + ')\\b', 'gi');
-const banglaRe = new RegExp('(' + BANGLA_BAD.join('|') + ')', 'g');
+// হেলথ চেক ও অটো-পিং এন্ডপয়েন্ট
+app.get('/health', (req, res) => {
+  res.status(200).json({
+    status: 'alive',
+    online: io.engine.clientsCount,
+    uptime: Math.floor(process.uptime())
+  });
+});
 
-const URL_RE = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|bd|io|me|co|xyz|info|ly|gg|tk|app|link)\b(?:\/\S*)?/gi;
-const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
-const PHONE_RE = /(?:\+?88[\s-]?)?01[3-9](?:[\s-]?\d){8}/g;
-
-function mask(m) {
-  return '*'.repeat(m.length);
+// সিম্পল ব্যাড-ওয়ার্ড ফিল্টার (চাইলে আরও শব্দ যোগ করতে পারেন)
+const BAD_WORDS = ['mc', 'bc', 'madarchod', 'banchod', 'magi', 'khanki', 'chuda', 'fuck', 'bitch'];
+function filterMessage(text) {
+  let clean = text;
+  BAD_WORDS.forEach((word) => {
+    const regex = new RegExp(`\\b${word}\\b`, 'gi');
+    clean = clean.replace(regex, '***');
+  });
+  return clean;
 }
 
-function cleanText(t) {
-  return t
-    .replace(/[\u0000-\u001F\u007F\u200B\uFEFF]/g, ' ')
-    .replace(EMAIL_RE, '[removed]')
-    .replace(URL_RE, '[link removed]')
-    .replace(PHONE_RE, '[number removed]')
-    .replace(latinRe, mask)
-    .replace(banglaRe, mask);
+// ম্যাচিং কিউ (টপিক অনুযায়ী)
+const waitingQueue = [];
+
+function broadcastOnlineCount() {
+  io.emit('online_count', io.engine.clientsCount);
 }
 
-/* ------------------------------ Helpers ------------------------------ */
-function getIp(socket) {
-  const xff = socket.handshake.headers['x-forwarded-for'];
-  if (typeof xff === 'string' && xff.length) return xff.split(',')[0].trim();
-  return socket.handshake.address || 'unknown';
+function removeFromQueue(socketId) {
+  const idx = waitingQueue.findIndex((item) => item.socket.id === socketId);
+  if (idx !== -1) waitingQueue.splice(idx, 1);
 }
 
-function sidConnect(sid) {
-  sidConn.set(sid, (sidConn.get(sid) || 0) + 1);
-  const t = blockTimers.get(sid);
-  if (t) {
-    clearTimeout(t);
-    blockTimers.delete(sid);
+function disconnectPartner(socket) {
+  removeFromQueue(socket.id);
+  if (socket.partner) {
+    const partner = socket.partner;
+    partner.partner = null;
+    socket.partner = null;
+    partner.emit('stranger_disconnected');
   }
 }
 
-function sidDisconnect(sid) {
-  const c = (sidConn.get(sid) || 1) - 1;
-  if (c > 0) {
-    sidConn.set(sid, c);
-    return;
-  }
-  sidConn.delete(sid);
-  if (blocks.has(sid)) {
-    const t = setTimeout(() => {
-      blocks.delete(sid);
-      blockTimers.delete(sid);
-    }, BLOCK_TTL_MS);
-    if (t.unref) t.unref();
-    blockTimers.set(sid, t);
-  }
-}
-
-function addBlock(blockerSid, blockedSid) {
-  if (!blocks.has(blockerSid)) blocks.set(blockerSid, new Set());
-  blocks.get(blockerSid).add(blockedSid);
-}
-
-function isBlocked(a, b) {
-  const set = blocks.get(a.data.sid);
-  return !!(set && set.has(b.data.sid));
-}
-
-function canMatch(a, b) {
-  return a.id !== b.id && a.data.sid !== b.data.sid && !isBlocked(a, b) && !isBlocked(b, a);
-}
-
-function removeFromQueue(socket) {
-  const i = queue.indexOf(socket);
-  if (i !== -1) queue.splice(i, 1);
-}
-
-function enqueue(socket) {
-  if (partners.has(socket.id)) return;
-  removeFromQueue(socket);
-  const idx = queue.findIndex((q) => q.connected && canMatch(socket, q));
-  if (idx !== -1) {
-    const other = queue.splice(idx, 1)[0];
-    partners.set(socket.id, other);
-    partners.set(other.id, socket);
-    socket.emit('matched');
-    other.emit('matched');
-  } else {
-    queue.push(socket);
-    socket.emit('waiting');
-  }
-}
-
-function endChat(socket) {
-  removeFromQueue(socket);
-  const p = partners.get(socket.id);
-  if (p) {
-    partners.delete(socket.id);
-    partners.delete(p.id);
-    p.emit('partner-left');
-  }
-}
-
-function actionAllowed(socket) {
-  const now = Date.now();
-  socket.data.actTimes = socket.data.actTimes.filter((t) => now - t < ACTION_WINDOW_MS);
-  if (socket.data.actTimes.length >= ACTION_MAX_IN_WINDOW) return false;
-  socket.data.actTimes.push(now);
-  return true;
-}
-
-function checkMsgRate(socket) {
-  const now = Date.now();
-  if (now < socket.data.mutedUntil) return 'muted';
-  socket.data.msgTimes = socket.data.msgTimes.filter((t) => now - t < MSG_WINDOW_MS);
-  if (socket.data.msgTimes.length >= MSG_MAX_IN_WINDOW) {
-    socket.data.strikes += 1;
-    if (socket.data.strikes >= STRIKES_BEFORE_MUTE) {
-      socket.data.mutedUntil = now + MUTE_MS;
-      socket.data.strikes = 0;
-      return 'muted';
-    }
-    return 'rate';
-  }
-  socket.data.msgTimes.push(now);
-  return null;
-}
-
-/* ------------------------------ Socket events ------------------------------ */
 io.on('connection', (socket) => {
-  const ip = getIp(socket);
-  const current = ipCount.get(ip) || 0;
-  if (current >= MAX_CONN_PER_IP) {
-    socket.emit('notice', { code: 'too_many' });
-    socket.disconnect(true);
-    return;
-  }
-  ipCount.set(ip, current + 1);
+  socket.blockedIds = new Set();
+  socket.msgTimestamps = [];
+  broadcastOnlineCount();
 
-  const rawSid = socket.handshake.auth && socket.handshake.auth.sid;
-  socket.data.sid = typeof rawSid === 'string' && SID_RE.test(rawSid) ? rawSid : crypto.randomUUID();
-  socket.data.agreed = false;
-  socket.data.msgTimes = [];
-  socket.data.actTimes = [];
-  socket.data.strikes = 0;
-  socket.data.mutedUntil = 0;
-  socket.data.lastTyping = 0;
-  sidConnect(socket.data.sid);
+  socket.on('find_stranger', (topic = 'all') => {
+    disconnectPartner(socket);
+    const safeTopic = ['all', 'adda', 'study', 'confession'].includes(topic) ? topic : 'all';
 
-  socket.emit('online', io.engine.clientsCount);
+    // কিউ থেকে ম্যাচ খোঁজা (ব্লক করা ইউজার বাদে)
+    let matchIdx = waitingQueue.findIndex((item) => {
+      if (!item.socket.connected || item.socket.id === socket.id) return false;
+      if (socket.blockedIds.has(item.socket.id) || item.socket.blockedIds.has(socket.id)) return false;
+      if (safeTopic === 'all' || item.topic === 'all') return true;
+      return item.topic === safeTopic;
+    });
 
-  socket.on('find', (p) => {
-    if (!p || p.agreed !== true) return;
-    socket.data.agreed = true;
-    endChat(socket);
-    if (!actionAllowed(socket)) return socket.emit('notice', { code: 'slow' });
-    enqueue(socket);
+    if (matchIdx !== -1) {
+      const match = waitingQueue.splice(matchIdx, 1)[0];
+      const partner = match.socket;
+
+      socket.partner = partner;
+      partner.partner = socket;
+
+      const commonTopic = safeTopic === partner.topic ? safeTopic : (safeTopic !== 'all' ? safeTopic : match.topic);
+      socket.emit('matched', { topic: commonTopic });
+      partner.emit('matched', { topic: commonTopic });
+    } else {
+      waitingQueue.push({ socket, topic: safeTopic });
+      socket.emit('waiting');
+    }
   });
 
-  socket.on('next', () => {
-    if (!socket.data.agreed) return;
-    endChat(socket);
-    if (!actionAllowed(socket)) return socket.emit('notice', { code: 'slow' });
-    enqueue(socket);
-  });
+  socket.on('send_message', ({ id, text }) => {
+    if (!socket.partner || typeof text !== 'string') return;
 
-  socket.on('block', () => {
-    if (!socket.data.agreed) return;
-    const p = partners.get(socket.id);
-    if (p) addBlock(socket.data.sid, p.data.sid);
-    endChat(socket);
-    if (!actionAllowed(socket)) return socket.emit('notice', { code: 'slow' });
-    enqueue(socket);
-  });
-
-  socket.on('stop', () => {
-    endChat(socket);
-    removeFromQueue(socket);
-  });
-
-  socket.on('message', (payload, cb) => {
-    const ack = typeof cb === 'function' ? cb : () => {};
-    const partner = partners.get(socket.id);
-    if (!partner) return ack({ ok: false, reason: 'no_partner' });
-
-    const rate = checkMsgRate(socket);
-    if (rate) return ack({ ok: false, reason: rate });
-
-    let text = payload && typeof payload === 'object' ? payload.text : payload;
-    if (typeof text !== 'string') return ack({ ok: false, reason: 'invalid' });
-    text = text.trim();
-    if (!text) return ack({ ok: false, reason: 'empty' });
-    if (text.length > MAX_LEN) return ack({ ok: false, reason: 'too_long' });
-
-    const clean = cleanText(text);
-    partner.emit('message', { text: clean });
-    ack({ ok: true, text: clean });
-  });
-
-  socket.on('typing', (v) => {
+    // স্প্যাম প্রোটেকশন (৩ সেকেন্ডে সর্বোচ্চ ৫টি মেসেজ)
     const now = Date.now();
-    if (now - socket.data.lastTyping < 120) return;
-    socket.data.lastTyping = now;
-    const partner = partners.get(socket.id);
-    if (partner) partner.emit('typing', v === true);
+    socket.msgTimestamps = socket.msgTimestamps.filter((t) => now - t < 3000);
+    if (socket.msgTimestamps.length >= 5) {
+      socket.emit('system_warning', 'একটু ধীরে মেসেজ পাঠান!');
+      return;
+    }
+    socket.msgTimestamps.push(now);
+
+    const trimmed = text.trim().slice(0, 1000);
+    if (!trimmed) return;
+
+    const filtered = filterMessage(trimmed);
+    socket.partner.emit('receive_message', {
+      id: typeof id === 'string' ? id : String(now),
+      text: filtered
+    });
+  });
+
+  socket.on('react_message', ({ msgId, emoji }) => {
+    const allowed = ['❤️', '😂', '😮', '😢', '👍'];
+    if (socket.partner && allowed.includes(emoji) && typeof msgId === 'string') {
+      socket.partner.emit('receive_reaction', { msgId, emoji });
+    }
+  });
+
+  socket.on('typing', () => {
+    if (socket.partner) socket.partner.emit('stranger_typing');
+  });
+
+  socket.on('stop_typing', () => {
+    if (socket.partner) socket.partner.emit('stranger_stop_typing');
+  });
+
+  socket.on('block_stranger', () => {
+    if (socket.partner) {
+      socket.blockedIds.add(socket.partner.id);
+    }
+    disconnectPartner(socket);
+  });
+
+  socket.on('leave_chat', () => {
+    disconnectPartner(socket);
   });
 
   socket.on('disconnect', () => {
-    endChat(socket);
-    removeFromQueue(socket);
-    sidDisconnect(socket.data.sid);
-    const c = (ipCount.get(ip) || 1) - 1;
-    if (c <= 0) ipCount.delete(ip);
-    else ipCount.set(ip, c);
+    disconnectPartner(socket);
+    setTimeout(broadcastOnlineCount, 150);
   });
 });
 
-/* ------------------------- Live online counter ------------------------- */
-let lastOnline = -1;
-setInterval(() => {
-  const n = io.engine.clientsCount;
-  if (n !== lastOnline) {
-    lastOnline = n;
-    io.emit('online', n);
-  }
-}, 2000);
-
-/* ------------------------------ Start ------------------------------ */
+const PORT = process.env.PORT || 3000;
 server.listen(PORT, () => {
-  console.log('RU Strangers running on port ' + PORT);
-});
+  console.log(`RU Strangers server running on port ${PORT}`);
 
-process.on('SIGTERM', () => {
-  io.close();
-  server.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 5000).unref();
+  // প্রতি ১০ মিনিট পর পর অটো-পিং (সার্ভার স্লিপ মোড ঠেকাতে)
+  const APP_URL = process.env.RENDER_EXTERNAL_URL || 'https://ru-strangers.onrender.com';
+  setInterval(async () => {
+    try {
+      const res = await fetch(`${APP_URL}/health`);
+      console.log(`[Auto-Ping] ${new Date().toISOString()} -> Status: ${res.status}`);
+    } catch (err) {
+      console.log('[Auto-Ping] Failed:', err.message);
+    }
+  }, 10 * 60 * 1000); // ১০ মিনিট
 });
