@@ -2037,11 +2037,12 @@ io.on('connection', (socket) => {
   });
 
   /* ---- Anonymous profile (username + gender, no login / password) ---- */
-  // Set once per browser session id. Username is unique and cannot be changed afterwards.
+  // Only explicit edits may replace an existing profile; reconnects never overwrite it.
   socket.on('profile-set', async (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     try {
-      if (socket.data.profile) return ack({ ok: true, exists: true, profile: socket.data.profile, persist: dbReady() });
+      const editing = p?.edit === true;
+      if (!editing && socket.data.profile) return ack({ ok: true, exists: true, profile: socket.data.profile, persist: dbReady() });
       if (!windowAllowed(socket, 'socialTimes', SOCIAL_WINDOW_MS, SOCIAL_MAX)) return ack({ ok: false, reason: 'slow' });
       const username = validUsername(p && p.username);
       const gender = p && (p.gender === 'Male' || p.gender === 'Female') ? p.gender : '';
@@ -2057,6 +2058,18 @@ io.on('connection', (socket) => {
         if (usernameTakenLive(key, sid)) return ack({ ok: false, reason: 'taken' });
         setProfile(socket, prof);
         return ack({ ok: true, profile: prof, persist: false });
+      }
+      if (editing) {
+        try {
+          const result = await col.users.updateOne({ sid }, { $set: { username, unameLower: key, gender } });
+          if (result.matchedCount) {
+            setProfile(socket, prof);
+            return ack({ ok: true, profile: prof, persist: true });
+          }
+        } catch (err) {
+          if (err.code === 11000) return ack({ ok: false, reason: 'taken' });
+          throw err;
+        }
       }
       const existing = await col.users.findOne({ $or: [{ unameLower: key }, { sid }] });
       if (existing) {
