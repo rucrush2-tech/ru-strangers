@@ -364,7 +364,7 @@
       <div class="stat s">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></span>
         <small>System</small>
-        <div class="sysrow"><span id="spDb" class="spill off">MongoDB off</span><span id="spMail" class="spill off">Report mail off</span></div>
+        <div class="sysrow"><span id="spDb" class="spill off">MongoDB off</span></div>
       </div>
     </section>
 
@@ -718,8 +718,6 @@
     $('sSession').textContent = 'এই সেশনে: ' + (s.sessionRooms || 0);
     $('spDb').textContent = s.db ? 'MongoDB on' : 'MongoDB off';
     $('spDb').className = 'spill ' + (s.db ? 'on' : 'off');
-    $('spMail').textContent = s.mail ? 'Report mail on' : 'Report mail off';
-    $('spMail').className = 'spill ' + (s.mail ? 'on' : 'off');
     $('bnNote').textContent = s.db
       ? 'ব্যান MongoDB-তে সেভ থাকে, তাই সার্ভার রিস্টার্ট হলেও ২৪ ঘণ্টা পর্যন্ত কার্যকর থাকে।'
       : 'MongoDB বন্ধ আছে, তাই ব্যান শুধু সার্ভারের RAM-এ থাকে এবং রিস্টার্টে মুছে যায়।';

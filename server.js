@@ -67,14 +67,6 @@ const SHEET_ONLY_REPORTED = process.env.SHEET_ONLY_REPORTED === '1';      // 1 =
 const ARCHIVE_MSG_MAX = 500;          // max messages kept per room for the archive
 const ARCHIVE_TIMEOUT_MS = 10000;     // webhook request timeout
 
-/* ---- Report / flag PDF email (Apps Script webhook -> PDF -> Gmail) ---- */
-const REPORT_WEBHOOK_URL = (process.env.REPORT_WEBHOOK_URL || '').trim(); // empty = report mail disabled
-const REPORT_WEBHOOK_SECRET = process.env.REPORT_WEBHOOK_SECRET || '';    // optional shared secret
-const REPORT_EMAIL_TO = (process.env.REPORT_EMAIL_TO || 'Rucrush2@gmail.com').trim();
-const REPORT_MAIL_TIMEOUT_MS = 15000;
-const FLAG_MAIL_COOLDOWN_MS = 5 * 60 * 1000; // one flag mail per user + kind inside this window
-const FLAG_MAIL_HOURLY_MAX = 20;      // hard cap on automatic flag mails per hour (Apps Script mail quota)
-
 /* ---- MongoDB Atlas ---- */
 const MONGODB_URI = (process.env.MONGODB_URI || '').trim();   // empty = database disabled
 const MONGODB_DB = (process.env.MONGODB_DB || 'ru_strangers').trim();
@@ -105,7 +97,6 @@ if (!process.env.ADMIN_PASSWORD) {
 if (SHEET_WEBHOOK_URL) {
   console.log('[archive] Google Sheets chat archive is ENABLED' + (SHEET_ONLY_REPORTED ? ' (reported/banned rooms only)' : ' (all rooms)'));
 }
-if (REPORT_WEBHOOK_URL) console.log('[mail] Report / flag PDF mail is ENABLED -> ' + REPORT_EMAIL_TO);
 if (!MONGODB_URI) console.warn('[db] MONGODB_URI is not set. Profiles, follow and DM stay disabled (random chat still works).');
 
 /* ------------------------------ App setup ------------------------------ */
@@ -176,8 +167,6 @@ const reports = new Map();        // report id -> report (RAM only, capped, auto
 const muteSid = new Map();        // sid -> mutedUntil (so a reload does not lift a spam mute)
 const warnCount = new Map();      // sid -> number of admin warnings sent
 const pendingWarn = new Map();    // sid -> warning waiting for the user to come back online
-const mailCool = new Map();       // "sid|kind" -> last automatic flag mail time
-const mailLog = [];               // timestamps of automatic flag mails (hourly cap)
 let guardLog = [];                // newest-last flood / link alerts for /admin (RAM only, capped)
 const adminTokens = new Map();    // token -> expiresAt
 const loginFails = new Map();     // ip -> { count, resetAt }
@@ -574,7 +563,6 @@ function muteFor(socket, ms) {
 }
 
 // Flags a room for moderators. kind: 'flood' | 'link'. Repeats from the same user merge into one alert.
-// A new (non-merged) alert also triggers the PDF mail to the moderator inbox.
 function guardFlag(room, side, kind, detail, sample, who) {
   const now = Date.now();
   room.flags[kind] += 1;
@@ -591,118 +579,6 @@ function guardFlag(room, side, kind, detail, sample, who) {
   guardLog.push(entry);
   if (guardLog.length > GUARD_LOG_MAX) guardLog.shift();
   adminNs.emit('guard', { entry, fresh: true });
-  mailFlag(room, side, kind, detail, sample || '', who);
-}
-
-/* ------------------------------ Report / flag mail ------------------------------ */
-function mailUser(s, side) {
-  const prof = s && s.data ? s.data.profile : null;
-  return {
-    side,
-    username: prof ? prof.username : '',
-    gender: prof ? prof.gender : '',
-    socketId: s ? s.id : '',
-    sid: s ? s.data.sid : '',
-    ip: s ? s.data.ip || 'unknown' : 'unknown',
-    forwardedFor: s ? s.data.xff || '' : '',
-    userAgent: s ? s.data.ua || '' : '',
-    joinedAt: s ? iso(s.data.joinedAt) : null,
-    connectedNow: !!(s && s.connected)
-  };
-}
-
-function mailSnapshot(room, focusSide, focusLabel, otherLabel) {
-  return room.buf.slice(-REPORT_SNAPSHOT_MAX).map((m) => ({
-    n: m.id,
-    from: m.from,
-    role: m.from === focusSide ? focusLabel : otherLabel,
-    t: iso(m.t),
-    text: m.text,
-    replyTo: m.reply ? m.reply.id : null
-  }));
-}
-
-function mailBase(type, room) {
-  const now = Date.now();
-  return {
-    secret: REPORT_WEBHOOK_SECRET || undefined,
-    to: REPORT_EMAIL_TO,
-    type,
-    at: iso(now),
-    context: room.dm ? 'dm' : 'random-chat',
-    roomId: room.id,
-    roomStartedAt: room.startedAt ? iso(room.startedAt) : null,
-    roomDurationSec: room.startedAt ? Math.round((now - room.startedAt) / 1000) : 0,
-    messageCount: room.count || 0
-  };
-}
-
-// Fire-and-forget POST to the Apps Script web app that builds the PDF and sends the mail.
-// isFlag = true applies the per-user cooldown and the hourly cap. Never throws.
-function sendReportMail(payload, coolKey) {
-  try {
-    if (!REPORT_WEBHOOK_URL || typeof fetch !== 'function') return;
-    const now = Date.now();
-    if (coolKey) {
-      while (mailLog.length && now - mailLog[0] > 60 * 60 * 1000) mailLog.shift();
-      if (mailLog.length >= FLAG_MAIL_HOURLY_MAX) return;
-      const last = mailCool.get(coolKey);
-      if (last && now - last < FLAG_MAIL_COOLDOWN_MS) return;
-      mailCool.set(coolKey, now);
-      mailLog.push(now);
-    }
-    const p = fetch(REPORT_WEBHOOK_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      redirect: 'follow',
-      signal: AbortSignal.timeout(REPORT_MAIL_TIMEOUT_MS)
-    })
-      .then((res) => res.text().catch(() => ''))
-      .catch((e) => {
-        console.warn('[mail] webhook failed: ' + (e && e.message ? e.message : e));
-      })
-      .finally(() => inflight.delete(p));
-    inflight.add(p);
-  } catch (e) {
-    /* mail must never crash the server */
-  }
-}
-
-function mailReport(room, reporterSide, report) {
-  try {
-    if (!REPORT_WEBHOOK_URL) return;
-    const reportedSide = otherSide(reporterSide);
-    const reporter = reporterSide === 'A' ? room.a : room.b;
-    const reported = reportedSide === 'A' ? room.a : room.b;
-    const payload = mailBase('report', room);
-    payload.reportId = report.id;
-    payload.reporter = mailUser(reporter, reporterSide);
-    payload.reported = mailUser(reported, reportedSide);
-    payload.roomFlags = { flood: room.flags.flood, link: room.flags.link };
-    payload.reportedWarnings = warnCount.get(payload.reported.sid) || 0;
-    payload.messages = mailSnapshot(room, reportedSide, 'reported', 'reporter');
-    sendReportMail(payload, null);
-  } catch (e) {
-    /* ignore */
-  }
-}
-
-function mailFlag(room, side, kind, detail, sample, who) {
-  try {
-    if (!REPORT_WEBHOOK_URL) return;
-    const sid = who && who.data ? who.data.sid : '';
-    const payload = mailBase('flag', room);
-    payload.kind = kind;       // 'flood' | 'link'
-    payload.detail = detail;   // rate | muted | dup | link | contact | risky (+ _muted)
-    payload.sample = sample;
-    payload.flagged = mailUser(who, side);
-    payload.roomFlags = { flood: room.flags.flood, link: room.flags.link };
-    payload.messages = room.dm ? [] : mailSnapshot(room, side, 'flagged', 'other');
-    sendReportMail(payload, sid + '|' + kind);
-  } catch (e) {
-    /* ignore */
-  }
 }
 
 /* ------------------------------ Reports (RAM only) ------------------------------ */
@@ -995,7 +871,6 @@ function snapshot() {
     banned: banSid.size,
     reportsOpen: Array.from(reports.values()).filter((x) => !x.reviewed).length,
     db: dbReady(),
-    mail: !!REPORT_WEBHOOK_URL,
     broadcast: broadcast ? { text: broadcast.text, at: broadcast.at } : null,
     list
   };
@@ -1543,8 +1418,8 @@ io.on('connection', (socket) => {
     if (partner) partner.emit('typing', v === true);
   });
 
-  // Report the current chat: files a report about the partner in /admin's Reports inbox,
-  // mails the PDF report (when REPORT_WEBHOOK_URL is set) and highlights the room (chat is not ended automatically).
+  // Report the current chat: files a report about the partner in /admin's Reports inbox
+  // and highlights the room (chat is not ended automatically).
   socket.on('report', (a, b) => {
     const ack = typeof a === 'function' ? a : typeof b === 'function' ? b : () => {};
     const r = roomOf.get(socket.id);
@@ -1556,7 +1431,6 @@ io.on('connection', (socket) => {
     if (room.reports.has(r.side)) return ack({ ok: true, already: true });
     room.reports.add(r.side);
     const report = createReport(room, r.side);
-    mailReport(room, r.side, report);
     adminNs.emit('reported', { roomId: room.id, reports: room.reports.size, reportId: report.id, side: report.reported.side });
     pushReports();
     ack({ ok: true });
@@ -1903,9 +1777,6 @@ setInterval(() => {
   if (bansDropped) pushBans();
   muteSid.forEach((until, k) => {
     if (now > until) muteSid.delete(k);
-  });
-  mailCool.forEach((t, k) => {
-    if (now - t > FLAG_MAIL_COOLDOWN_MS) mailCool.delete(k);
   });
   if (warnCount.size > 5000) warnCount.clear();
   let dropped = false;

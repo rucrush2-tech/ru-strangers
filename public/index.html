@@ -54,24 +54,34 @@
 
   /* Ambient glow behind everything (kept faint so dark mode stays OLED-black) */
   .ambient { position:absolute; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
-  .ambient::before, .ambient::after { content:""; position:absolute; width:340px; height:340px; border-radius:50%; filter:blur(70px); }
-  .ambient::before { top:-120px; left:-100px; background:var(--glow-a); }
-  .ambient::after { bottom:-140px; right:-110px; background:var(--glow-b); }
+  .ambient::before, .ambient::after { content:""; position:absolute; width:360px; height:360px; border-radius:50%; filter:blur(76px); will-change:transform; }
+  .ambient::before { top:-130px; left:-110px; background:var(--glow-a); animation:ambFloatA 14s ease-in-out infinite alternate; }
+  .ambient::after { bottom:-150px; right:-120px; background:var(--glow-b); animation:ambFloatB 16s ease-in-out infinite alternate; }
+  @keyframes ambFloatA { from { transform:translate(0,0) scale(1); } to { transform:translate(22px,18px) scale(1.08); } }
+  @keyframes ambFloatB { from { transform:translate(0,0) scale(1); } to { transform:translate(-24px,-16px) scale(1.07); } }
 
   /* Screens + spring page transitions */
   .screen { position:absolute; inset:0; z-index:1; }
-  .screen.enter { z-index:2; animation:enterIn .65s var(--spring) both; }
-  .screen.leave { z-index:1; pointer-events:none; animation:leaveOut .3s var(--ease-ios) forwards; }
-  @keyframes enterIn { from { transform:translateY(56px) scale(.96); opacity:0; } 55% { opacity:1; } to { transform:none; opacity:1; } }
-  @keyframes leaveOut { to { transform:scale(.93); opacity:0; } }
+  .screen.enter { z-index:2; animation:enterIn .6s var(--spring) both; }
+  .screen.leave { z-index:1; pointer-events:none; animation:leaveOut .28s var(--ease-ios) forwards; }
+  @keyframes enterIn { from { transform:translateY(44px) scale(.965); opacity:0; } 55% { opacity:1; } to { transform:none; opacity:1; } }
+  @keyframes leaveOut { to { transform:scale(.94); opacity:0; } }
 
-  .glass { background:var(--glass); -webkit-backdrop-filter:blur(22px) saturate(180%); backdrop-filter:blur(22px) saturate(180%); }
+  .glass { background:var(--glass); -webkit-backdrop-filter:blur(24px) saturate(185%); backdrop-filter:blur(24px) saturate(185%); }
 
-  /* Tactile press physics */
-  .icon-btn, .btn-primary, .chip, .picker button, .send, button.cell {
-    transition:transform .4s var(--spring), background .2s, color .2s, opacity .2s; }
+  /* Tactile hover + press physics */
+  .icon-btn, .btn-primary, .chip, .picker button, .send, button.cell, .sbtn, .prof-btn, .gcard {
+    transition:transform .4s var(--spring), background .22s, color .22s, opacity .22s, box-shadow .25s, border-color .22s; }
+  @media (hover:hover) {
+    .icon-btn:hover:not(:disabled) { background:color-mix(in srgb, var(--fill) 78%, var(--blue) 22%); transform:translateY(-1px); }
+    .btn-primary:hover:not(:disabled) { transform:translateY(-1.5px); box-shadow:0 12px 28px -6px rgba(10,132,255,.72); }
+    .chip:hover:not(:disabled) { transform:translateY(-1px); }
+    .ice-chip:hover { transform:translateY(-1.5px); border-color:rgba(100,210,255,.45); }
+    .frow:hover { background:color-mix(in srgb, var(--fill) 82%, var(--blue) 18%); }
+    .gcard:hover { transform:translateY(-2px); border-color:rgba(100,210,255,.48); }
+  }
   .icon-btn:active, .chip:active, .send:active { transform:scale(.88); transition-duration:.1s; }
-  .btn-primary:active { transform:scale(.96); transition-duration:.1s; }
+  .btn-primary:active, .gcard:active { transform:scale(.96); transition-duration:.1s; }
 
   .icon-btn { width:36px; height:36px; border-radius:50%; border:0; background:var(--fill); color:var(--blue);
     display:inline-flex; align-items:center; justify-content:center; padding:0; }
@@ -396,16 +406,48 @@
   .prof-btn:active { transform:scale(.92); transition-duration:.1s; }
   .prof-btn.pri { background:var(--blue); color:#fff; }
 
-  /* Profile setup sheet fields */
+  /* Profile setup sheet: 2-step Male/Female -> Username */
+  .step-ind { display:flex; align-items:center; justify-content:center; gap:6px; margin:0 0 12px; }
+  .step-ind i { width:26px; height:4px; border-radius:999px; background:var(--fill); transition:background .3s, width .35s var(--spring); }
+  .step-ind i.on { width:38px; background:linear-gradient(90deg, var(--blue), var(--cyan)); }
+  .pstep { animation:stepIn .42s var(--spring) both; }
+  @keyframes stepIn { from { opacity:0; transform:translateY(14px) scale(.97); } to { opacity:1; transform:none; } }
+  .ggrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:8px 0 12px; }
+  .gcard { border:1px solid var(--glass-border); border-radius:20px; padding:18px 12px; background:var(--fill); color:var(--label);
+    display:flex; flex-direction:column; align-items:center; gap:8px; cursor:pointer; box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
+  .gcard .gic { width:48px; height:48px; border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:24px;
+    background:linear-gradient(145deg, rgba(10,132,255,.22), rgba(100,210,255,.14)); color:var(--cyan); }
+  .gcard.fem .gic { background:linear-gradient(145deg, rgba(255,55,95,.22), rgba(191,90,242,.16)); color:#ff6b9d; }
+  .gcard b { font-size:17px; font-weight:700; }
+  .gcard span { font-size:12.5px; color:var(--label2); }
+  .gcard.on { background:linear-gradient(145deg, var(--blue), #2a93ff); color:#fff; border-color:transparent;
+    box-shadow:0 10px 26px -8px rgba(10,132,255,.7); }
+  .gcard.fem.on { background:linear-gradient(145deg, #ff375f, #bf5af2); box-shadow:0 10px 26px -8px rgba(255,55,95,.65); }
+  .gcard.on .gic { background:rgba(255,255,255,.2); color:#fff; }
+  .gcard.on span { color:rgba(255,255,255,.85); }
+  .chosen-g { display:flex; align-items:center; justify-content:space-between; padding:8px 12px; border-radius:14px; background:var(--fill); margin-bottom:10px; font-size:14.5px; }
+  .chosen-g b { color:var(--cyan); }
+  .chosen-g button { border:0; background:transparent; color:var(--blue); font-weight:600; font-size:13.5px; padding:4px 6px; }
+  .pfield-wrap { display:flex; align-items:center; gap:6px; border:.5px solid var(--glass-border); background:var(--fill); border-radius:16px; padding:4px 14px;
+    transition:border-color .22s, box-shadow .22s; }
+  .pfield-wrap:focus-within { border-color:rgba(100,210,255,.6); box-shadow:0 0 0 3px rgba(100,210,255,.16); }
+  .pfield-wrap .at { font-weight:700; font-size:18px; color:var(--cyan); }
+  .pfield-wrap input { flex:1; min-width:0; border:0; background:transparent; padding:10px 0; font-size:16.5px; outline:none; color:var(--label); }
   .pfield { width:100%; border:.5px solid var(--glass-border); background:var(--fill); border-radius:14px; padding:12px 14px; font-size:16.5px; outline:none; color:var(--label);
     transition:border-color .2s, box-shadow .2s; }
   .pfield:focus { border-color:rgba(100,210,255,.55); box-shadow:0 0 0 3px rgba(100,210,255,.15); }
-  .seg { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 4px; }
-  .seg button { border:.5px solid var(--glass-border); border-radius:14px; padding:11px; font-weight:600; font-size:15.5px; background:var(--fill); color:var(--label);
-    transition:transform .35s var(--spring), background .2s, color .2s, border-color .2s; }
-  .seg button:active { transform:scale(.95); transition-duration:.1s; }
-  .seg button.on { background:var(--blue); color:#fff; border-color:transparent; box-shadow:0 6px 18px -6px rgba(10,132,255,.65); }
-  .perr { min-height:20px; margin:6px 0 10px; font-size:13.5px; color:var(--red); text-align:center; }
+  .perr { min-height:20px; margin:7px 0 10px; font-size:13.5px; color:var(--red); text-align:center; }
+
+  /* Center End-of-Chat banner card with instant New Chat button */
+  .end-card { align-self:center; width:min(92%, 340px); margin:16px auto 8px; padding:18px 16px 16px; border-radius:22px; text-align:center;
+    background:var(--glass-card); border:.5px solid var(--glass-border); box-shadow:var(--shadow), inset 0 1px 0 rgba(255,255,255,.1);
+    -webkit-backdrop-filter:blur(26px) saturate(185%); backdrop-filter:blur(26px) saturate(185%);
+    display:flex; flex-direction:column; align-items:center; gap:8px; animation:enterIn .55s var(--spring) both; }
+  .end-card .eic { width:46px; height:46px; border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:22px;
+    background:linear-gradient(145deg, rgba(10,132,255,.22), rgba(48,217,160,.18)); }
+  .end-card b { font-size:16.5px; font-weight:700; line-height:1.3; }
+  .end-card p { margin:0; font-size:13.5px; color:var(--label2); line-height:1.4; }
+  .end-card .btn-primary { margin-top:4px; padding:12px 18px; font-size:16px; border-radius:14px; }
 
   /* Follow chip in chat actions */
   .chip.follow { flex:0 0 auto; padding:7px 14px; display:inline-flex; align-items:center; justify-content:center; gap:5px; }
@@ -674,22 +716,43 @@
     </button>
   </div>
 
-  <!-- Anonymous profile setup sheet -->
+  <!-- Anonymous profile setup sheet (Step 1: Male/Female -> Step 2: Username) -->
   <div id="profBg" class="sheet-bg" hidden>
     <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="profH">
       <div class="grab"></div>
-      <h3 id="profH">অ্যানোনিমাস প্রোফাইল</h3>
-      <p class="sub">একটি ইউনিক ইউজারনেম ও জেন্ডার বেছে নিন (একবার সেট করলে পরিবর্তন করা যাবে না)</p>
-      <form id="profForm" autocomplete="off">
-        <input id="profName" class="pfield" type="text" maxlength="20" placeholder="ইউজারনেম (৩–২০ অক্ষর, যেমন: ru_owl24)" autocomplete="off">
-        <div class="seg" role="radiogroup" aria-label="Gender">
-          <button type="button" id="gMale" data-g="Male">Male</button>
-          <button type="button" id="gFemale" data-g="Female">Female</button>
+      <div class="step-ind" aria-hidden="true"><i id="ps1" class="on"></i><i id="ps2"></i></div>
+      <h3 id="profH">আপনি Male না Female?</h3>
+      <p id="profSubH" class="sub">প্রথমে জেন্ডার বেছে নিন—কোনো পাসওয়ার্ড বা লগইন লাগবে না</p>
+      <div id="profStep1" class="pstep">
+        <div class="ggrid" role="radiogroup" aria-label="Gender">
+          <button type="button" id="gMale" class="gcard" data-g="Male">
+            <span class="gic">♂</span>
+            <b>Male</b>
+            <span>ছেলে</span>
+          </button>
+          <button type="button" id="gFemale" class="gcard fem" data-g="Female">
+            <span class="gic">♀</span>
+            <b>Female</b>
+            <span>মেয়ে</span>
+          </button>
+        </div>
+        <div class="acts">
+          <button id="profClose1" class="sbtn plain" type="button">বাতিল</button>
+        </div>
+      </div>
+      <form id="profForm" class="pstep" autocomplete="off" hidden>
+        <div class="chosen-g">
+          <span>সিলেক্টেড জেন্ডার: <b id="chosenGText">Male</b></span>
+          <button id="profBackBtn" type="button">বদলান</button>
+        </div>
+        <div class="pfield-wrap">
+          <span class="at">@</span>
+          <input id="profName" type="text" maxlength="20" placeholder="ইউজারনেম দিন (যেমন: ru_owl24)" autocomplete="off">
         </div>
         <div id="profErr" class="perr" role="alert"></div>
         <div class="acts">
-          <button id="profSave" class="btn-primary" type="submit">সেভ করুন</button>
-          <button id="profClose" class="sbtn plain" type="button">পরে করবো</button>
+          <button id="profSave" class="btn-primary" type="submit">অ্যাকাউন্ট তৈরি ও শুরু করুন</button>
+          <button id="profClose" class="sbtn plain" type="button">বাতিল</button>
         </div>
       </form>
     </div>
@@ -1101,6 +1164,31 @@
     scrollDown();
   }
 
+  function showEndCard(icon, title, sub) {
+    var old = box.querySelector('.end-card');
+    if (old) old.remove();
+    var card = document.createElement('div');
+    card.className = 'end-card';
+    var ic = document.createElement('span');
+    ic.className = 'eic';
+    ic.textContent = icon;
+    var h = document.createElement('b');
+    h.textContent = title;
+    var p = document.createElement('p');
+    p.textContent = sub;
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-primary';
+    btn.textContent = 'নতুন Stranger খুঁজুন';
+    btn.addEventListener('click', function () {
+      if (state === 'ended') startSearch();
+    });
+    card.appendChild(ic); card.appendChild(h); card.appendChild(p); card.appendChild(btn);
+    box.insertBefore(card, typingRow);
+    lastWho = null; lastBubble = null;
+    scrollDown(true);
+  }
+
   /* ---------- Reply (tap menu / swipe right) ---------- */
   function setReply(rec) {
     replyTo = { id: rec.id, text: rec.text, mine: rec.mine };
@@ -1329,7 +1417,7 @@
       if (!selfReconnecting) return;
       setRt('');
       setState('ended');
-      addSys('⚠️ ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে। সংযোগ ফিরলে "New Chat" চাপুন।');
+      showEndCard('📡', 'ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে', 'রিকানেক্ট সময় শেষ হয়েছে। সংযোগ ফিরলে নতুন Stranger খুঁজুন।');
     }, 16000);
   }
 
@@ -1461,7 +1549,7 @@
   startBtn.addEventListener('click', function () {
     if (!agree.checked) return;
     ensureAudio();
-    if (appConfig.requireProfile && !myProfile) {
+    if (!myProfile) {
       openProfileSheet(function () {
         showScreen('chat');
         startSearch();
@@ -1807,16 +1895,21 @@
     setRt('');
     if (selfReconnecting && state === 'chatting') {
       setState('ended');
-      addSys('👋 চ্যাটটি শেষ হয়ে গেছে। "New Chat" চাপুন।');
+      showEndCard('👋', 'চ্যাটটি শেষ হয়ে গেছে', 'রিকানেক্ট করা যায়নি। নিচে ট্যাপ করে নতুন Stranger খুঁজুন।');
     }
   });
 
-  socket.on('partner-left', function () {
+  socket.on('partner-left', function (d) {
     setRt('');
     if (state !== 'chatting') return;
     stopTyping();
     setState('ended');
-    addSys('👋 Stranger চ্যাট ছেড়ে চলে গেছে। "New Chat" চাপুন।');
+    var isTimeout = d && d.reason === 'timeout';
+    showEndCard(
+      isTimeout ? '📡' : '👋',
+      isTimeout ? 'Stranger রিকানেক্ট হতে পারেনি' : 'Stranger চ্যাট ছেড়ে চলে গেছে',
+      'নিচে ট্যাপ করে সাথে সাথে নতুন Stranger খুঁজুন।'
+    );
   });
 
   socket.on('admin-ended', function () {
@@ -1824,7 +1917,7 @@
     if (state !== 'chatting') return;
     stopTyping();
     setState('ended');
-    addSys('🛡️ নিরাপত্তার কারণে মডারেটর এই চ্যাটটি বন্ধ করেছেন।');
+    showEndCard('🛡️', 'মডারেটর এই চ্যাটটি বন্ধ করেছেন', 'নিরাপত্তার কারণে চ্যাটটি শেষ করা হয়েছে।');
   });
 
   socket.on('notice', function (d) {
@@ -1845,7 +1938,7 @@
     if (state === 'chatting') {
       stopTyping();
       setState('ended');
-      addSys('⚠️ ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে। সংযোগ ফিরলে "New Chat" চাপুন।');
+      showEndCard('⚠️', 'ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে', 'সংযোগ ফিরলে নিচে ট্যাপ করে নতুন Stranger খুঁজুন।');
     }
   });
 
@@ -1869,7 +1962,7 @@
   });
   $('warnX').addEventListener('click', hideWarn);
 
-  /* ---------- Anonymous Profile Setup (username + gender) ---------- */
+  /* ---------- Anonymous Profile Setup (Step 1: Male/Female -> Step 2: Username) ---------- */
   var profGender = '', profAfter = null;
   var PROF_ERRORS = {
     bad_username: 'ইউজারনেম ৩–২০ অক্ষরের হতে হবে (অক্ষর, সংখ্যা, _ বা .)',
@@ -1878,44 +1971,80 @@
     slow: 'একটু পরে আবার চেষ্টা করুন',
     error: 'প্রোফাইল সেভ করা যায়নি, আবার চেষ্টা করুন'
   };
+  function saveLocalProfile(p) {
+    try {
+      if (p && p.username) localStorage.setItem('ru_profile', JSON.stringify({ username: p.username, gender: p.gender || '' }));
+    } catch (e) {}
+  }
+  function loadLocalProfile() {
+    try {
+      var raw = localStorage.getItem('ru_profile');
+      if (!raw) return null;
+      var p = JSON.parse(raw);
+      if (p && typeof p.username === 'string' && p.username && (p.gender === 'Male' || p.gender === 'Female')) {
+        return { username: p.username, gender: p.gender };
+      }
+    } catch (e) {}
+    return null;
+  }
+  myProfile = loadLocalProfile();
+
   function renderProfileUi() {
-    var showSocial = !!(appConfig.db || appConfig.requireProfile || myProfile);
-    $('profCard').hidden = !showSocial;
+    $('profCard').hidden = false;
     $('friendsBtn').hidden = !appConfig.db;
     $('chatFriendsBtn').hidden = !appConfig.db;
     if (myProfile) {
       $('profAv').textContent = String(myProfile.username || '@').charAt(0).toUpperCase();
       $('profTitle').textContent = '@' + myProfile.username;
-      $('profSub').textContent = myProfile.gender + (appConfig.db ? ' · ফলো ও DM চালু আছে' : '');
+      $('profSub').textContent = myProfile.gender + (appConfig.db ? ' · স্থায়ী অ্যাকাউন্ট · ফলো ও DM চালু' : ' · স্থায়ী অ্যাকাউন্ট');
       $('profOpenBtn').textContent = appConfig.db ? 'Friends' : 'সেট আছে';
       $('profOpenBtn').classList.remove('pri');
       $('profOpenBtn').disabled = !appConfig.db;
     } else {
       $('profAv').textContent = '@';
-      $('profTitle').textContent = 'অ্যানোনিমাস প্রোফাইল';
-      $('profSub').textContent = appConfig.requireProfile
-        ? 'চ্যাট শুরু করতে ইউজারনেম ও জেন্ডার সেট করুন'
-        : 'ইউজারনেম সেট করলে মিউচুয়াল ফলো ও DM চালু হবে';
-      $('profOpenBtn').textContent = 'সেট করুন';
+      $('profTitle').textContent = 'অ্যানোনিমাস অ্যাকাউন্ট';
+      $('profSub').textContent = 'প্রথমে Male/Female, তারপর শুধু Username — কোনো পাসওয়ার্ড নেই';
+      $('profOpenBtn').textContent = 'শুরু করুন';
       $('profOpenBtn').classList.add('pri');
       $('profOpenBtn').disabled = false;
     }
     renderFollowBtn();
   }
+
+  function showProfStep(step) {
+    var isTwo = step === 2;
+    $('ps1').classList.toggle('on', !isTwo);
+    $('ps2').classList.toggle('on', isTwo);
+    $('profStep1').hidden = isTwo;
+    $('profForm').hidden = !isTwo;
+    $('profH').textContent = isTwo ? 'একটি Username দিন' : 'আপনি Male না Female?';
+    $('profSubH').textContent = isTwo
+      ? 'শুধু ইউজারনেম দিলেই পাসওয়ার্ড ছাড়াই স্থায়ী অ্যাকাউন্ট তৈরি হবে'
+      : 'প্রথমে জেন্ডার বেছে নিন—কোনো পাসওয়ার্ড বা লগইন লাগবে না';
+    if (isTwo) {
+      $('chosenGText').textContent = profGender === 'Female' ? 'Female (মেয়ে)' : 'Male (ছেলে)';
+      setTimeout(function () { $('profName').focus(); }, 220);
+    }
+  }
   function setProfGender(g) {
     profGender = g;
     $('gMale').classList.toggle('on', g === 'Male');
     $('gFemale').classList.toggle('on', g === 'Female');
+    $('profErr').textContent = '';
+    setTimeout(function () { showProfStep(2); }, 140);
   }
-  $('gMale').addEventListener('click', function () { setProfGender('Male'); $('profErr').textContent = ''; });
-  $('gFemale').addEventListener('click', function () { setProfGender('Female'); $('profErr').textContent = ''; });
+  $('gMale').addEventListener('click', function () { setProfGender('Male'); });
+  $('gFemale').addEventListener('click', function () { setProfGender('Female'); });
+  $('profBackBtn').addEventListener('click', function () { showProfStep(1); });
 
   function openProfileSheet(onDone) {
     profAfter = typeof onDone === 'function' ? onDone : null;
+    profGender = '';
+    $('gMale').classList.remove('on');
+    $('gFemale').classList.remove('on');
     $('profErr').textContent = '';
-    $('profClose').hidden = !!(appConfig.requireProfile && !myProfile && profAfter);
+    showProfStep(1);
     openSheet($('profBg'));
-    setTimeout(function () { $('profName').focus(); }, 250);
   }
   function closeProfileSheet() {
     profAfter = null;
@@ -1925,14 +2054,15 @@
     if (myProfile) openSocialSheet();
     else openProfileSheet();
   });
+  $('profClose1').addEventListener('click', closeProfileSheet);
   $('profClose').addEventListener('click', closeProfileSheet);
   $('profBg').addEventListener('click', function (e) { if (e.target === $('profBg')) closeProfileSheet(); });
 
   $('profForm').addEventListener('submit', function (e) {
     e.preventDefault();
-    var uname = $('profName').value.trim();
+    var uname = $('profName').value.trim().replace(/^@+/, '');
     if (!uname) { $('profErr').textContent = PROF_ERRORS.bad_username; return; }
-    if (!profGender) { $('profErr').textContent = PROF_ERRORS.bad_gender; return; }
+    if (!profGender) { showProfStep(1); return; }
     $('profSave').disabled = true;
     $('profErr').textContent = '';
     socket.timeout(6000).emit('profile-set', { username: uname, gender: profGender }, function (err, res) {
@@ -1940,10 +2070,11 @@
       if (err || !res) { $('profErr').textContent = PROF_ERRORS.error; return; }
       if (!res.ok) { $('profErr').textContent = PROF_ERRORS[res.reason] || PROF_ERRORS.error; return; }
       myProfile = res.profile;
+      saveLocalProfile(myProfile);
       renderProfileUi();
       var nextFn = profAfter;
       closeProfileSheet();
-      toast('✅ প্রোফাইল সেট হয়েছে: @' + myProfile.username);
+      toast('✅ অ্যাকাউন্ট তৈরি হয়েছে: @' + myProfile.username);
       refreshSocial(true);
       if (nextFn) nextFn();
     });
@@ -1952,8 +2083,23 @@
   socket.on('profile', function (p) {
     if (!p || !p.username) return;
     myProfile = { username: String(p.username), gender: String(p.gender || '') };
+    saveLocalProfile(myProfile);
     renderProfileUi();
     refreshSocial(true);
+  });
+
+  // If localStorage already has a saved profile and the server doesn't have it yet (e.g. first reconnect), sync silently.
+  socket.on('connect', function () {
+    if (myProfile && myProfile.username && myProfile.gender) {
+      socket.emit('profile-set', { username: myProfile.username, gender: myProfile.gender }, function (res) {
+        if (res && res.ok && res.profile) {
+          myProfile = res.profile;
+          saveLocalProfile(myProfile);
+          renderProfileUi();
+          refreshSocial(true);
+        }
+      });
+    }
   });
 
   socket.on('need-profile', function () {
@@ -1969,6 +2115,7 @@
       startSearch();
     });
   });
+  renderProfileUi();
 
   /* ---------- Mutual Follow & Friends / Social Drawer ---------- */
   var socialData = { friends: [], pending: 0, followers: 0 };
