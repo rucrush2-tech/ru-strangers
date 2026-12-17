@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex, nofollow">
+<title>RU Strangers · Admin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#000; --card:#1c1c1e; --card2:#2c2c2e; --sep:rgba(84,84,88,.55);
+    --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+    --blue:#0a84ff; --green:#30d158; --red:#ff453a; --orange:#ff9f0a; --fill:rgba(120,120,128,.36);
+    --bubble-a:#262629; --glass:rgba(28,28,30,.75);
+    --spring:cubic-bezier(.34,1.56,.64,1);
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; min-height:100%; background:var(--bg); color:var(--label);
+    font-family:"Hind Siliguri", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
+    font-size:16px; line-height:1.45; -webkit-font-smoothing:antialiased; }
+  button, input { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+
+  /* Login */
+  .center { min-height:100dvh; display:flex; align-items:center; justify-content:center; padding:20px; }
+  .login { width:100%; max-width:380px; background:var(--card); border-radius:20px; padding:28px 22px; display:flex; flex-direction:column; gap:12px;
+    animation:rise .6s var(--spring); }
+  @keyframes rise { from { transform:translateY(24px) scale(.96); opacity:0; } to { transform:none; opacity:1; } }
+  .login h1 { margin:0; font-size:28px; letter-spacing:-.3px; }
+  .login h1 span { color:var(--blue); }
+  .login p { margin:0 0 6px; color:var(--label2); font-size:14px; }
+  .field { background:var(--card2); border:0; border-radius:12px; padding:13px 14px; font-size:17px; outline:none; width:100%; }
+  .field:focus { box-shadow:0 0 0 2px var(--blue); }
+  .btn { border:0; border-radius:12px; padding:12px 16px; font-weight:600; background:var(--fill); transition:transform .3s var(--spring), opacity .2s; }
+  .btn:active { transform:scale(.97); }
+  .btn:disabled { opacity:.45; cursor:not-allowed; }
+  .btn.primary { background:var(--blue); color:#fff; }
+  .btn.danger { background:var(--red); color:#fff; }
+  .btn.ghost { background:var(--fill); }
+  .err { color:var(--red); font-size:14px; min-height:20px; }
+
+  /* Dashboard */
+  .bar { position:sticky; top:0; z-index:10; display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:calc(10px + env(safe-area-inset-top)) 16px 10px; background:var(--glass); -webkit-backdrop-filter:blur(20px) saturate(180%);
+    backdrop-filter:blur(20px) saturate(180%); border-bottom:.5px solid var(--sep); }
+  .bar h2 { margin:0; font-size:19px; }
+  .bar h2 span { color:var(--blue); }
+  .conn { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--label2); }
+  .dot { width:9px; height:9px; border-radius:50%; background:var(--red); }
+  .dot.on { background:var(--green); box-shadow:0 0 0 0 rgba(48,209,88,.6); animation:pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 7px rgba(48,209,88,0); } 100% { box-shadow:0 0 0 0 rgba(48,209,88,0); } }
+  .wrapper { max-width:1100px; margin:0 auto; padding:16px; display:flex; flex-direction:column; gap:16px; }
+
+  .stats { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .stat { background:var(--card); border-radius:16px; padding:14px 14px 12px; }
+  .stat small { color:var(--label2); font-size:12.5px; display:block; }
+  .stat b { font-size:34px; line-height:1.1; letter-spacing:-.5px; display:block; margin-top:2px; font-variant-numeric:tabular-nums; }
+  .stat.o b { color:var(--green); } .stat.r b { color:var(--blue); } .stat.w b { color:var(--orange); }
+
+  .grid { display:grid; grid-template-columns:1fr; gap:16px; }
+  @media (min-width:900px) { .grid { grid-template-columns:380px 1fr; align-items:start; } }
+  .panel { background:var(--card); border-radius:16px; overflow:hidden; display:flex; flex-direction:column; }
+  .panel h3 { margin:0; padding:14px 16px; font-size:15px; color:var(--label2); font-weight:600; border-bottom:.5px solid var(--sep); display:flex; justify-content:space-between; align-items:center; }
+  .list { max-height:360px; overflow-y:auto; }
+  @media (min-width:900px) { .list { max-height:560px; } }
+  .rrow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 16px; border-bottom:.5px solid var(--sep); cursor:pointer; transition:background .15s; }
+  .rrow:last-child { border-bottom:0; }
+  .rrow:hover { background:var(--card2); }
+  .rrow.sel { background:rgba(10,132,255,.18); }
+  .rid { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-weight:700; letter-spacing:.5px; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:999px; background:var(--fill); color:var(--label2); margin-left:8px; font-family:inherit; font-weight:500; letter-spacing:0; }
+  .meta { text-align:right; font-size:13px; color:var(--label2); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .empty { padding:30px 16px; text-align:center; color:var(--label3); }
+
+  .vhead { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 16px; border-bottom:.5px solid var(--sep); flex-wrap:wrap; }
+  .vinfo b { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:17px; }
+  .vinfo div { color:var(--label2); font-size:13px; }
+  .vbody { height:460px; overflow-y:auto; padding:14px 14px 18px; display:flex; flex-direction:column; gap:8px; background:var(--bg); }
+  .m { max-width:78%; display:flex; flex-direction:column; gap:2px; animation:pop .3s var(--spring); }
+  .m.a { align-self:flex-start; }
+  .m.b { align-self:flex-end; align-items:flex-end; }
+  .m .who { font-size:11.5px; color:var(--label2); padding:0 6px; }
+  .m .tx { padding:8px 13px; border-radius:18px; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; }
+  .m.a .tx { background:var(--bubble-a); border-bottom-left-radius:5px; }
+  .m.b .tx { background:var(--blue); color:#fff; border-bottom-right-radius:5px; }
+  @keyframes pop { from { transform:scale(.85); opacity:0; } to { transform:none; opacity:1; } }
+  .sysmsg { align-self:center; font-size:13px; color:var(--label2); padding:4px 10px; }
+  .sysmsg.warn { color:var(--orange); }
+  .vplaceholder { margin:auto; color:var(--label3); text-align:center; padding:20px; }
+  .note { font-size:12.5px; color:var(--label2); padding:10px 16px; border-top:.5px solid var(--sep); }
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div id="login" class="center">
+  <form id="loginForm" class="login" autocomplete="off">
+    <h1>RU <span>Strangers</span></h1>
+    <p>Moderator Panel · লগইন করুন</p>
+    <input id="pw" class="field" type="password" placeholder="Admin password" autocomplete="current-password" required>
+    <button id="loginBtn" class="btn primary" type="submit">Sign In</button>
+    <div id="loginErr" class="err" role="alert"></div>
+  </form>
+</div>
+
+<!-- Dashboard -->
+<div id="dash" hidden>
+  <header class="bar">
+    <h2>RU <span>Strangers</span> · Admin</h2>
+    <div style="display:flex;align-items:center;gap:12px">
+      <span class="conn"><i id="connDot" class="dot"></i><span id="connTxt">Offline</span></span>
+      <button id="logoutBtn" class="btn ghost" style="padding:7px 12px;font-size:14px">Logout</button>
+    </div>
+  </header>
+
+  <main class="wrapper">
+    <section class="stats">
+      <div class="stat o"><small>Total Online</small><b id="sOnline">0</b></div>
+      <div class="stat r"><small>Active Rooms</small><b id="sRooms">0</b></div>
+      <div class="stat w"><small>Waiting Queue</small><b id="sWaiting">0</b></div>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h3><span>Active Rooms</span><span id="roomsHint" style="font-weight:400;font-size:13px">ক্লিক করে মনিটর করুন</span></h3>
+        <div id="roomList" class="list"></div>
+        <div id="roomEmpty" class="empty">এখন কোনো active room নেই।</div>
+      </div>
+
+      <div class="panel">
+        <div class="vhead">
+          <div class="vinfo">
+            <b id="vId">—</b>
+            <div id="vMeta">কোনো room সিলেক্ট করা হয়নি</div>
+          </div>
+          <button id="endBtn" class="btn danger" disabled>Force End Chat</button>
+        </div>
+        <div id="vBody" class="vbody">
+          <div class="vplaceholder">বাম পাশ থেকে একটি room বেছে নিন।<br>আপনি সাইলেন্টলি লাইভ মেসেজ দেখতে পাবেন।</div>
+        </div>
+        <div class="note">👁 সাইলেন্ট মনিটরিং: ইউজাররা জানতে পারে না আপনি দেখছেন (নিয়মে এটি উল্লেখ আছে)। মেসেজ শুধু RAM-এ থাকে, room শেষ হলে মুছে যায়।</div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var TOPICS = { all: 'All RU', adda: 'Campus Adda', study: 'Study', confession: 'Confession' };
+  var TOKEN_KEY = 'ru_admin_token';
+
+  var socket = null;
+  var rowEls = {};
+  var lastList = [];
+  var watching = null;      // current room id
+  var watchEnded = false;
+
+  function getToken() { try { return sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; } }
+  function setToken(t) { try { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY); } catch (e) {} }
+
+  function fmtDur(ms) {
+    var s = Math.max(0, Math.floor(ms / 1000));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    var mm = String(m).padStart(2, '0'), ss = String(sec).padStart(2, '0');
+    return h > 0 ? h + ':' + mm + ':' + ss : mm + ':' + ss;
+  }
+  function fmtTime(t) { return new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+
+  /* ---------- Login ---------- */
+  function showLogin(msg) {
+    $('dash').hidden = true;
+    $('login').hidden = false;
+    $('loginErr').textContent = msg || '';
+    $('pw').value = '';
+    $('loginBtn').disabled = false;
+  }
+  function showDash() {
+    $('login').hidden = true;
+    $('dash').hidden = false;
+  }
+
+  $('loginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pw = $('pw').value;
+    if (!pw) return;
+    $('loginBtn').disabled = true;
+    $('loginErr').textContent = '';
+    fetch('/admin/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ password: pw })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; });
+    }).then(function (res) {
+      if (res.body && res.body.ok && res.body.token) {
+        setToken(res.body.token);
+        start(res.body.token);
+      } else if (res.status === 429) {
+        showLogin('অনেকবার ভুল চেষ্টা করেছেন। ১০ মিনিট পরে আবার চেষ্টা করুন।');
+      } else {
+        showLogin('ভুল পাসওয়ার্ড।');
+      }
+    }).catch(function () {
+      showLogin('সার্ভারের সাথে কানেক্ট করা যাচ্ছে না।');
+    });
+  });
+
+  $('logoutBtn').addEventListener('click', function () {
+    var t = getToken();
+    setToken(null);
+    if (socket) { socket.disconnect(); socket = null; }
+    if (t) {
+      fetch('/admin/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: t }) }).catch(function () {});
+    }
+    resetViewer();
+    showLogin('');
+  });
+
+  /* ---------- Socket ---------- */
+  function setConn(on, txt) {
+    $('connDot').classList.toggle('on', on);
+    $('connTxt').textContent = txt;
+  }
+
+  function start(token) {
+    if (socket) { socket.disconnect(); socket = null; }
+    showDash();
+    setConn(false, 'Connecting…');
+    socket = io('/admin', { auth: { token: token } });
+
+    socket.on('connect', function () {
+      setConn(true, 'Live');
+      if (watching && !watchEnded) watchRoom(watching, true);
+    });
+    socket.on('disconnect', function () { setConn(false, 'Reconnecting…'); });
+    socket.on('connect_error', function (err) {
+      if (err && err.message === 'unauthorized') {
+        setToken(null);
+        if (socket) { socket.disconnect(); socket = null; }
+        resetViewer();
+        showLogin('সেশন শেষ হয়েছে। আবার লগইন করুন।');
+      } else {
+        setConn(false, 'Reconnecting…');
+      }
+    });
+
+    socket.on('state', onState);
+    socket.on('room-msg', function (d) {
+      if (!d || d.roomId !== watching) return;
+      appendMsg(d.msg);
+    });
+    socket.on('room-ended', function (d) {
+      if (!d || d.roomId !== watching) return;
+      markEnded(d.reason === 'admin' ? 'আপনি এই চ্যাটটি বন্ধ করেছেন।' : 'ইউজার চ্যাট ছেড়ে চলে গেছে / সংযোগ বিচ্ছিন্ন।');
+    });
+  }
+
+  /* ---------- State / rooms list ---------- */
+  function onState(s) {
+    if (!s) return;
+    $('sOnline').textContent = s.online;
+    $('sRooms').textContent = s.rooms;
+    $('sWaiting').textContent = s.waiting;
+    lastList = s.list || [];
+    renderRooms(lastList);
+
+    if (watching && !watchEnded) {
+      var cur = null;
+      for (var i = 0; i < lastList.length; i++) if (lastList[i].id === watching) { cur = lastList[i]; break; }
+      if (cur) updateMeta(cur);
+      else markEnded('Room আর active নেই।');
+    }
+  }
+
+  function makeRow(id) {
+    var el = document.createElement('div');
+    el.className = 'rrow';
+    el.dataset.id = id;
+    var left = document.createElement('div');
+    var rid = document.createElement('span');
+    rid.className = 'rid'; rid.textContent = '#' + id;
+    var tag = document.createElement('span');
+    tag.className = 'tag';
+    left.appendChild(rid); left.appendChild(tag);
+    var meta = document.createElement('div');
+    meta.className = 'meta';
+    el.appendChild(left); el.appendChild(meta);
+    el.addEventListener('click', function () { watchRoom(id, false); });
+    return el;
+  }
+
+  function renderRooms(list) {
+    var seen = {};
+    var host = $('roomList');
+    list.sort(function (a, b) { return b.age - a.age; }); // oldest first (stable order)
+    list.forEach(function (r, i) {
+      seen[r.id] = true;
+      var el = rowEls[r.id];
+      if (!el) { el = makeRow(r.id); rowEls[r.id] = el; }
+      el.children[0].children[1].textContent = TOPICS[r.topic] || r.topic;
+      el.children[1].textContent = '⏱ ' + fmtDur(r.age) + ' · 💬 ' + r.count;
+      el.classList.toggle('sel', r.id === watching);
+      if (host.children[i] !== el) host.insertBefore(el, host.children[i] || null);
+    });
+    Object.keys(rowEls).forEach(function (id) {
+      if (!seen[id]) { rowEls[id].remove(); delete rowEls[id]; }
+    });
+    $('roomEmpty').hidden = list.length > 0;
+  }
+
+  /* ---------- Viewer ---------- */
+  var vBody = $('vBody');
+
+  function resetViewer() {
+    watching = null; watchEnded = false;
+    $('vId').textContent = '—';
+    $('vMeta').textContent = 'কোনো room সিলেক্ট করা হয়নি';
+    $('endBtn').disabled = true;
+    vBody.textContent = '';
+    var p = document.createElement('div');
+    p.className = 'vplaceholder';
+    p.textContent = 'বাম পাশ থেকে একটি room বেছে নিন।';
+    vBody.appendChild(p);
+  }
+
+  function updateMeta(r) {
+    $('vMeta').textContent = (TOPICS[r.topic] || r.topic) + ' · ⏱ ' + fmtDur(r.age) + ' · 💬 ' + r.count + ' msgs';
+  }
+
+  function nearBottom() { return vBody.scrollHeight - vBody.scrollTop - vBody.clientHeight < 120; }
+
+  function appendMsg(m) {
+    var stick = nearBottom();
+    var side = m.from === 'A' ? 'a' : 'b';
+    var wrap = document.createElement('div');
+    wrap.className = 'm ' + side;
+    var who = document.createElement('div');
+    who.className = 'who';
+    who.textContent = 'User ' + m.from + ' · ' + fmtTime(m.t);
+    var tx = document.createElement('div');
+    tx.className = 'tx';
+    tx.textContent = m.text; // XSS-safe
+    wrap.appendChild(who); wrap.appendChild(tx);
+    vBody.appendChild(wrap);
+    while (vBody.children.length > 400) vBody.removeChild(vBody.firstChild);
+    if (stick) vBody.scrollTop = vBody.scrollHeight;
+  }
+
+  function addSys(text, warn) {
+    var d = document.createElement('div');
+    d.className = 'sysmsg' + (warn ? ' warn' : '');
+    d.textContent = text;
+    vBody.appendChild(d);
+    vBody.scrollTop = vBody.scrollHeight;
+  }
+
+  function markEnded(reason) {
+    if (watchEnded) return;
+    watchEnded = true;
+    $('endBtn').disabled = true;
+    addSys('⛔ ' + reason, true);
+  }
+
+  function watchRoom(id, silentReconnect) {
+    if (!socket) return;
+    socket.emit('watch', id, function (res) {
+      if (!res || !res.ok) {
+        if (!silentReconnect) {
+          watching = id; watchEnded = true;
+          $('vId').textContent = '#' + id;
+          $('endBtn').disabled = true;
+          vBody.textContent = '';
+          addSys('Room পাওয়া যায়নি বা শেষ হয়ে গেছে।', true);
+        } else {
+          markEnded('Room আর active নেই।');
+        }
+        return;
+      }
+      watching = id; watchEnded = false;
+      $('vId').textContent = '#' + res.info.id;
+      updateMeta(res.info);
+      $('endBtn').disabled = false;
+      vBody.textContent = '';
+      if (!res.buf.length) addSys('এখনো কোনো মেসেজ নেই। লাইভ মেসেজ এখানে আসবে…');
+      res.buf.forEach(appendMsg);
+      vBody.scrollTop = vBody.scrollHeight;
+      Object.keys(rowEls).forEach(function (rid) { rowEls[rid].classList.toggle('sel', rid === id); });
+    });
+  }
+
+  $('endBtn').addEventListener('click', function () {
+    if (!watching || watchEnded || !socket) return;
+    if (!window.confirm('Room #' + watching + ' এখনই বন্ধ করতে চান? দুই ইউজারকেই চ্যাট শেষের নোটিশ দেওয়া হবে।')) return;
+    var id = watching;
+    socket.emit('end-room', id, function (res) {
+      if (!res || !res.ok) addSys('Room বন্ধ করা যায়নি (হয়তো আগেই শেষ হয়েছে)।', true);
+    });
+  });
+
+  /* ---------- Boot ---------- */
+  var saved = getToken();
+  if (saved) start(saved); else showLogin('');
+})();
+</script>
+</body>
+</html>
