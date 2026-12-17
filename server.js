@@ -6,6 +6,14 @@ const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
 
+// MongoDB is optional at runtime: if the package or the connection is missing, the random chat still works.
+let MongoClient = null;
+try {
+  ({ MongoClient } = require('mongodb'));
+} catch (e) {
+  console.warn('[db] "mongodb" package is not installed. Run npm install. Continuing without a database.');
+}
+
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 const SELF_URL = (process.env.RENDER_EXTERNAL_URL || 'https://ru-strangers.onrender.com').replace(/\/+$/, '');
@@ -35,7 +43,7 @@ const LINK_MUTE_MS = 30000;           // mute length after repeated link attempt
 const GUARD_LOG_MAX = 50;             // RAM-only flood / link alert feed size for /admin
 const GUARD_MERGE_MS = 8000;          // repeated alerts of one kind from one user merge inside this window
 const GUARD_SAMPLE_MAX = 80;          // characters of the offending text kept in an alert
-const BAN_REASON_MAX = 140;           // max characters in a ban reason shown to the banned user
+const BAN_REASON_MAX = 140;           // max characters in a ban / warning reason shown to the user
 const REPORTS_MAX = 100;              // RAM-only report inbox size (oldest dropped first)
 const REPORT_TTL_MS = 24 * 60 * 60 * 1000; // reports auto-expire after this long
 const REPORT_SNAPSHOT_MAX = 30;       // recent messages copied into a report
@@ -59,6 +67,34 @@ const SHEET_ONLY_REPORTED = process.env.SHEET_ONLY_REPORTED === '1';      // 1 =
 const ARCHIVE_MSG_MAX = 500;          // max messages kept per room for the archive
 const ARCHIVE_TIMEOUT_MS = 10000;     // webhook request timeout
 
+/* ---- Report / flag PDF email (Apps Script webhook -> PDF -> Gmail) ---- */
+const REPORT_WEBHOOK_URL = (process.env.REPORT_WEBHOOK_URL || '').trim(); // empty = report mail disabled
+const REPORT_WEBHOOK_SECRET = process.env.REPORT_WEBHOOK_SECRET || '';    // optional shared secret
+const REPORT_EMAIL_TO = (process.env.REPORT_EMAIL_TO || 'Rucrush2@gmail.com').trim();
+const REPORT_MAIL_TIMEOUT_MS = 15000;
+const FLAG_MAIL_COOLDOWN_MS = 5 * 60 * 1000; // one flag mail per user + kind inside this window
+const FLAG_MAIL_HOURLY_MAX = 20;      // hard cap on automatic flag mails per hour (Apps Script mail quota)
+
+/* ---- MongoDB Atlas ---- */
+const MONGODB_URI = (process.env.MONGODB_URI || '').trim();   // empty = database disabled
+const MONGODB_DB = (process.env.MONGODB_DB || 'ru_strangers').trim();
+const DB_RETRY_MS = 30 * 1000;        // reconnect attempt interval while the database is unreachable
+const STATS_FLUSH_MS = 30 * 1000;
+
+/* ---- Anonymous profile, follow and DM ---- */
+// 1 = random chat requires a username + gender first (set in Render only after the new client is deployed).
+const REQUIRE_PROFILE = process.env.REQUIRE_PROFILE === '1';
+const USERNAME_RE = /^[\p{L}\p{M}\p{N}_.]{3,20}$/u;
+const RESERVED_NAMES = new Set(['admin', 'administrator', 'moderator', 'mod', 'support', 'system', 'stranger', 'ru_strangers', 'rustrangers']);
+const SOCIAL_WINDOW_MS = 10000;
+const SOCIAL_MAX = 12;
+const MAX_FOLLOWS = 300;
+const FRIENDS_LIST_MAX = 200;
+const DM_WINDOW_MS = 3000;
+const DM_MAX = 5;
+const DM_HISTORY_MAX = 60;
+const DM_TTL_DAYS = Math.max(1, Number(process.env.DM_TTL_DAYS) || 30); // old DMs are deleted automatically
+
 /* ---- Bans ---- */
 // IP bans can hit unrelated users on shared mobile-carrier / campus IPs. Set BAN_BY_IP=0 to ban by session only.
 const BAN_BY_IP = process.env.BAN_BY_IP !== '0';
@@ -69,6 +105,8 @@ if (!process.env.ADMIN_PASSWORD) {
 if (SHEET_WEBHOOK_URL) {
   console.log('[archive] Google Sheets chat archive is ENABLED' + (SHEET_ONLY_REPORTED ? ' (reported/banned rooms only)' : ' (all rooms)'));
 }
+if (REPORT_WEBHOOK_URL) console.log('[mail] Report / flag PDF mail is ENABLED -> ' + REPORT_EMAIL_TO);
+if (!MONGODB_URI) console.warn('[db] MONGODB_URI is not set. Profiles, follow and DM stay disabled (random chat still works).');
 
 /* ------------------------------ App setup ------------------------------ */
 const app = express();
@@ -90,10 +128,10 @@ app.use((req, res, next) => {
 
 app.get('/health', (req, res) => res.type('text').send('ok'));
 
-// Lets the client show truthful privacy wording (true only when the Sheets archive is on).
+// Lets the client show truthful privacy wording and know which features are live.
 app.get('/config', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ archive: !!SHEET_WEBHOOK_URL });
+  res.json({ archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE });
 });
 
 app.get('/admin', (req, res) => {
@@ -129,16 +167,134 @@ const resumeIndex = new Map();    // resume token -> { room, side }
 const blocks = new Map();         // sid -> Set(blocked sids)
 const blockTimers = new Map();    // sid -> cleanup timer
 const sidConn = new Map();        // sid -> live socket count
+const sidSockets = new Map();     // sid -> Set(live sockets of that session)
+const profileCache = new Map();   // sid -> { username, gender } while the session is online
 const ipCount = new Map();        // ip -> live socket count
-const banIp = new Map();          // ip  -> { exp, reason } (24h temp ban)
-const banSid = new Map();         // sid -> { exp, reason } (24h temp ban)
+const banIp = new Map();          // ip  -> { exp, reason, grp, name } (24h temp ban)
+const banSid = new Map();         // sid -> { exp, reason, grp, name } (24h temp ban)
 const reports = new Map();        // report id -> report (RAM only, capped, auto-expiring)
 const muteSid = new Map();        // sid -> mutedUntil (so a reload does not lift a spam mute)
+const warnCount = new Map();      // sid -> number of admin warnings sent
+const pendingWarn = new Map();    // sid -> warning waiting for the user to come back online
+const mailCool = new Map();       // "sid|kind" -> last automatic flag mail time
+const mailLog = [];               // timestamps of automatic flag mails (hourly cap)
 let guardLog = [];                // newest-last flood / link alerts for /admin (RAM only, capped)
 const adminTokens = new Map();    // token -> expiresAt
 const loginFails = new Map();     // ip -> { count, resetAt }
-const inflight = new Set();       // pending archive webhook requests
+const inflight = new Set();       // pending webhook / flush requests
 let broadcast = null;             // { id, text, at } active announcement
+const stats = { peak: 0, totalRooms: 0, sessionRooms: 0, pendingRooms: 0, peakDirty: false };
+
+// Pseudo room used so DM abuse can use the same flood / link guard and show up in /admin.
+const DM_PSEUDO = { id: 'DM', dm: true, flags: { flood: 0, link: 0 }, buf: [], startedAt: 0, count: 0 };
+
+/* ------------------------------ MongoDB (optional) ------------------------------ */
+let mongo = null;
+let col = null; // { users, follows, dms, bans, stats } once connected
+
+function dbReady() {
+  return !!col;
+}
+
+async function connectDb() {
+  if (!MONGODB_URI || !MongoClient || col) return;
+  try {
+    mongo = new MongoClient(MONGODB_URI, {
+      serverSelectionTimeoutMS: 8000,
+      socketTimeoutMS: 20000,
+      maxPoolSize: 10
+    });
+    mongo.on('error', (e) => console.warn('[db] client error: ' + (e && e.message ? e.message : e)));
+    await mongo.connect();
+    const d = mongo.db(MONGODB_DB);
+    const c = {
+      users: d.collection('users'),
+      follows: d.collection('follows'),
+      dms: d.collection('dms'),
+      bans: d.collection('bans'),
+      stats: d.collection('stats')
+    };
+    await Promise.all([
+      c.users.createIndex({ sid: 1 }, { unique: true }),
+      c.users.createIndex({ unameLower: 1 }, { unique: true }),
+      c.follows.createIndex({ from: 1, to: 1 }, { unique: true }),
+      c.follows.createIndex({ to: 1 }),
+      c.follows.createIndex({ from: 1, toKey: 1 }),
+      c.dms.createIndex({ pair: 1, at: -1 }),
+      c.dms.createIndex({ to: 1, seen: 1 }),
+      c.dms.createIndex({ at: 1 }, { expireAfterSeconds: DM_TTL_DAYS * 24 * 60 * 60 }),
+      c.bans.createIndex({ expAt: 1 }, { expireAfterSeconds: 0 })
+    ]);
+    col = c;
+    await loadBansFromDb();
+    await loadStatsFromDb();
+    console.log('[db] MongoDB connected (' + MONGODB_DB + ')');
+  } catch (e) {
+    col = null;
+    console.warn('[db] connection failed, retrying in ' + DB_RETRY_MS / 1000 + 's: ' + (e && e.message ? e.message : e));
+    try {
+      if (mongo) await mongo.close();
+    } catch (e2) {
+      /* ignore */
+    }
+    mongo = null;
+    const t = setTimeout(connectDb, DB_RETRY_MS);
+    if (t.unref) t.unref();
+  }
+}
+
+async function loadBansFromDb() {
+  const docs = await col.bans.find({ expAt: { $gt: new Date() } }).toArray();
+  const groups = new Map();
+  docs.forEach((d) => {
+    let e = groups.get(d.grp);
+    if (!e) {
+      e = { exp: d.expAt.getTime(), reason: d.reason || '', grp: d.grp, name: d.name || '' };
+      groups.set(d.grp, e);
+    }
+    if (d.kind === 'sid') banSid.set(d.key, e);
+    else if (d.kind === 'ip' && BAN_BY_IP) banIp.set(d.key, e);
+  });
+  if (docs.length) console.log('[db] restored ' + groups.size + ' active ban(s)');
+}
+
+async function loadStatsFromDb() {
+  const doc = await col.stats.findOne({ _id: 'global' });
+  if (doc) {
+    stats.peak = Math.max(stats.peak, doc.peak || 0);
+    stats.totalRooms = (doc.totalRooms || 0) + stats.sessionRooms;
+  }
+}
+
+function flushStats() {
+  if (!col || (!stats.pendingRooms && !stats.peakDirty)) return null;
+  const add = stats.pendingRooms;
+  stats.pendingRooms = 0;
+  stats.peakDirty = false;
+  return col.stats
+    .updateOne({ _id: 'global' }, { $max: { peak: stats.peak }, $inc: { totalRooms: add } }, { upsert: true })
+    .catch((e) => {
+      stats.pendingRooms += add;
+      stats.peakDirty = true;
+      console.warn('[db] stats flush failed: ' + (e && e.message ? e.message : e));
+    });
+}
+
+function notePeak() {
+  const n = io.of('/').sockets.size;
+  if (n > stats.peak) {
+    stats.peak = n;
+    stats.peakDirty = true;
+  }
+}
+
+function persistBan(entry, sid, ip) {
+  if (!col) return;
+  const base = { grp: entry.grp, reason: entry.reason, name: entry.name, expAt: new Date(entry.exp), at: new Date() };
+  const ops = [col.bans.updateOne({ _id: 'sid:' + sid }, { $set: Object.assign({ kind: 'sid', key: sid }, base) }, { upsert: true })];
+  if (ip) ops.push(col.bans.updateOne({ _id: 'ip:' + ip }, { $set: Object.assign({ kind: 'ip', key: ip }, base) }, { upsert: true }));
+  Promise.all(ops).catch((e) => console.warn('[db] ban save failed: ' + (e && e.message ? e.message : e)));
+}
 
 /* ------------------------------ Text filtering ------------------------------ */
 const LATIN_BAD = [
@@ -205,8 +361,10 @@ function getIp(socket) {
   return socket.handshake.address || 'unknown';
 }
 
-function sidConnect(sid) {
+function sidConnect(sid, socket) {
   sidConn.set(sid, (sidConn.get(sid) || 0) + 1);
+  if (!sidSockets.has(sid)) sidSockets.set(sid, new Set());
+  sidSockets.get(sid).add(socket);
   const t = blockTimers.get(sid);
   if (t) {
     clearTimeout(t);
@@ -214,13 +372,19 @@ function sidConnect(sid) {
   }
 }
 
-function sidDisconnect(sid) {
+function sidDisconnect(sid, socket) {
+  const set = sidSockets.get(sid);
+  if (set) {
+    set.delete(socket);
+    if (!set.size) sidSockets.delete(sid);
+  }
   const c = (sidConn.get(sid) || 1) - 1;
   if (c > 0) {
     sidConn.set(sid, c);
     return;
   }
   sidConn.delete(sid);
+  profileCache.delete(sid);
   if (blocks.has(sid)) {
     const t = setTimeout(() => {
       blocks.delete(sid);
@@ -231,9 +395,28 @@ function sidDisconnect(sid) {
   }
 }
 
+// Sends an event to every open tab of one session. Returns how many sockets got it.
+function emitToSid(sid, event, data, except) {
+  const set = sidSockets.get(sid);
+  if (!set) return 0;
+  let n = 0;
+  set.forEach((s) => {
+    if (s === except) return;
+    s.emit(event, data);
+    n += 1;
+  });
+  return n;
+}
+
 function addBlock(blockerSid, blockedSid) {
   if (!blocks.has(blockerSid)) blocks.set(blockerSid, new Set());
   blocks.get(blockerSid).add(blockedSid);
+}
+
+function blockedSids(a, b) {
+  const x = blocks.get(a);
+  const y = blocks.get(b);
+  return !!((x && x.has(b)) || (y && y.has(a)));
 }
 
 function isBlocked(a, b) {
@@ -264,6 +447,14 @@ function partnerOf(socket) {
 
 function otherSide(side) {
   return side === 'A' ? 'B' : 'A';
+}
+
+function partnerView(s) {
+  return { gender: s && s.data.profile ? s.data.profile.gender : '' };
+}
+
+function iso(t) {
+  return t ? new Date(t).toISOString() : null;
 }
 
 /* ------------------------------ Temp bans ------------------------------ */
@@ -300,11 +491,38 @@ function cleanReason(v) {
   return chars.length > BAN_REASON_MAX ? chars.slice(0, BAN_REASON_MAX).join('') : t;
 }
 
+// Active bans for the admin panel (one row per banned session).
+function banList() {
+  const now = Date.now();
+  const out = [];
+  banSid.forEach((e, sid) => {
+    if (e.exp <= now) return;
+    let ip = '';
+    banIp.forEach((x, k) => {
+      if (x === e) ip = k;
+    });
+    out.push({ sid, ip, name: e.name || '', reason: e.reason || '', ms: e.exp - now });
+  });
+  return out.sort((a, b) => b.ms - a.ms);
+}
+
+function pushBans() {
+  adminNs.emit('bans', banList());
+}
+
 // 24h ban for a session (+ its IP when BAN_BY_IP is on). Ends its live chat and kicks every open tab.
 function applyBan(sid, ip, reason) {
-  const entry = { exp: Date.now() + BAN_MS, reason };
-  if (BAN_BY_IP && ip && ip !== 'unknown') banIp.set(ip, entry);
+  const prof = profileCache.get(sid);
+  const entry = {
+    exp: Date.now() + BAN_MS,
+    reason,
+    grp: crypto.randomBytes(6).toString('hex'),
+    name: prof ? prof.username : ''
+  };
+  const useIp = BAN_BY_IP && ip && ip !== 'unknown' ? ip : '';
+  if (useIp) banIp.set(useIp, entry);
   banSid.set(sid, entry);
+  persistBan(entry, sid, useIp);
   io.of('/').sockets.forEach((s) => {
     if (s.data.sid !== sid) return;
     removeFromQueue(s);
@@ -317,6 +535,31 @@ function applyBan(sid, ip, reason) {
     if (room.a.data.sid === sid) endRoom(room, 'banned', room.a);
     else if (room.b.data.sid === sid) endRoom(room, 'banned', room.b);
   });
+  pushBans();
+}
+
+// Lifts one ban (session + the IP entry created with it) from RAM and from the database.
+function removeBan(sid) {
+  const e = banSid.get(sid);
+  if (!e) return false;
+  banSid.delete(sid);
+  banIp.forEach((x, k) => {
+    if (x === e) banIp.delete(k);
+  });
+  muteSid.delete(sid);
+  if (col) {
+    col.bans.deleteMany({ grp: e.grp }).catch((err) => console.warn('[db] unban failed: ' + (err && err.message ? err.message : err)));
+  }
+  let touched = false;
+  reports.forEach((rp) => {
+    if (rp.reported.sid === sid && rp.banned) {
+      rp.banned = false;
+      touched = true;
+    }
+  });
+  if (touched) pushReports();
+  pushBans();
+  return true;
 }
 
 /* ------------------------------ Flood & link guard ------------------------------ */
@@ -331,7 +574,8 @@ function muteFor(socket, ms) {
 }
 
 // Flags a room for moderators. kind: 'flood' | 'link'. Repeats from the same user merge into one alert.
-function guardFlag(room, side, kind, detail, sample) {
+// A new (non-merged) alert also triggers the PDF mail to the moderator inbox.
+function guardFlag(room, side, kind, detail, sample, who) {
   const now = Date.now();
   room.flags[kind] += 1;
   const last = guardLog[guardLog.length - 1];
@@ -347,6 +591,118 @@ function guardFlag(room, side, kind, detail, sample) {
   guardLog.push(entry);
   if (guardLog.length > GUARD_LOG_MAX) guardLog.shift();
   adminNs.emit('guard', { entry, fresh: true });
+  mailFlag(room, side, kind, detail, sample || '', who);
+}
+
+/* ------------------------------ Report / flag mail ------------------------------ */
+function mailUser(s, side) {
+  const prof = s && s.data ? s.data.profile : null;
+  return {
+    side,
+    username: prof ? prof.username : '',
+    gender: prof ? prof.gender : '',
+    socketId: s ? s.id : '',
+    sid: s ? s.data.sid : '',
+    ip: s ? s.data.ip || 'unknown' : 'unknown',
+    forwardedFor: s ? s.data.xff || '' : '',
+    userAgent: s ? s.data.ua || '' : '',
+    joinedAt: s ? iso(s.data.joinedAt) : null,
+    connectedNow: !!(s && s.connected)
+  };
+}
+
+function mailSnapshot(room, focusSide, focusLabel, otherLabel) {
+  return room.buf.slice(-REPORT_SNAPSHOT_MAX).map((m) => ({
+    n: m.id,
+    from: m.from,
+    role: m.from === focusSide ? focusLabel : otherLabel,
+    t: iso(m.t),
+    text: m.text,
+    replyTo: m.reply ? m.reply.id : null
+  }));
+}
+
+function mailBase(type, room) {
+  const now = Date.now();
+  return {
+    secret: REPORT_WEBHOOK_SECRET || undefined,
+    to: REPORT_EMAIL_TO,
+    type,
+    at: iso(now),
+    context: room.dm ? 'dm' : 'random-chat',
+    roomId: room.id,
+    roomStartedAt: room.startedAt ? iso(room.startedAt) : null,
+    roomDurationSec: room.startedAt ? Math.round((now - room.startedAt) / 1000) : 0,
+    messageCount: room.count || 0
+  };
+}
+
+// Fire-and-forget POST to the Apps Script web app that builds the PDF and sends the mail.
+// isFlag = true applies the per-user cooldown and the hourly cap. Never throws.
+function sendReportMail(payload, coolKey) {
+  try {
+    if (!REPORT_WEBHOOK_URL || typeof fetch !== 'function') return;
+    const now = Date.now();
+    if (coolKey) {
+      while (mailLog.length && now - mailLog[0] > 60 * 60 * 1000) mailLog.shift();
+      if (mailLog.length >= FLAG_MAIL_HOURLY_MAX) return;
+      const last = mailCool.get(coolKey);
+      if (last && now - last < FLAG_MAIL_COOLDOWN_MS) return;
+      mailCool.set(coolKey, now);
+      mailLog.push(now);
+    }
+    const p = fetch(REPORT_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      redirect: 'follow',
+      signal: AbortSignal.timeout(REPORT_MAIL_TIMEOUT_MS)
+    })
+      .then((res) => res.text().catch(() => ''))
+      .catch((e) => {
+        console.warn('[mail] webhook failed: ' + (e && e.message ? e.message : e));
+      })
+      .finally(() => inflight.delete(p));
+    inflight.add(p);
+  } catch (e) {
+    /* mail must never crash the server */
+  }
+}
+
+function mailReport(room, reporterSide, report) {
+  try {
+    if (!REPORT_WEBHOOK_URL) return;
+    const reportedSide = otherSide(reporterSide);
+    const reporter = reporterSide === 'A' ? room.a : room.b;
+    const reported = reportedSide === 'A' ? room.a : room.b;
+    const payload = mailBase('report', room);
+    payload.reportId = report.id;
+    payload.reporter = mailUser(reporter, reporterSide);
+    payload.reported = mailUser(reported, reportedSide);
+    payload.roomFlags = { flood: room.flags.flood, link: room.flags.link };
+    payload.reportedWarnings = warnCount.get(payload.reported.sid) || 0;
+    payload.messages = mailSnapshot(room, reportedSide, 'reported', 'reporter');
+    sendReportMail(payload, null);
+  } catch (e) {
+    /* ignore */
+  }
+}
+
+function mailFlag(room, side, kind, detail, sample, who) {
+  try {
+    if (!REPORT_WEBHOOK_URL) return;
+    const sid = who && who.data ? who.data.sid : '';
+    const payload = mailBase('flag', room);
+    payload.kind = kind;       // 'flood' | 'link'
+    payload.detail = detail;   // rate | muted | dup | link | contact | risky (+ _muted)
+    payload.sample = sample;
+    payload.flagged = mailUser(who, side);
+    payload.roomFlags = { flood: room.flags.flood, link: room.flags.link };
+    payload.messages = room.dm ? [] : mailSnapshot(room, side, 'flagged', 'other');
+    sendReportMail(payload, sid + '|' + kind);
+  } catch (e) {
+    /* ignore */
+  }
 }
 
 /* ------------------------------ Reports (RAM only) ------------------------------ */
@@ -356,6 +712,8 @@ function sessionInfo(s, side) {
     side,
     socketId: s.id,
     sid: s.data.sid,
+    username: s.data.profile ? s.data.profile.username : '',
+    gender: s.data.profile ? s.data.profile.gender : '',
     ip: s.data.ip || 'unknown',
     xff: s.data.xff || '',
     ua: s.data.ua || '',
@@ -385,7 +743,8 @@ function createReport(room, reporterSide) {
     })),
     reviewed: false,
     banned: false,
-    banReason: ''
+    banReason: '',
+    warned: warnCount.get(target.data.sid) || 0
   };
   reports.set(report.id, report);
   while (reports.size > REPORTS_MAX) reports.delete(reports.keys().next().value);
@@ -480,8 +839,11 @@ function createRoom(a, b) {
   roomOf.set(b.id, { room, side: 'B' });
   resumeIndex.set(tokens.A, { room, side: 'A' });
   resumeIndex.set(tokens.B, { room, side: 'B' });
-  a.emit('matched', { rt: tokens.A });
-  b.emit('matched', { rt: tokens.B });
+  stats.totalRooms += 1;
+  stats.sessionRooms += 1;
+  stats.pendingRooms += 1;
+  a.emit('matched', { rt: tokens.A, partner: partnerView(b) });
+  b.emit('matched', { rt: tokens.B, partner: partnerView(a) });
 }
 
 function endRoom(room, reason, initiator) {
@@ -498,7 +860,9 @@ function endRoom(room, reason, initiator) {
     resumeIndex.delete(room.tokens[sd]);
   });
   [room.a, room.b].forEach((s) => {
-    if (s !== initiator) s.emit(reason === 'admin' ? 'admin-ended' : 'partner-left');
+    if (s === initiator) return;
+    if (reason === 'admin') s.emit('admin-ended');
+    else s.emit('partner-left', { reason }); // reason: left | timeout | banned
   });
   adminNs.to('watch:' + room.id).emit('room-ended', { roomId: room.id, reason });
   room.buf = [];
@@ -548,6 +912,7 @@ function resumeRoom(socket, ref) {
     count: room.count,
     seen: room.seen[other],
     partnerAway: !!room.away[other],
+    partner: partnerView(partner),
     buf: room.buf.map((m) => ({
       id: m.id,
       mine: m.from === side,
@@ -570,6 +935,13 @@ function enqueue(socket) {
     queue.push(socket);
     socket.emit('waiting');
   }
+}
+
+// When REQUIRE_PROFILE=1 nobody enters the random queue without a username + gender.
+function profileOk(socket) {
+  if (!REQUIRE_PROFILE || socket.data.profile) return true;
+  socket.emit('need-profile');
+  return false;
 }
 
 function windowAllowed(socket, key, windowMs, max) {
@@ -614,13 +986,72 @@ function snapshot() {
     .sort((x, y) => y.age - x.age);
   return {
     online: io.of('/').sockets.size,
+    identified: profileCache.size,
     rooms: rooms.size,
     waiting: queue.length,
+    peak: stats.peak,
+    totalRooms: stats.totalRooms,
+    sessionRooms: stats.sessionRooms,
     banned: banSid.size,
     reportsOpen: Array.from(reports.values()).filter((x) => !x.reviewed).length,
+    db: dbReady(),
+    mail: !!REPORT_WEBHOOK_URL,
     broadcast: broadcast ? { text: broadcast.text, at: broadcast.at } : null,
     list
   };
+}
+
+/* ------------------------------ Profiles, follow & DM ------------------------------ */
+function validUsername(v) {
+  if (typeof v !== 'string') return '';
+  const t = v.normalize('NFC').trim();
+  return USERNAME_RE.test(t) ? t : '';
+}
+
+function nameKey(v) {
+  return typeof v === 'string' ? v.normalize('NFC').trim().toLowerCase() : '';
+}
+
+function usernameTakenLive(key, exceptSid) {
+  let taken = false;
+  profileCache.forEach((p, sid) => {
+    if (sid !== exceptSid && p.username.toLowerCase() === key) taken = true;
+  });
+  return taken;
+}
+
+function setProfile(socket, prof) {
+  if (socket.connected) profileCache.set(socket.data.sid, prof);
+  const set = sidSockets.get(socket.data.sid);
+  if (set) set.forEach((s) => { s.data.profile = prof; });
+  socket.data.profile = prof;
+  emitToSid(socket.data.sid, 'profile', prof);
+}
+
+async function loadProfile(socket) {
+  try {
+    if (!col) return;
+    const doc = await col.users.findOne({ sid: socket.data.sid });
+    if (!doc || !socket.connected) return;
+    setProfile(socket, { username: doc.username, gender: doc.gender });
+  } catch (e) {
+    console.warn('[db] profile load failed: ' + (e && e.message ? e.message : e));
+  }
+}
+
+// A friend = both sides follow each other. Returns { sid, username, gender } or null.
+async function resolveFriend(mySid, uname) {
+  const key = nameKey(uname);
+  if (!key || !col) return null;
+  const f = await col.follows.findOne({ from: mySid, toKey: key });
+  if (!f) return null;
+  const back = await col.follows.findOne({ from: f.to, to: mySid }, { projection: { _id: 1 } });
+  if (!back) return null;
+  return { sid: f.to, username: f.toName, gender: f.toGender };
+}
+
+function pairKey(a, b) {
+  return a < b ? a + '|' + b : b + '|' + a;
 }
 
 /* ------------------------------ Admin auth ------------------------------ */
@@ -691,6 +1122,7 @@ adminNs.on('connection', (socket) => {
   socket.emit('state', snapshot());
   socket.emit('reports', reportList());
   socket.emit('guard-log', guardLog);
+  socket.emit('bans', banList());
 
   socket.on('guard-clear', (cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
@@ -734,6 +1166,35 @@ adminNs.on('connection', (socket) => {
     console.log('[admin] force-ended room ' + room.id);
     endRoom(room, 'admin', null);
     ack({ ok: true });
+  });
+
+  // Warning before a ban: sent to one side of a live room (p.roomId + p.side) or to a reported user (p.reportId).
+  // If that user is offline the warning waits and is shown the next time they connect.
+  socket.on('warn-user', (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    let sid = '';
+    if (p && typeof p.reportId === 'string') {
+      const rp = reports.get(p.reportId);
+      if (rp) sid = rp.reported.sid;
+    } else if (p && typeof p.roomId === 'string' && (p.side === 'A' || p.side === 'B')) {
+      const room = rooms.get(p.roomId);
+      if (room) sid = (p.side === 'A' ? room.a : room.b).data.sid;
+    }
+    if (!sid) return ack({ ok: false });
+    const n = (warnCount.get(sid) || 0) + 1;
+    warnCount.set(sid, n);
+    const msg = { text: cleanReason(p.text), n };
+    const delivered = emitToSid(sid, 'warning', msg) > 0;
+    if (!delivered) {
+      if (pendingWarn.size > 2000) pendingWarn.delete(pendingWarn.keys().next().value);
+      pendingWarn.set(sid, msg);
+    }
+    reports.forEach((x) => {
+      if (x.reported.sid === sid) x.warned = n;
+    });
+    pushReports();
+    console.log('[admin] warned a user (warning #' + n + ')' + (delivered ? '' : ' (offline, queued)'));
+    ack({ ok: true, n, delivered });
   });
 
   // Ban one side of a live room for 24h, with an optional reason (IP + session kept in RAM only).
@@ -783,6 +1244,15 @@ adminNs.on('connection', (socket) => {
     ack({ ok: true, ms: BAN_MS });
   });
 
+  // Lift one ban (p.sid, from the "bans" list).
+  socket.on('unban', (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    if (!p || typeof p.sid !== 'string') return ack({ ok: false });
+    const ok = removeBan(p.sid);
+    if (ok) console.log('[admin] lifted a ban');
+    ack({ ok });
+  });
+
   socket.on('report-review', (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     const rp = p && typeof p.id === 'string' ? reports.get(p.id) : null;
@@ -820,6 +1290,13 @@ adminNs.on('connection', (socket) => {
     const n = banSid.size;
     banIp.clear();
     banSid.clear();
+    muteSid.clear();
+    if (col) col.bans.deleteMany({}).catch(() => {});
+    reports.forEach((rp) => {
+      rp.banned = false;
+    });
+    pushReports();
+    pushBans();
     console.log('[admin] cleared all temp bans');
     ack({ ok: true, cleared: n });
   });
@@ -856,6 +1333,7 @@ io.on('connection', (socket) => {
   socket.data.xff = typeof rawXff === 'string' ? rawXff.slice(0, 200) : '';
   socket.data.ua = typeof rawUa === 'string' ? rawUa.slice(0, UA_MAX) : '';
   socket.data.joinedAt = Date.now();
+  socket.data.profile = null;
 
   // Banned users only ever see the ban screen.
   const ban = banRemaining(ip, socket.data.sid);
@@ -881,6 +1359,8 @@ io.on('connection', (socket) => {
   socket.data.actTimes = [];
   socket.data.reactTimes = [];
   socket.data.reportTimes = [];
+  socket.data.socialTimes = [];
+  socket.data.dmTimes = [];
   socket.data.strikes = 0;
   socket.data.mutedUntil = 0;
   socket.data.lastText = '';
@@ -888,14 +1368,29 @@ io.on('connection', (socket) => {
   socket.data.dupCount = 0;
   socket.data.linkStrikes = 0;
   socket.data.lastTyping = 0;
-  sidConnect(socket.data.sid);
+  sidConnect(socket.data.sid, socket);
+  notePeak();
 
   // A just-banned socket (waiting for its 300ms disconnect) can't do anything.
   socket.use((packet, next) => (socket.data.banned ? next(new Error('banned')) : next()));
   socket.on('error', () => {});
 
+  // Reuse the profile of another open tab of the same session, otherwise load it from the database.
+  const cached = profileCache.get(socket.data.sid);
+  if (cached) {
+    socket.data.profile = cached;
+    socket.emit('profile', cached);
+  } else {
+    loadProfile(socket);
+  }
+
   socket.emit('online', io.of('/').sockets.size);
   if (broadcast) socket.emit('announcement', { id: broadcast.id, text: broadcast.text });
+  const pw = pendingWarn.get(socket.data.sid);
+  if (pw) {
+    pendingWarn.delete(socket.data.sid);
+    socket.emit('warning', pw);
+  }
 
   socket.on('find', (p) => {
     if (!p || p.agreed !== true) return;
@@ -904,6 +1399,7 @@ io.on('connection', (socket) => {
     if (!windowAllowed(socket, 'actTimes', ACTION_WINDOW_MS, ACTION_MAX_IN_WINDOW)) {
       return socket.emit('notice', { code: 'slow' });
     }
+    if (!profileOk(socket)) return;
     enqueue(socket);
   });
 
@@ -913,17 +1409,29 @@ io.on('connection', (socket) => {
     if (!windowAllowed(socket, 'actTimes', ACTION_WINDOW_MS, ACTION_MAX_IN_WINDOW)) {
       return socket.emit('notice', { code: 'slow' });
     }
+    if (!profileOk(socket)) return;
     enqueue(socket);
   });
 
   socket.on('block', () => {
     if (!socket.data.agreed) return;
     const p = partnerOf(socket);
-    if (p) addBlock(socket.data.sid, p.data.sid);
+    if (p) {
+      addBlock(socket.data.sid, p.data.sid);
+      // Blocking also removes any follow between the two.
+      if (col) {
+        const a = socket.data.sid;
+        const b = p.data.sid;
+        col.follows.deleteMany({ $or: [{ from: a, to: b }, { from: b, to: a }] }).catch(() => {});
+        emitToSid(a, 'social-changed', {});
+        emitToSid(b, 'social-changed', {});
+      }
+    }
     endChat(socket);
     if (!windowAllowed(socket, 'actTimes', ACTION_WINDOW_MS, ACTION_MAX_IN_WINDOW)) {
       return socket.emit('notice', { code: 'slow' });
     }
+    if (!profileOk(socket)) return;
     enqueue(socket);
   });
 
@@ -940,7 +1448,7 @@ io.on('connection', (socket) => {
     const rate = checkMsgRate(socket);
     if (rate) {
       // Flood guard: tell moderators the moment someone hits the limiter or gets muted.
-      if (rate !== 'muted') guardFlag(r.room, r.side, 'flood', rate === 'muted_now' ? 'muted' : 'rate', '');
+      if (rate !== 'muted') guardFlag(r.room, r.side, 'flood', rate === 'muted_now' ? 'muted' : 'rate', '', socket);
       return ack({ ok: false, reason: rate === 'muted_now' ? 'muted' : rate });
     }
 
@@ -961,7 +1469,7 @@ io.on('connection', (socket) => {
     socket.data.lastText = key;
     socket.data.lastTextAt = now;
     if (socket.data.dupCount >= DUP_MAX) {
-      guardFlag(room, r.side, 'flood', 'dup', snippet(clean).slice(0, GUARD_SAMPLE_MAX));
+      guardFlag(room, r.side, 'flood', 'dup', snippet(clean).slice(0, GUARD_SAMPLE_MAX), socket);
       return ack({ ok: false, reason: 'dup' });
     }
 
@@ -977,7 +1485,7 @@ io.on('connection', (socket) => {
         muteFor(socket, LINK_MUTE_MS);
         warn = 'link_muted';
       }
-      guardFlag(room, r.side, 'link', warn === 'link_muted' ? found.detail + '_muted' : found.detail, found.sample);
+      guardFlag(room, r.side, 'link', warn === 'link_muted' ? found.detail + '_muted' : found.detail, found.sample, socket);
     }
 
     // Quoted reply: the preview text always comes from the server's own copy of the message.
@@ -1035,8 +1543,8 @@ io.on('connection', (socket) => {
     if (partner) partner.emit('typing', v === true);
   });
 
-  // Report the current chat: files a report about the partner in /admin's Reports inbox and
-  // highlights the room (chat is not ended automatically).
+  // Report the current chat: files a report about the partner in /admin's Reports inbox,
+  // mails the PDF report (when REPORT_WEBHOOK_URL is set) and highlights the room (chat is not ended automatically).
   socket.on('report', (a, b) => {
     const ack = typeof a === 'function' ? a : typeof b === 'function' ? b : () => {};
     const r = roomOf.get(socket.id);
@@ -1048,9 +1556,271 @@ io.on('connection', (socket) => {
     if (room.reports.has(r.side)) return ack({ ok: true, already: true });
     room.reports.add(r.side);
     const report = createReport(room, r.side);
+    mailReport(room, r.side, report);
     adminNs.emit('reported', { roomId: room.id, reports: room.reports.size, reportId: report.id, side: report.reported.side });
     pushReports();
     ack({ ok: true });
+  });
+
+  /* ---- Anonymous profile (username + gender, no login / password) ---- */
+  // Set once per browser session id. Username is unique and cannot be changed afterwards.
+  socket.on('profile-set', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (socket.data.profile) return ack({ ok: true, exists: true, profile: socket.data.profile, persist: dbReady() });
+      if (!windowAllowed(socket, 'socialTimes', SOCIAL_WINDOW_MS, SOCIAL_MAX)) return ack({ ok: false, reason: 'slow' });
+      const username = validUsername(p && p.username);
+      const gender = p && (p.gender === 'Male' || p.gender === 'Female') ? p.gender : '';
+      if (!username) return ack({ ok: false, reason: 'bad_username' });
+      if (!gender) return ack({ ok: false, reason: 'bad_gender' });
+      const key = username.toLowerCase();
+      if (RESERVED_NAMES.has(key) || cleanText(username) !== username) return ack({ ok: false, reason: 'bad_username' });
+
+      const sid = socket.data.sid;
+      const prof = { username, gender };
+      if (!col) {
+        // Database is off: the profile lives only while this session stays online.
+        if (usernameTakenLive(key, sid)) return ack({ ok: false, reason: 'taken' });
+        setProfile(socket, prof);
+        return ack({ ok: true, profile: prof, persist: false });
+      }
+      const existing = await col.users.findOne({ $or: [{ unameLower: key }, { sid }] });
+      if (existing) {
+        if (existing.sid === sid) {
+          const own = { username: existing.username, gender: existing.gender };
+          setProfile(socket, own);
+          return ack({ ok: true, exists: true, profile: own, persist: true });
+        }
+        return ack({ ok: false, reason: 'taken' });
+      }
+      try {
+        await col.users.insertOne({ sid, username, unameLower: key, gender, createdAt: new Date() });
+      } catch (e) {
+        if (e && e.code === 11000) {
+          const again = await col.users.findOne({ sid });
+          if (again) {
+            const own = { username: again.username, gender: again.gender };
+            setProfile(socket, own);
+            return ack({ ok: true, exists: true, profile: own, persist: true });
+          }
+          return ack({ ok: false, reason: 'taken' });
+        }
+        throw e;
+      }
+      setProfile(socket, prof);
+      ack({ ok: true, profile: prof, persist: true });
+    } catch (e) {
+      console.warn('[db] profile-set failed: ' + (e && e.message ? e.message : e));
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
+  /* ---- Follow / Mutual Follow ---- */
+  // p.username follows that user; with no username it follows the current chat partner.
+  // The partner's username stays hidden until both sides follow each other.
+  socket.on('follow', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col) return ack({ ok: false, reason: 'db_off' });
+      const me = socket.data.profile;
+      if (!me) return ack({ ok: false, reason: 'no_profile' });
+      if (!windowAllowed(socket, 'socialTimes', SOCIAL_WINDOW_MS, SOCIAL_MAX)) return ack({ ok: false, reason: 'slow' });
+      const mySid = socket.data.sid;
+
+      let target = null;
+      const wanted = nameKey(p && p.username);
+      if (wanted) {
+        const doc = await col.users.findOne({ unameLower: wanted });
+        if (doc) target = { sid: doc.sid, username: doc.username, gender: doc.gender };
+      } else {
+        const pt = partnerOf(socket);
+        if (pt && pt.data.profile) target = { sid: pt.data.sid, username: pt.data.profile.username, gender: pt.data.profile.gender };
+        else return ack({ ok: false, reason: 'no_partner_profile' });
+      }
+      if (!target || blockedSids(mySid, target.sid)) return ack({ ok: false, reason: 'unavailable' });
+      if (target.sid === mySid) return ack({ ok: false, reason: 'self' });
+
+      const had = await col.follows.findOne({ from: mySid, to: target.sid }, { projection: { _id: 1 } });
+      if (!had) {
+        const n = await col.follows.countDocuments({ from: mySid });
+        if (n >= MAX_FOLLOWS) return ack({ ok: false, reason: 'limit' });
+        await col.follows.updateOne(
+          { from: mySid, to: target.sid },
+          {
+            $setOnInsert: {
+              fromName: me.username,
+              fromKey: me.username.toLowerCase(),
+              fromGender: me.gender,
+              toName: target.username,
+              toKey: target.username.toLowerCase(),
+              toGender: target.gender,
+              at: new Date()
+            }
+          },
+          { upsert: true }
+        );
+      }
+      const back = await col.follows.findOne({ from: target.sid, to: mySid }, { projection: { _id: 1 } });
+      if (back) {
+        emitToSid(mySid, 'mutual', { username: target.username, gender: target.gender });
+        emitToSid(target.sid, 'mutual', { username: me.username, gender: me.gender });
+        emitToSid(mySid, 'social-changed', {});
+        emitToSid(target.sid, 'social-changed', {});
+        return ack({ ok: true, mutual: true, username: target.username, gender: target.gender });
+      }
+      emitToSid(mySid, 'social-changed', {});
+      ack({ ok: true, mutual: false, pending: true });
+    } catch (e) {
+      console.warn('[db] follow failed: ' + (e && e.message ? e.message : e));
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
+  // Stops following a friend (p.username). Messaging stops for both sides.
+  socket.on('unfollow', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col) return ack({ ok: false, reason: 'db_off' });
+      if (!socket.data.profile) return ack({ ok: false, reason: 'no_profile' });
+      const mySid = socket.data.sid;
+      const f = await col.follows.findOne({ from: mySid, toKey: nameKey(p && p.username) });
+      if (!f) return ack({ ok: false, reason: 'not_found' });
+      await col.follows.deleteOne({ _id: f._id });
+      emitToSid(mySid, 'social-changed', {});
+      emitToSid(f.to, 'social-changed', {});
+      ack({ ok: true });
+    } catch (e) {
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
+  // Friends (mutual follows) with online state and unread DM counts.
+  socket.on('social-list', async (cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col) return ack({ ok: false, reason: 'db_off' });
+      const me = socket.data.profile;
+      if (!me) return ack({ ok: false, reason: 'no_profile' });
+      const sid = socket.data.sid;
+      const [mine, incoming, unread] = await Promise.all([
+        col.follows.find({ from: sid }).limit(MAX_FOLLOWS).toArray(),
+        col.follows.find({ to: sid }, { projection: { from: 1 } }).limit(MAX_FOLLOWS * 2).toArray(),
+        col.dms.aggregate([{ $match: { to: sid, seen: false } }, { $group: { _id: '$from', n: { $sum: 1 } } }]).toArray()
+      ]);
+      const inSet = new Set(incoming.map((x) => x.from));
+      const unreadMap = new Map(unread.map((u) => [u._id, u.n]));
+      const friends = mine
+        .filter((f) => inSet.has(f.to))
+        .slice(0, FRIENDS_LIST_MAX)
+        .map((f) => ({
+          username: f.toName,
+          gender: f.toGender,
+          online: !!sidSockets.get(f.to),
+          unread: unreadMap.get(f.to) || 0
+        }));
+      ack({
+        ok: true,
+        me,
+        friends,
+        pending: Math.max(0, mine.length - friends.length),
+        followers: Math.max(0, incoming.length - friends.length)
+      });
+    } catch (e) {
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
+  /* ---- 1-on-1 messages between mutual followers ---- */
+  socket.on('dm-send', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col) return ack({ ok: false, reason: 'db_off' });
+      const me = socket.data.profile;
+      if (!me) return ack({ ok: false, reason: 'no_profile' });
+      if (!p || typeof p.username !== 'string' || typeof p.text !== 'string') return ack({ ok: false, reason: 'invalid' });
+      if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
+      if (!windowAllowed(socket, 'dmTimes', DM_WINDOW_MS, DM_MAX)) {
+        socket.data.strikes += 1;
+        if (socket.data.strikes >= STRIKES_BEFORE_MUTE) {
+          muteFor(socket, MUTE_MS);
+          socket.data.strikes = 0;
+          guardFlag(DM_PSEUDO, 'U', 'flood', 'muted', '', socket);
+          return ack({ ok: false, reason: 'muted' });
+        }
+        guardFlag(DM_PSEUDO, 'U', 'flood', 'rate', '', socket);
+        return ack({ ok: false, reason: 'rate' });
+      }
+      const text = p.text.trim();
+      if (!text) return ack({ ok: false, reason: 'empty' });
+      if (text.length > MAX_LEN) return ack({ ok: false, reason: 'too_long' });
+
+      const mySid = socket.data.sid;
+      const friend = await resolveFriend(mySid, p.username);
+      if (!friend || blockedSids(mySid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
+
+      let warn;
+      const found = inspectText(text);
+      if (found) {
+        socket.data.linkStrikes += 1;
+        warn = 'link';
+        if (socket.data.linkStrikes >= LINK_STRIKES_BEFORE_MUTE) {
+          socket.data.linkStrikes = 0;
+          muteFor(socket, LINK_MUTE_MS);
+          warn = 'link_muted';
+        }
+        guardFlag(DM_PSEUDO, 'U', 'link', warn === 'link_muted' ? found.detail + '_muted' : found.detail, found.sample, socket);
+      }
+
+      const clean = cleanText(text);
+      const at = new Date();
+      const r = await col.dms.insertOne({ pair: pairKey(mySid, friend.sid), from: mySid, to: friend.sid, text: clean, at, seen: false });
+      const id = String(r.insertedId);
+      emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: clean, at: at.getTime() });
+      emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: clean, at: at.getTime() }, socket);
+      ack({ ok: true, id, text: clean, at: at.getTime(), warn });
+    } catch (e) {
+      console.warn('[db] dm-send failed: ' + (e && e.message ? e.message : e));
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
+  socket.on('dm-history', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col) return ack({ ok: false, reason: 'db_off' });
+      if (!socket.data.profile) return ack({ ok: false, reason: 'no_profile' });
+      const mySid = socket.data.sid;
+      const friend = await resolveFriend(mySid, p && p.username);
+      if (!friend) return ack({ ok: false, reason: 'not_friends' });
+      const docs = await col.dms.find({ pair: pairKey(mySid, friend.sid) }).sort({ at: -1 }).limit(DM_HISTORY_MAX).toArray();
+      docs.reverse();
+      ack({
+        ok: true,
+        username: friend.username,
+        messages: docs.map((m) => ({ id: String(m._id), mine: m.from === mySid, text: m.text, at: m.at.getTime(), seen: !!m.seen }))
+      });
+    } catch (e) {
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
+  // This user opened the conversation: mark the friend's messages as seen and tell the friend.
+  socket.on('dm-read', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col) return ack({ ok: false, reason: 'db_off' });
+      const me = socket.data.profile;
+      if (!me) return ack({ ok: false, reason: 'no_profile' });
+      const mySid = socket.data.sid;
+      const friend = await resolveFriend(mySid, p && p.username);
+      if (!friend) return ack({ ok: false, reason: 'not_friends' });
+      const r = await col.dms.updateMany({ from: friend.sid, to: mySid, seen: false }, { $set: { seen: true } });
+      if (r.modifiedCount > 0) emitToSid(friend.sid, 'dm-seen', { with: me.username });
+      emitToSid(mySid, 'social-changed', {}, socket);
+      ack({ ok: true, marked: r.modifiedCount });
+    } catch (e) {
+      ack({ ok: false, reason: 'error' });
+    }
   });
 
   socket.on('disconnect', (reason) => {
@@ -1060,7 +1830,7 @@ io.on('connection', (socket) => {
       if (GRACE_REASONS.has(reason)) startGrace(socket, r); // network drop / screen lock: 12s grace
       else endChat(socket);                                  // deliberate leave: end now
     }
-    sidDisconnect(socket.data.sid);
+    sidDisconnect(socket.data.sid, socket);
     const c = (ipCount.get(ip) || 1) - 1;
     if (c <= 0) ipCount.delete(ip);
     else ipCount.set(ip, c);
@@ -1080,6 +1850,7 @@ io.on('connection', (socket) => {
 let lastOnline = -1;
 setInterval(() => {
   const n = io.of('/').sockets.size;
+  notePeak();
   if (n !== lastOnline) {
     lastOnline = n;
     io.emit('online', n);
@@ -1095,6 +1866,15 @@ setInterval(() => {
   adminNs.emit('state', snapshot());
 }, 1000);
 
+// Save counters (peak online, total rooms created) to MongoDB
+setInterval(() => {
+  const p = flushStats();
+  if (p) {
+    inflight.add(p);
+    p.finally(() => inflight.delete(p));
+  }
+}, STATS_FLUSH_MS);
+
 // Housekeeping
 setInterval(() => {
   const now = Date.now();
@@ -1107,12 +1887,21 @@ setInterval(() => {
   banIp.forEach((b, k) => {
     if (now > b.exp) banIp.delete(k);
   });
+  let bansDropped = false;
   banSid.forEach((b, k) => {
-    if (now > b.exp) banSid.delete(k);
+    if (now > b.exp) {
+      banSid.delete(k);
+      bansDropped = true;
+    }
   });
+  if (bansDropped) pushBans();
   muteSid.forEach((until, k) => {
     if (now > until) muteSid.delete(k);
   });
+  mailCool.forEach((t, k) => {
+    if (now - t > FLAG_MAIL_COOLDOWN_MS) mailCool.delete(k);
+  });
+  if (warnCount.size > 5000) warnCount.clear();
   let dropped = false;
   reports.forEach((rp, id) => {
     if (now - rp.at > REPORT_TTL_MS) {
@@ -1142,9 +1931,19 @@ app.use((err, req, res, next) => {
   res.status(400).json({ ok: false });
 });
 
+// A database or webhook hiccup must never take the whole server down.
+process.on('unhandledRejection', (e) => {
+  console.warn('[unhandledRejection] ' + (e && e.message ? e.message : e));
+});
+process.on('uncaughtException', (e) => {
+  console.error('[uncaughtException] ' + (e && e.stack ? e.stack : e));
+});
+
 server.listen(PORT, () => {
   console.log('RU Strangers running on port ' + PORT);
 });
+
+connectDb(); // runs in the background; the server is already accepting connections
 
 // On restart/redeploy, flush live rooms to the archive (if enabled) before exiting.
 let shuttingDown = false;
@@ -1152,6 +1951,8 @@ process.on('SIGTERM', () => {
   if (shuttingDown) return;
   shuttingDown = true;
   rooms.forEach((room) => archiveRoom(room, 'server_restart'));
+  const fp = flushStats();
+  if (fp) inflight.add(fp);
   io.close();
   const done = () => process.exit(0);
   Promise.race([
