@@ -28,7 +28,6 @@ const LOGIN_MAX_FAILS = 5;
 const LOGIN_LOCK_MS = 10 * 60 * 1000;
 const SELF_PING_MS = 10 * 60 * 1000;
 const SID_RE = /^[a-zA-Z0-9_-]{16,64}$/;
-const TOPICS = ['all', 'adda', 'study', 'confession'];
 const REACTIONS = ['❤️', '😂', '😮', '😢', '👍'];
 
 if (!process.env.ADMIN_PASSWORD) {
@@ -157,11 +156,11 @@ function isBlocked(a, b) {
   return !!(set && set.has(b.data.sid));
 }
 
+// Instant random matching: anyone can match anyone, except yourself and blocked users.
 function canMatch(a, b) {
   return (
     a.id !== b.id &&
     a.data.sid !== b.data.sid &&
-    a.data.topic === b.data.topic &&
     !isBlocked(a, b) &&
     !isBlocked(b, a)
   );
@@ -183,12 +182,12 @@ function createRoom(a, b) {
   do {
     id = crypto.randomBytes(3).toString('hex').toUpperCase();
   } while (rooms.has(id));
-  const room = { id, topic: a.data.topic, a, b, startedAt: Date.now(), count: 0, buf: [] };
+  const room = { id, a, b, startedAt: Date.now(), count: 0, buf: [] };
   rooms.set(id, room);
   roomOf.set(a.id, { room, side: 'A' });
   roomOf.set(b.id, { room, side: 'B' });
-  a.emit('matched', { topic: room.topic });
-  b.emit('matched', { topic: room.topic });
+  a.emit('matched');
+  b.emit('matched');
 }
 
 function endRoom(room, reason, initiator) {
@@ -250,7 +249,7 @@ function checkMsgRate(socket) {
 function snapshot() {
   const now = Date.now();
   const list = Array.from(rooms.values())
-    .map((r) => ({ id: r.id, topic: r.topic, age: now - r.startedAt, count: r.count }))
+    .map((r) => ({ id: r.id, age: now - r.startedAt, count: r.count }))
     .sort((x, y) => y.age - x.age);
   return {
     online: io.of('/').sockets.size,
@@ -337,7 +336,7 @@ adminNs.on('connection', (socket) => {
     socket.join('watch:' + room.id);
     ack({
       ok: true,
-      info: { id: room.id, topic: room.topic, age: Date.now() - room.startedAt, count: room.count },
+      info: { id: room.id, age: Date.now() - room.startedAt, count: room.count },
       buf: room.buf
     });
   });
@@ -372,7 +371,6 @@ io.on('connection', (socket) => {
   const rawSid = socket.handshake.auth && socket.handshake.auth.sid;
   socket.data.sid = typeof rawSid === 'string' && SID_RE.test(rawSid) ? rawSid : crypto.randomUUID();
   socket.data.agreed = false;
-  socket.data.topic = 'all';
   socket.data.msgTimes = [];
   socket.data.actTimes = [];
   socket.data.reactTimes = [];
@@ -386,7 +384,6 @@ io.on('connection', (socket) => {
   socket.on('find', (p) => {
     if (!p || p.agreed !== true) return;
     socket.data.agreed = true;
-    socket.data.topic = TOPICS.includes(p.topic) ? p.topic : 'all';
     endChat(socket);
     if (!windowAllowed(socket, 'actTimes', ACTION_WINDOW_MS, ACTION_MAX_IN_WINDOW)) {
       return socket.emit('notice', { code: 'slow' });
