@@ -1,7 +1,7 @@
 {
   "name": "ru-strangers",
-  "version": "1.0.0",
-  "description": "Anonymous 1-on-1 text chat for Rajshahi University students. No database, no chat history.",
+  "version": "1.1.0",
+  "description": "Anonymous 1-on-1 text chat for Rajshahi University students. Anonymous username + gender, mutual-follow messaging, MongoDB Atlas storage.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
@@ -12,6 +12,7 @@
   "license": "MIT",
   "dependencies": {
     "express": "^4.19.2",
+    "mongodb": "^6.8.0",
     "socket.io": "^4.7.5"
   }
 }
