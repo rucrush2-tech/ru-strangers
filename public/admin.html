@@ -229,7 +229,7 @@
   .kv dd { margin:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
   .kv dd.mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12.5px; }
 
-  /* Action Modal (Warn / Ban 24h) */
+  /* Action Modal (Warn / Ban) */
   .modal-bg { position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.55); opacity:0; transition:opacity .25s; display:flex; align-items:flex-end; justify-content:center; }
   .modal-bg.in { opacity:1; }
   .modal { width:100%; max-width:520px; border-radius:26px 26px 0 0; padding:12px 16px calc(18px + env(safe-area-inset-bottom));
@@ -281,6 +281,12 @@
   }
   @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
 #safetySeg{grid-template-columns:repeat(3,minmax(0,1fr))}#safetySeg button{font-size:12px;padding:10px 2px}#safetyActions{flex-wrap:wrap}#safetyActions select{color:inherit;background:var(--card);border:1px solid var(--sep);padding:8px;border-radius:12px;font:inherit;font-size:14px}.reviewSummary{padding:15px;border-radius:16px;background:linear-gradient(105deg,#6466fa29,#14b8a619);font-size:14px;margin:12px 0}.tabbar .on{color:var(--blue)}#pgSafety .itop{flex-wrap:wrap}#pgSafety .bc-row{gap:6px}
+  [data-theme=dark]{--bg:#0a1020;--glass-card:#141e34;--blue:#99a8ff;--cyan:#56dac6}
+  .tabbar{grid-template-columns:repeat(5,minmax(0,1fr));gap:1px}.tbtn{min-width:0}.tbtn.on{background:rgba(126,135,255,.13);border-radius:15px}
+  .opcard,.opout{display:flex;flex-direction:column;gap:12px;overflow-wrap:anywhere;min-width:0;flex:none}.opcard h3,.opcard p{margin:0}.opgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;flex:none}.opmetric,.toolButton{background:linear-gradient(125deg,#6366f11c,#2dd4bf0c);border:1px solid var(--glass-border);border-radius:16px;padding:14px;text-align:left;overflow-wrap:anywhere}.toolButton{min-height:64px;white-space:normal}.toolButton::after{content:' ›';float:right;color:var(--blue)}.opmetric small{display:block;color:var(--label2);margin-bottom:5px}.opmetric b{font-size:18px}.oprow{display:flex;gap:6px;flex-direction:column;font-size:14px}.oprow:has(input[type=checkbox]){flex-direction:row;justify-content:space-between;align-items:center;border-bottom:1px solid var(--sep);padding-bottom:9px}.oprow input[type=checkbox]{height:22px;width:22px;accent-color:#625ce7}.opcard .field,select.field{max-width:100%;min-width:0;color:var(--label);background:var(--card)}.opcard textarea{min-height:85px}.audit{font-size:14px;padding:8px;border-bottom:1px solid var(--sep)}.opwarning{color:var(--red)}.opout .btn,.opcard .btn{white-space:normal;overflow-wrap:anywhere;min-height:40px}#pgMore>*{flex-shrink:0}#pgMore{gap:14px}#pgMore h3{margin:0}.opcard small{white-space:normal}.opcard .card{box-shadow:none}#modBg .field{margin-top:5px}
+  body[data-role=moderator] :is([data-tab=Online],[data-tab=Chats],#quickBroadcast,#cardOnline,#cardChats,#cardRooms,#safetyActions button,.privileged),body:not([data-role=owner]) .ownerOnly{display:none!important}
+  .brand h2{min-width:0;text-overflow:ellipsis;overflow:hidden}.brand small{display:block;margin-left:0;font-size:11px}.modal{max-height:88dvh;overflow-y:auto}.opcard .opgrid{flex:none}.opmetric{min-width:0;overflow-wrap:anywhere}#roleTag{overflow:hidden;text-overflow:ellipsis}#actor{margin-bottom:6px}
+  @media(max-width:470px){.brand h2{font-size:14px}.brand .mark,#connTxt{display:none}.conn{padding:4px}.tabbar .tbtn{font-size:11px}.opcard{padding:12px}.opmetric{padding:10px}.opmetric b{font-size:16px}}
 </style>
 </head>
 <body>
@@ -294,6 +300,7 @@
     </div>
     <h1>RU <span class="grad">Strangers</span></h1>
     <p>Admin App · মডারেটর লগইন</p>
+    <input id="actor" class="field" value="owner" aria-label="Account" autocomplete="username">
     <input id="pw" class="field" type="password" placeholder="Admin password" autocomplete="current-password" required>
     <button id="loginBtn" class="btn primary" type="submit">Sign In</button>
     <div id="loginErr" class="err" role="alert"></div>
@@ -305,7 +312,7 @@
   <header class="topbar glass">
     <div class="brand">
       <span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-2.9 7.9-7 9.5-4.1-1.6-7-5.1-7-9.5V6l7-3z"/></svg></span>
-      <h2>RU <span class="grad">Strangers</span><small>Admin</small></h2>
+      <h2>RU <span class="grad">Strangers</span><small id="roleTag">Admin</small></h2>
     </div>
     <div class="right">
       <span class="conn"><i id="connDot" class="dot"></i><span id="connTxt">Offline</span></span>
@@ -367,7 +374,7 @@
           </div>
           <small>ওপেন রিপোর্ট</small>
           <b id="sReports">0</b>
-          <div class="sub" id="sBannedSub">ব্যানড (24h): 0</div>
+          <div class="sub" id="sBannedSub">ব্যানড: 0</div>
         </button>
 
         <div class="stat p">
@@ -384,7 +391,7 @@
             <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg></span>
             <span class="arr">ব্যান →</span>
           </div>
-          <small>Banned (24h)</small>
+          <small>Banned</small>
           <b id="sBanned">0</b>
           <div class="sub">Unban করা যাবে</div>
         </button>
@@ -400,8 +407,8 @@
         <div id="dbHint" style="font-size:13px;color:var(--label2)"></div>
       </div>
 
-      <!-- Live Broadcast -->
-      <div class="card">
+      <div class="card opcard" id="periodBox"></div>
+      <div class="card" id="quickBroadcast">
         <div class="card-h">
           <span>📣 লাইভ ঘোষণা (Broadcast)</span>
           <span id="bcCount" style="font-size:12.5px;color:var(--label2)">0/240</span>
@@ -416,7 +423,7 @@
     </section>
 
     <!-- TAB 2: Total Online Users -->
-    <section id="pgOnline" class="page">
+    <section id="pgOnline" class="page"><button type="button" class="btn sm" id="directory">সব প্রোফাইল খুঁজুন</button>
       <div class="sec-head">
         <h3>টোটাল অনলাইন</h3>
         <button id="refreshOnline" class="btn xs" type="button">রিফ্রেশ</button>
@@ -457,6 +464,7 @@
       <div id="safetyActions" class="bc-row"></div>
       <div id="safetyList" class="list-card"></div>
     </section>
+    <section id="pgMore" class="page"></section>
   </main>
 
   <!-- Native Bottom Tab Bar -->
@@ -467,17 +475,18 @@
     </button>
     <button type="button" class="tbtn" data-tab="Online">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16.5 14.5c2 .3 3.6 1.5 4 4"/></svg>
-      <span>অনলাইন</span>
+      <span>ইউজার</span>
     </button>
     <button type="button" class="tbtn" data-tab="Chats">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5z"/></svg>
-      <span>টোটাল চ্যাট</span>
+      <span>চ্যাট</span>
     </button>
     <button type="button" class="tbtn" data-tab="Safety">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.5c0 4.4-2.9 7.9-7 9.5-4.1-1.6-7-5.1-7-9.5V6l7-3z"/></svg>
       <span>সেফটি</span>
       <span id="navRpBadge" class="tbadge" hidden>0</span>
     </button>
+    <button type="button" class="tbtn" data-tab="More"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg><span>আরও</span></button>
   </nav>
 </div>
 
@@ -528,14 +537,15 @@
   <footer id="rdFoot" class="dfoot glass"></footer>
 </section>
 
-<!-- Warn / Ban 24h Bottom Sheet Modal -->
+<!-- Warn / Ban Bottom Sheet Modal -->
 <div id="modBg" class="modal-bg" hidden>
   <div class="modal" role="dialog" aria-modal="true">
     <div class="grab"></div>
     <h3 id="modTitle">অ্যাকশন</h3>
     <p id="modSub"></p>
     <div class="chips" id="modPresets"></div>
-    <input id="modReason" class="field" type="text" maxlength="140" placeholder="কারণ লিখুন (ইউজারকে দেখানো হবে, ঐচ্ছিক)">
+    <select id="duration" class="field" aria-label="সময়সীমা"></select><input type="number" id="minutes" min="1" class="field" placeholder="সময় (মিনিট)" hidden>
+    <input id="modReason" class="field" type="text" maxlength="140" placeholder="কারণ লিখুন (ইউজারকে দেখানো হবে)">
     <div style="display:flex;gap:8px">
       <button id="modConfirm" class="btn danger" style="flex:1" type="button">নিশ্চিত করুন</button>
       <button id="modCancel" class="btn" type="button">বাতিল</button>
@@ -691,10 +701,119 @@
     watchingRoomId = null;
   }
 
+  // Operations workspace. All editable text is rendered as text, never markup.
+  let operator='owner', currentTool='', casePage=0;
+  const tools={stats:'অ্যানালিটিক্স',controls:'ওয়েবসাইট নিয়ন্ত্রণ',appearance:'লেখা ও ডিজাইন',notice:'ঘোষণা',appeals:'ব্যান আপিল',cases:'রিপোর্ট আর্কাইভ',users:'প্রোফাইল খুঁজুন',team:'টিম',log:'কাজের রেকর্ড',health:'সার্ভারের অবস্থা'};
+  const statuses={pending:'অপেক্ষমাণ',reviewing:'পর্যালোচনায়',resolved:'সমাধান হয়েছে',dismissed:'বাতিল'};
+  const statusOf=r=>r.status||(r.reviewed?'resolved':'pending');
+  const button=(name,fn,style='')=>{const b=el('button','btn sm '+style,name);b.type='button';b.onclick=fn;return b};
+  const field=(name,type='text',value='')=>{const c=el(type==='area'?'textarea':'input','field');c.name=name;if(type!=='area')c.type=type;if(type==='checkbox')c.checked=!!value;else c.value=value??'';return c};
+  function pick(name,choices,value){const x=el('select','field');x.name=name;for(const [v,label] of Object.entries(choices))x.add(new Option(label,v));if(value!=null)x.value=value;return x;}
+  function setting(host,text,input){const l=el('label','oprow');l.append(el('span','',text),input);host.append(l);return input;}
+  function block(host,title){const section=el('div','card opcard');if(title)section.append(el('b','',title));host.append(section);return section;}
+  function tiles(host,items){const grid=el('div','opgrid');for(const [label,value] of Object.entries(items)){const tile=el('div','opmetric');tile.append(el('small','',label),el('b','',String(value??'—')));grid.append(tile);}host.append(grid);}
+  async function ask(op,p={}){try{const r=await socket.timeout(9000).emitWithAck('ops',{...p,op});if(r?.ok)return r;}catch{}toast('অনুমতি, তথ্য ও সংযোগ যাচাই করুন।');return null;}
+  function paintRole({actor,role}){
+    operator=role;document.body.dataset.role=role;$('roleTag').textContent=actor+' · '+role;
+    if(role==='moderator'&&['Online','Chats'].includes(activeTab))switchTab('Home');
+    if(activeTab==='More')menu();dashboard();
+  }
+  function menu(){
+    currentTool='';const host=$('pgMore');host.replaceChildren(el('h3','','আরও'));const grid=el('div','opgrid');host.append(grid);
+    for(const [key,label] of Object.entries(tools)){
+      if(operator==='moderator'&&!['stats','appeals','cases'].includes(key))continue;
+      if(key==='team'&&operator!=='owner')continue;
+      grid.append(button(label,()=>tool(key),'toolButton'));
+    }
+    host.append(button('লগআউট',()=>$('logoutBtn').click()));
+  }
+  async function tool(key){
+    currentTool=key;const host=$('pgMore');host.replaceChildren(button('‹  আরও',menu));host.scrollTop=0;
+    const box=block(host,tools[key]);
+    if(key==='stats')return dashboard(box);
+    if(key==='users')return directory(box);
+    if(key==='cases')return caseArchive(box,0);
+    const d=await ask(['controls','appearance','notice'].includes(key)?'site':key);if(!d||!box.isConnected)return;
+    if(key==='notice')noticeForm(box,d.notice);
+    if(key==='appearance'||key==='controls')siteForm(box,d.site,key);
+    if(key==='health'){
+      tiles(box,{'ডেটাবেস':d.db?'Online':'Offline','সক্রিয় সংযোগ':d.connections,'আপটাইম':fmtDur(d.uptime*1000),'মেমোরি':d.memory+' MB','ডেটাবেস ব্যবহার':d.checked?d.mb+' / '+d.limit+' MB':'—','কনসোল ত্রুটি':d.errors,'শেষ ব্যাকআপ':d.backup?fmtStamp(d.backup):'তথ্য নেই','স্টোরেজ পরীক্ষা':d.checked?fmtStamp(d.checked):'—'});
+      if(!d.db||d.mb>=d.threshold*.9)box.append(el('p','opwarning',d.db?'স্টোরেজ সীমার কাছাকাছি।':'ডেটাবেস সংযুক্ত নয়। সেটিংস ও রিপোর্ট স্থায়ী হবে না।'));
+      box.append(button('রিফ্রেশ',()=>tool('health')));
+    }
+    if(key==='log'){box.append(el('small','','সর্বশেষ ১০০টি কাজ'));historyList(box,d.items);}
+    if(key==='team'){
+      box.append(el('p','isub','Owner সব নিয়ন্ত্রণ করেন। Admin সাইট পরিচালনা করেন। Moderator রিপোর্ট, সতর্কতা ও সাময়িক ব্যান পরিচালনা করেন। প্রতিটি স্লটের পাসওয়ার্ড হোস্টিংয়ের Secrets-এ সেট করুন।'));
+      for(const x of d.items){const c=block(box,x.id+' · '+(x.configured?'প্রস্তুত':'পাসওয়ার্ড সেট হয়নি'));
+        const label=setting(c,'নাম',field('label','text',x.label));const role=setting(c,'দায়িত্ব',pick('role',{off:'বন্ধ',moderator:'Moderator',admin:'Admin'},x.role||'off'));
+        c.append(el('small','isub','ADMIN_'+x.id.toUpperCase()+'_PASSWORD'),button('সংরক্ষণ',async()=>{if(await ask('staff',{id:x.id,role:role.value,label:label.value}))toast('আপডেট হয়েছে');}));}
+    }
+    if(key==='appeals'){
+      if(!d.items.length)box.append(el('p','','অপেক্ষমাণ আপিল নেই।'));
+      for(const a of d.items){const c=block(box,fmtStamp(a.at));c.append(el('p','isub',a.reason),el('p','',a.text));if(operator!=='moderator')for(const accept of [true,false])c.append(button(accept?'ব্যান তুলুন':'আপিল বাতিল',async()=>{if(confirm('সিদ্ধান্ত নিশ্চিত করবেন?')&&await ask('decision',{id:a.id,accept}))tool(key);}));}
+    }
+  }
+  function historyList(box,list){if(!list.length)box.append(el('span','isub','কোনো রেকর্ড নেই।'));for(const a of list){const item=el('div','audit');item.append(el('small','isub',fmtStamp(a.at)+' · '+a.actor+' · '+a.role),el('div','',a.action+(a.detail?' · '+a.detail:'')));box.append(item);}}
+  function dashboard(box=$('periodBox')){
+    const full=box.id!=='periodBox';const range=pick('period',{today:'আজ',yesterday:'গতকাল',week:'গত ৭ দিন',month:'গত ৩০ দিন'},box.querySelector('select')?.value||'today');
+    const out=el('div','opout');box.replaceChildren(el('b','',full?'অ্যানালিটিক্স':'চ্যাটের পরিসংখ্যান'),range,out);
+    async function update(){const period=range.value,d=await ask('analytics',{period});if(!d||period!==range.value)return;out.replaceChildren(el('small','isub',d.start+' — '+d.end+' · ঢাকা'+(d.persistent?'':' · এই সার্ভার সেশন')));
+      const m=d.sums;if(!Object.keys(m).length){out.append(el('p','','এই সময়ের তথ্য নেই।'));return;}
+      const max=Object.keys(m).filter(k=>k.startsWith('hour')).sort((a,b)=>m[b]-m[a])[0];const avg=(a,b)=>b?Math.round((a||0)/b/100)/10+' s':'—';const pct=(a,b)=>b?Math.round(100*(a||0)/b)+'%':'—';
+      tiles(out,{'সক্রিয় ব্যবহারকারী':(m.newUsers||0)+(m.returning||0),'নতুন প্রোফাইল':m.profiles||0,'মেসেজ ও ডিএম':(m.messages||0)+(m.dm||0),'ম্যাচ':m.matches||0,'গড় সময়':avg(m.duration,m.ended),'ম্যাচের অপেক্ষা':avg(m.wait,2*m.matches),'ব্যস্ততম ম্যাচের সময়':max?max.slice(4)+':00':'—','কথা শুরু':pct(m.started,m.ended)});
+      if(full){const pos=(m.rating3||0)+(m.rating4||0),neg=(m.rating1||0)+(m.rating2||0);
+        tiles(out,{'নতুন':m.newUsers||0,'ফিরেছেন':m.returning||0,'১৫ সেকেন্ডে নেক্সট':pct(m.skips,m.ended),'মিউচুয়াল ফলো':m.mutual||0,'ফলো থেকে বন্ধু':pct(m.mutual,m.follows),'ইতিবাচক রেটিং':pct(pos,pos+neg),'নেতিবাচক রেটিং':pct(neg,pos+neg),'সম্পন্ন চ্যাট':m.ended||0});
+        const topics=Object.keys(m).filter(k=>/^(topic|mood)_/.test(k)).sort((a,b)=>m[b]-m[a]);out.append(el('b','','ম্যাচে মুড ও আগ্রহ'));for(const k of topics)out.append(el('div','audit',k.replace('_',' · ')+' — '+m[k]));
+      }else out.append(button('বিস্তারিত দেখুন',()=>{switchTab('More');tool('stats')}));
+    }range.onchange=update;update();box.append(button('রিফ্রেশ',update));
+  }
+  async function directory(box){const f=field('search');f.placeholder='ইউজারনেম লিখুন';const list=el('div','opout');
+    async function load(){const d=await ask('users',{search:f.value.trim().replace(/^@/,'')});if(!d)return;list.replaceChildren();if(!d.items.length)list.append('ফলাফল নেই');for(const u of d.items)list.append(button('@'+u.username,()=>openUserDrawer(u.sid)));}
+    f.onkeydown=e=>{if(e.key==='Enter')load()};box.append(f,button('খুঁজুন',load),list);load();}
+  async function person(box,sid){const d=await ask('person',{sid});if(!d||!box.isConnected)return;const u=d.user;
+    const icons=['👤','🐼','🦊','🐱','🐯','🐰','🐨','🐸','🐧','🦉','🐳','🐥','🐵','🦁','🐹','🐶','🦄','🐙'];
+    box.append(el('b','',icons[u.avatar]+'  @'+(u.username||'Guest')+' · '+(u.gender||'—')),el('p','',u.bio||'—'),el('small','isub',[u.mood,...u.interests].filter(Boolean).join(' · ')));
+    tiles(box,{'অবস্থা':d.banned?'Banned':d.muted?'Muted':d.online?'Online':'Offline','রিপোর্ট':d.count,'প্রোফাইল তৈরি':d.created?fmtStamp(d.created):'—','শেষ সক্রিয়':d.online?'এখন':d.last?fmtStamp(d.last):'—','সংরক্ষিত চ্যাট':d.chats.count||0,'গড় সময়':d.chats.duration?fmtDur(d.chats.duration):'—'});
+    if(u.username)for(const k of ['bio','username'])box.append(button(k+' রিসেট',async()=>{if(confirm('@'+u.username+' · '+k+' রিসেট করবেন?')&&await ask('reset',{sid,field:k}))loadUserActivity(sid);}));
+    if(d.muted)box.append(button('মিউট তুলুন',async()=>{if(await ask('sanction',{sid,minutes:-2,reason:'manual unmute'}))loadUserActivity(sid);}));
+    box.append(el('b','','সাম্প্রতিক পদক্ষেপ'));historyList(box,d.history);
+  }
+  function siteForm(box,c,key){
+    const form=el('form','opout');box.append(form);
+    const add=(name,label,type='text')=>setting(form,label,field(name,type,c[name]));
+    if(key==='controls'){
+      for(const [k,v] of Object.entries({random:'র‍্যান্ডম চ্যাট',follow:'ফলো',dm:'ব্যক্তিগত বার্তা',reactions:'রিঅ্যাকশন',images:'চ্যাট ইমেজ সেভ',edit:'প্রোফাইল পরিবর্তন',moods:'মুড ম্যাচিং',interests:'আগ্রহ ম্যাচিং',signup:'নতুন প্রোফাইল',maintenance:'মেইনটেন্যান্স মোড'}))add(k,v,'checkbox');
+      for(const [k,v,min,max]of [['length','মেসেজের অক্ষর',20,1000],['grace','রিকানেক্ট (সেকেন্ড)',5,60],['friends','সর্বোচ্চ ফলো',1,300],['rename','নাম বদলের বিরতি (দিন)',0,365]]){const n=add(k,v,'number');n.min=min;n.max=max;n.required=true;}
+      setting(form,'ডিফল্ট ভাষা',pick('lang',{bn:'বাংলা',en:'English'},c.lang));setting(form,'ডিফল্ট থিম',pick('theme',{dark:'Dark',light:'Light',system:'System'},c.theme));
+    }else{
+      box.prepend(el('small','isub','ফাঁকা রাখলে আগের ডিফল্ট লেখা দেখাবে।'));
+      for(const [k,v]of Object.entries({brand:'সাইটের নাম',logo:'লোগো · HTTPS URL',color:'প্রধান রং · #625ce7',credit:'ফুটারের ক্রেডিট',facebook:'Facebook URL'}))add(k,v);
+      for(const lang of ['bn','en']){form.append(el('b','',lang==='bn'?'বাংলা':'English'));for(const [k,v]of Object.entries({description:'বর্ণনা',rules:'নিয়ম · প্রতি লাইনে একটি',privacy:'গোপনীয়তা',terms:'শর্তাবলি',search:'ম্যাচিং বার্তা',questions:'আইসব্রেকার · প্রতি লাইনে একটি'}))add(k+lang,v,'area');}
+    }
+    const save=el('button','btn primary','পরিবর্তন সংরক্ষণ');form.append(save);
+    form.onsubmit=async e=>{e.preventDefault();const changes={};for(const x of form.elements)if(x.name){const v=x.type==='checkbox'?x.checked:x.type==='number'?Number(x.value):x.value;if(c[x.name]!==v)changes[x.name]=v;}
+      if(!Object.keys(changes).length)return toast('কিছু বদলায়নি');if(!confirm('সবার জন্য পরিবর্তন চালু করবেন?'))return;
+      save.disabled=true;const d=await ask('save-site',{changes});save.disabled=false;if(d){toast('পরিবর্তন চালু হয়েছে');tool(key);}};
+  }
+  function noticeForm(box,n){
+    if(n&&n.end>Date.now())box.append(el('p','isub','ঘোষণা · '+fmtStamp(n.start)+' → '+fmtStamp(n.end)),button('ঘোষণা সরান',async()=>{if(confirm('সরিয়ে দেবেন?')&&await ask('publish',{cancel:true}))tool('notice');}));
+    const inputs={};const local=t=>new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,16);
+    for(const k of ['bn','en']){inputs['title'+k]=setting(box,'শিরোনাম · '+k,field('title'+k,'text',n?.['title'+k]));inputs[k]=setting(box,'বার্তা · '+k,field(k,'area',n?.[k]));}
+    const start=setting(box,'শুরু · স্থানীয় সময়',field('start','datetime-local',local(Date.now()))),end=setting(box,'শেষ',field('end','datetime-local',local(Date.now()+3600000)));
+    const place=setting(box,'কোথায়',pick('place',{both:'দুই স্ক্রিন',landing:'হোম',chat:'চ্যাট'}));const online=setting(box,'শুধু তখন অনলাইনে থাকা ইউজার',field('online','checkbox',false));
+    const preview=block(box,'প্রিভিউ');function refresh(){preview.replaceChildren(el('small','isub','প্রিভিউ'));for(const k of ['bn','en'])preview.append(el('b','',inputs['title'+k].value),el('p','',inputs[k].value));}box.oninput=refresh;refresh();
+    box.append(button('প্রকাশ বা সময় নির্ধারণ',async()=>{if(!confirm('বর্তমান নির্ধারিত ঘোষণা প্রতিস্থাপন করবেন?'))return;const p={start:+new Date(start.value),end:+new Date(end.value),place:place.value,online:online.checked};for(const k in inputs)p[k]=inputs[k].value;if(await ask('publish',p)){toast('ঘোষণা সংরক্ষিত');tool('notice');}},'primary'));
+  }
+  async function caseArchive(box,skip){const d=await ask('cases',{skip});if(!d)return;box.replaceChildren(el('b','','রিপোর্ট আর্কাইভ'));if(skip)box.append(button('আগের পাতা',()=>caseArchive(box,skip-100)));
+    for(const r of d.list)box.append(button(statuses[statusOf(r)]+' · '+(r.reported.username||r.roomId)+' · '+fmtStamp(r.at),()=>{if(!reportsData.some(x=>x.id===r.id))reportsData.push(r);openReportDrawer(r.id);}));
+    if(d.list.length===100)box.append(button('পরের পাতা',()=>caseArchive(box,skip+100)));if(!d.list.length)box.append('কোনো রিপোর্ট নেই');}
+  function caseEditor(body,r){const c=block(body,'রিপোর্টের সিদ্ধান্ত');const select=pick('status',statuses,statusOf(r));const note=field('note','area',r.note);note.maxLength=800;note.placeholder='মডারেটরের নোট';c.append(select,note,el('small','isub',r.by?'সর্বশেষ: '+r.by:''),button('সংরক্ষণ',async()=>{if(await ask('case',{id:r.id,status:select.value,note:note.value})){toast('সিদ্ধান্ত সংরক্ষিত');if(currentTool==='cases')tool('cases');}},'primary'));}
+
   /* ---------- Tab Switching ---------- */
   function switchTab(name) {
+    if(operator==='moderator'&&['Online','Chats'].includes(name))return;
     activeTab = name;
-    ['Home', 'Online', 'Chats', 'Safety'].forEach(function (t) {
+    ['Home', 'Online', 'Chats', 'Safety','More'].forEach(function (t) {
       $('pg' + t).classList.toggle('active', t === name);
     });
     Array.prototype.forEach.call(document.querySelectorAll('.tbtn'), function (b) {
@@ -703,24 +822,32 @@
     if (name === 'Online') loadOnlineUsers();
     else if (name === 'Chats') loadAllChats();
     else if (name === 'Safety') renderSafety();
+    else if(name==='More')menu();
+    else if(name==='Home')dashboard();
   }
   Array.prototype.forEach.call(document.querySelectorAll('.tbtn'), function (b) {
     b.addEventListener('click', function () { switchTab(b.dataset.tab); });
   });
+  $('directory').onclick=()=>{switchTab('More');tool('users')};
   $('cardOnline').addEventListener('click', function () { switchTab('Online'); });
   $('cardChats').addEventListener('click', function () { chatFilter = 'all'; syncChatFilterUI(); switchTab('Chats'); });
   $('cardRooms').addEventListener('click', function () { chatFilter = 'active'; syncChatFilterUI(); switchTab('Chats'); });
   $('cardReports').addEventListener('click', function () { safetySub = 'reports'; syncSafetySeg(); switchTab('Safety'); });
   $('cardBans').addEventListener('click', function () { safetySub = 'bans'; syncSafetySeg(); switchTab('Safety'); });
 
-  /* ---------- Warn / Ban 24h Modal ---------- */
+  /* ---------- Warn / Ban Modal ---------- */
   var modAction = null;
   function openModModal(opts) {
     modAction = opts;
     var isBan = opts.mode === 'ban';
-    $('modTitle').textContent = isBan ? '🚫 24 ঘণ্টার Ban' : '⚠️ Warning পাঠান';
-    $('modSub').textContent = (opts.label || 'ইউজার') + (isBan ? ' কে ২৪ ঘণ্টার জন্য ব্যান করা হবে' : ' এর কাছে মডারেটর ওয়ার্নিং যাবে');
-    $('modConfirm').textContent = isBan ? 'Confirm 24h Ban' : 'Send Warning';
+    $('modTitle').textContent=isBan?'মিউট বা ব্যান':'সতর্কবার্তা';
+    $('modSub').textContent=opts.label||'ইউজার';
+    $('modConfirm').textContent=isBan?'নিশ্চিত করুন':'পাঠান';
+    const duration=$('duration');duration.hidden=!isBan;duration.replaceChildren();
+    const options=[[-1,'৫ মিনিট মিউট'],[30,'৩০ মিনিট'],[60,'১ ঘণ্টা'],[360,'৬ ঘণ্টা'],[1440,'২৪ ঘণ্টা'],[10080,'৭ দিন'],['custom','নিজে সময় দিন']];
+    if(operator!=='moderator')options.push([0,'স্থায়ী ব্যান']);
+    for(const [v,label]of options)duration.add(new Option(label,v));duration.value='1440';$('minutes').hidden=true;
+    duration.onchange=()=>{$('minutes').hidden=duration.value!=='custom'};
     $('modConfirm').className = 'btn ' + (isBan ? 'danger' : 'warn');
     $('modConfirm').style.flex = '1';
     $('modReason').value = '';
@@ -745,6 +872,7 @@
   $('modConfirm').addEventListener('click', function () {
     if (!modAction || !socket) return;
     var act = modAction, reason = $('modReason').value.trim();
+    if(!reason)return toast('কারণ লিখুন');
     $('modConfirm').disabled = true;
     var done = function (ok, msg) {
       $('modConfirm').disabled = false;
@@ -760,19 +888,10 @@
         done(res && res.ok, res && res.ok ? (res.delivered ? '⚠️ ওয়ার্নিং #' + res.n + ' পাঠানো হয়েছে।' : '⚠️ ইউজার অফলাইন, ঢুকলেই ওয়ার্নিং দেখাবে।') : 'ওয়ার্নিং পাঠানো যায়নি।');
       });
     } else {
-      if (act.reportId) {
-        socket.emit('report-ban', { id: act.reportId, reason: reason }, function (res) {
-          done(res && res.ok, res && res.ok ? '🚫 ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।' : 'ব্যান করা যায়নি।');
-        });
-      } else if (act.sid) {
-        socket.emit('ban-sid', { sid: act.sid, ip: act.ip || '', reason: reason }, function (res) {
-          done(res && res.ok, res && res.ok ? '🚫 ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।' : 'ব্যান করা যায়নি।');
-        });
-      } else {
-        socket.emit('ban-user', { roomId: act.roomId, side: act.side, reason: reason }, function (res) {
-          done(res && res.ok, res && res.ok ? '🚫 ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।' : 'ব্যান করা যায়নি।');
-        });
-      }
+      const sid=act.sid||reportsData.find(r=>r.id===act.reportId)?.reported.sid;
+      const minutes=$('duration').value==='custom'?Number($('minutes').value):Number($('duration').value);
+      if(!reason||!sid||($('duration').value==='custom'&&minutes<1))return done(false,'কারণ ও সময় লিখুন');
+      ask('sanction',{sid,minutes,reason}).then(r=>done(!!r,r?'পদক্ষেপ নেওয়া হয়েছে':'অনুমতি ও সময়সীমা যাচাই করুন'));
     }
   });
 
@@ -788,7 +907,7 @@
     var pw = $('pw').value; if (!pw) return;
     ensureAudio(); $('loginBtn').disabled = true; $('loginErr').textContent = '';
     fetch('/admin/login', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pw })
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ actor:$('actor').value.trim(),password: pw })
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j }; });
     }).then(function (res) {
@@ -833,7 +952,7 @@
     $('sWaitingSub').textContent = 'অপেক্ষায়: ' + (s.waiting || 0);
     $('sReports').textContent = s.reportsOpen || 0;
     $('sBanned').textContent = s.banned || 0;
-    $('sBannedSub').textContent = 'ব্যানড (24h): ' + (s.banned || 0);
+    $('sBannedSub').textContent = 'ব্যানড: ' + (s.banned || 0);
     $('sPeak').textContent = s.peak || 0;
 
     $('spDb').textContent = s.db ? 'MongoDB অন' : 'MongoDB অফ';
@@ -914,7 +1033,7 @@
       var body = $('udBody'); body.textContent = '';
       var foot = $('udFoot'); foot.textContent = '';
       if (!res || !res.ok) { body.appendChild(el('div', 'empty', 'তথ্য লোড করা যায়নি।')); return; }
-      var u = res.user;
+      var u = res.user;person(block(body,'প্রোফাইল'),sid);
       $('udTitle').textContent = genderIcon(u.gender) + ' ' + (u.username ? '@' + u.username : 'Guest');
       $('udSub').textContent = (u.online ? '🟢 Online' : 'Offline') + (u.gender ? ' · ' + u.gender : '') + ' · IP: ' + (u.ip || 'unknown');
 
@@ -989,7 +1108,7 @@
       warnB.addEventListener('click', function () {
         openModModal({ mode: 'warn', sid: u.sid, label: unameOf(u, 'ইউজার'), onDone: function () { loadUserActivity(u.sid); } });
       });
-      var banB = el('button', 'btn danger sm', '🚫 24h Ban');
+      var banB = el('button', 'btn danger sm', 'মিউট / ব্যান');
       banB.type = 'button'; banB.style.flex = '1';
       banB.addEventListener('click', function () {
         openModModal({ mode: 'ban', sid: u.sid, ip: u.ip, label: unameOf(u, 'ইউজার'), onDone: function () { loadUserActivity(u.sid); loadOnlineUsers(); } });
@@ -1188,16 +1307,16 @@
     if (safetySub === 'reports') {
       function filter(options,value,fn){const select=el('select');for(const k in options)select.add(new Option(options[k],k));select.value=value;select.onchange=()=>{fn(select.value);renderSafety()};acts.append(select);}
       filter({all:'সব কারণ',...reasons},category,x=>category=x);
-      filter({all:'সব অবস্থা',new:'নতুন',done:'দেখা হয়েছে'},statusFilter,x=>statusFilter=x);
+      filter({all:'সব অবস্থা',...statuses},statusFilter,x=>statusFilter=x);
       if (reportsData.length) {
         var cRev = el('button', 'btn xs', 'Clear reviewed'); cRev.type = 'button';
         cRev.addEventListener('click', function () { if(!confirm('ফিল্টার নির্বিশেষে '+this.textContent+'?'))return;socket.emit('report-clear', { scope: 'reviewed' }, function (r) { toast((r ? r.cleared : 0) + ' টি মুছে ফেলা হয়েছে'); }); });
         var cAll = el('button', 'btn xs', 'Clear all'); cAll.type = 'button';
         cAll.addEventListener('click', function () { if(!confirm('ফিল্টার নির্বিশেষে '+this.textContent+'?'))return;socket.emit('report-clear', { scope: 'all' }, function (r) { toast((r ? r.cleared : 0) + ' টি রিপোর্ট মুছে ফেলা হয়েছে'); }); });
-        acts.appendChild(cRev); acts.appendChild(cAll);
+        if(operator==='owner'){acts.appendChild(cRev); acts.appendChild(cAll);}
       }
       if (!reportsData.length) { host.appendChild(el('div', 'empty', 'এখন কোনো রিপোর্ট নেই।')); return; }
-      const filtered=reportsData.filter(r=>(category==='all'||category===(r.category||'other'))&&(statusFilter==='all'||(statusFilter==='done')===!!r.reviewed));
+      const filtered=reportsData.filter(r=>(category==='all'||category===(r.category||'other'))&&(statusFilter==='all'||statusFilter===statusOf(r)));
       if(!filtered.length)host.append(el('div','empty','এই ফিল্টারে রিপোর্ট নেই।'));
       filtered.forEach(function (r) {
         var u = r.reported || {};
@@ -1206,7 +1325,7 @@
         var main = el('div', 'imain');
         var top = el('div', 'itop');
         top.appendChild(el('b', '', (u.username ? '@' + u.username : 'User ' + u.side) + ' · #' + r.roomId));
-        top.appendChild(el('span', 'pill ' + (r.reviewed ? 'on' : 'red'), r.reviewed ? 'REVIEWED' : 'NEW'));
+        top.appendChild(el('span', 'pill ' + (r.reviewed ? 'on' : 'red'), statuses[statusOf(r)]));
         top.append(el('span','pill',reasons[r.category]||reasons.other));
         if (r.banned) top.appendChild(el('span', 'pill warn', 'BANNED'));
         main.appendChild(top);
@@ -1222,7 +1341,7 @@
       if (guardData.length) {
         var clr = el('button', 'btn xs', 'Clear alerts'); clr.type = 'button';
         clr.addEventListener('click', function () { socket.emit('guard-clear', function (r) { toast((r ? r.cleared : 0) + ' টি অ্যালার্ট মুছে ফেলা হয়েছে'); }); });
-        acts.appendChild(clr);
+        if(operator==='owner')acts.appendChild(clr);
       }
       if (!guardData.length) { host.appendChild(el('div', 'empty', 'এখন কোনো Flood বা Link সতর্কতা নেই।')); return; }
       guardData.slice().reverse().forEach(function (g) {
@@ -1242,8 +1361,8 @@
     } else {
       if (bansData.length) {
         var cb = el('button', 'btn xs', 'Clear all bans'); cb.type = 'button';
-        cb.addEventListener('click', function () { socket.emit('clear-bans', function (r) { toast((r ? r.cleared : 0) + ' টি ব্যান তুলে নেওয়া হয়েছে'); }); });
-        acts.appendChild(cb);
+        cb.addEventListener('click', function () { if(!confirm('স্থায়ীসহ সব ব্যান তুলবেন?'))return;socket.emit('clear-bans', function (r) { toast((r ? r.cleared : 0) + ' টি ব্যান তুলে নেওয়া হয়েছে'); }); });
+        if(operator==='owner')acts.appendChild(cb);
       }
       if (!bansData.length) { host.appendChild(el('div', 'empty', 'এখন কেউ ব্যানড নেই।')); return; }
       var passed = Date.now() - bansAt;
@@ -1254,13 +1373,13 @@
         main.appendChild(el('b', '', b.name ? '@' + b.name : 'Session ' + String(b.sid).slice(0, 8)));
         main.appendChild(el('div', 'isub', 'কারণ: ' + (b.reason || 'দেওয়া হয়নি') + (b.ip ? ' · IP: ' + b.ip : '')));
         var right = el('div', 'iright');
-        right.appendChild(el('span', '', 'বাকি ' + fmtDur(Math.max(0, b.ms - passed))));
+        right.appendChild(el('span', '', b.ms>200000000000000?'স্থায়ী':'বাকি ' + fmtDur(Math.max(0, b.ms - passed))));
         var ub = el('button', 'btn xs', 'Unban'); ub.type = 'button';
         ub.addEventListener('click', function (ev) {
           ev.stopPropagation();
           socket.emit('unban', { sid: b.sid }, function (res) { toast(res && res.ok ? '✅ Unban করা হয়েছে।' : 'ব্যর্থ হয়েছে।'); });
         });
-        right.appendChild(ub);
+        if(operator!=='moderator')right.appendChild(ub);
         row.appendChild(main); row.appendChild(right);
         host.appendChild(row);
       });
@@ -1289,10 +1408,11 @@
     addKv('Session ID', u.sid, true);
     addKv('IP Address', u.ip, true);
     addKv('Warnings', (r.warned || 0) + ' বার');
-    if (r.banned) addKv('Ban Status', '24h Banned · ' + (r.banReason || ''));
+    if (r.banned) addKv('Ban Status', 'Banned · ' + (r.banReason || ''));
     info.appendChild(dl);
     body.appendChild(info);
 
+    caseEditor(body,r);
     var chatCard = el('div', 'card');
     chatCard.appendChild(el('div', 'card-h', '💬 রিপোর্টের সময় মেসেজ স্ন্যাপশট (' + (r.messages ? r.messages.length : 0) + ')'));
     var stream = el('div', 'chat-stream');
@@ -1305,11 +1425,11 @@
     openC.addEventListener('click', function () { openChatDrawer('random', r.roomId); });
     var warnB = el('button', 'btn warn xs', '⚠️ Warning'); warnB.type = 'button'; warnB.disabled = !!r.banned;
     warnB.addEventListener('click', function () { openModModal({ mode: 'warn', reportId: r.id, label: u.username ? '@' + u.username : 'User ' + u.side }); });
-    var banB = el('button', 'btn danger xs', r.banned ? 'Banned' : '🚫 Ban 24h'); banB.type = 'button'; banB.disabled = !!r.banned;
+    var banB = el('button', 'btn danger xs', r.banned ? 'Banned' : 'মিউট / ব্যান'); banB.type = 'button'; banB.disabled = !!r.banned;
     banB.addEventListener('click', function () { openModModal({ mode: 'ban', reportId: r.id, label: u.username ? '@' + u.username : 'User ' + u.side }); });
     var revB = el('button', 'btn xs', r.reviewed ? 'Unreview' : 'Reviewed ✓'); revB.type = 'button';
     revB.addEventListener('click', function () { socket.emit('report-review', { id: r.id, reviewed: !r.reviewed }); });
-    foot.appendChild(openC); foot.appendChild(warnB); foot.appendChild(banB); foot.appendChild(revB);
+    if(operator!=='moderator')foot.appendChild(openC); foot.appendChild(warnB); foot.appendChild(banB); foot.appendChild(revB);
   }
 
   /* ---------- Socket Connection ---------- */
@@ -1321,6 +1441,7 @@
     setConn(false, 'Connecting…');
     socket = io('/admin', { auth: { token: token } });
 
+    socket.on('identity',paintRole);
     socket.on('chat-ratings', data=>{
       votes=data;
       if(activeTab==='Safety')renderSafety();
@@ -1347,7 +1468,7 @@
       reportsData = Array.isArray(list) ? list : [];
       updateSafetyBadges();
       if (activeTab === 'Safety' && safetySub === 'reports') renderSafety();
-      if (currentReportId) renderReportDrawer();
+      if (currentReportId && !$('rdBody').contains(document.activeElement)) renderReportDrawer();
     });
     socket.on('guard-log', function (list) {
       guardData = Array.isArray(list) ? list.slice() : [];

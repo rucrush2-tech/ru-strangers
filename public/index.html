@@ -645,10 +645,11 @@
   @keyframes meet{from{transform:translateX(var(--dx,-65px)) scale(.7)}}@keyframes pairFade{65%{opacity:1}100%{opacity:0}}
   #messages time,.dm-time{display:block;font-size:11px;color:var(--label2);padding:2px 5px}.row.me time{text-align:right}.end-card .choices{justify-content:center;margin:8px auto}.end-card .rating{width:42px}#picker{max-width:96%;gap:0}#picker button{min-width:0;flex:1;max-width:12vw}
   @media(prefers-reduced-motion:reduce){#pair{display:none}.ambient::before,.ambient::after,.radar *{animation:none!important}}
+  #siteBanner{position:absolute;z-index:65;top:calc(65px + env(safe-area-inset-top));left:12px;right:12px;background:var(--card);border:1px solid var(--blue);padding:15px 45px 15px 15px;overflow:auto;max-height:38%;border-radius:18px;box-shadow:var(--shadow);font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}#siteBanner button{position:absolute;right:5px;top:5px}#pauseText,#extraRules{padding:12px 16px;color:var(--label);font-size:15px;white-space:pre-wrap}#pauseText{text-align:center;background:var(--card)}.ban{overflow:auto;justify-content:safe center}#appealText{width:min(100%,310px);margin-top:12px}.large-title{overflow-wrap:anywhere}.large-title>*{min-width:0}.large-title svg,.large-title img{flex:none}#socialLink{text-align:center}
 </style>
 </head>
 <body>
-<div id="app">
+<div id="app"><aside id="siteBanner" role="status" hidden></aside>
   <div class="ambient" aria-hidden="true"></div>
 
   <!-- ===================== Landing ===================== -->
@@ -698,6 +699,7 @@
       <div class="cell rule"><span class="n">১</span><p>কাউকে হয়রানি, গালিগালাজ, হুমকি বা অশালীন আচরণ করা যাবে না।</p></div>
       <div class="cell rule"><span class="n">২</span><p>ব্যক্তিগত তথ্য (নাম, ফোন নম্বর, আইডি, ঠিকানা) শেয়ার করবেন না। কোনো লিংক পাঠানো নিষেধ।</p></div>
       <div class="cell rule"><span class="n">৩</span><p>শুধুমাত্র ১৮+ বয়সীরা চ্যাট করতে পারবেন।</p></div>
+      <div id="extraRules" hidden></div>
       <div class="cell rule mod"><span class="n">🛡</span><p id="modTx">নিরাপত্তার জন্য মডারেটররা চ্যাট পর্যালোচনা করতে পারেন।</p></div>
     </div>
 
@@ -710,7 +712,8 @@
     </div>
     <button id="privacyLink" class="textLink"></button>
 
-    <footer class="foot glass">
+    <a class="textLink" id="socialLink" hidden target="_blank" rel="noopener noreferrer">Facebook</a>
+    <footer class="foot glass"><div id="pauseText" hidden></div>
       <button id="startBtn" class="btn-primary" disabled>Start Chatting</button>
       <p class="credit">Developed by <b>RU Crush &amp; Confession</b></p>
     </footer>
@@ -981,6 +984,7 @@
     <div id="banWhy" class="why" hidden><small>কারণ</small><span id="banWhyTx"></span></div>
     <div id="banT" class="cd">--:--:--</div>
     <p>বাকি সময়</p>
+    <textarea class="pfield" id="appealText" maxlength="600" rows="2"></textarea><button class="btn-primary" id="appealBtn"></button><small id="appealStatus"></small>
     <button id="banDone" class="btn-primary" hidden>আবার চেষ্টা করুন</button>
   </div>
 </div>
@@ -1002,6 +1006,7 @@
   function setRt(v) { setSess('ru_rt', v || ''); }
 
   // Localize UI only. Never rewrite usernames, chat messages or moderator content.
+  var site={};
   var english = getStored('ru_language') === 'en';
   function uiText(bn,en) { return english ? en : bn; }
   function genderLabel(g) { return g === 'Female' ? uiText('মেয়ে','Female') : g === 'Male' ? uiText('ছেলে','Male') : ''; }
@@ -1049,7 +1054,8 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   label('#shareH','চ্যাটের ছবি তৈরি হয়েছে','Your chat image is ready');label('#shareBg .sub','সেভ করুন অথবা ফেসবুকে শেয়ার করুন','Save or share on Facebook');
   fragment('#shareFb','ফেসবুকে শেয়ার করুন','Share to Facebook');fragment('#shareSave','ছবি রাখুন','Save image');fragment('#shareCopy','লিংক কপি করুন','Copy link');
   label('#iosH','হোম স্ক্রিনে যুক্ত করুন','Add to Home Screen');label('#iosSub','আইফোন বা আইপ্যাডে তিনটি ধাপ','Three steps for iPhone or iPad');label('#iosClose','বুঝেছি','Got it');
-  label('#ban h2','অ্যাক্সেস সাময়িকভাবে বন্ধ','Access temporarily suspended');label('#ban p:first-of-type','নিয়ম ভাঙায় ২৪ ঘণ্টার জন্য প্রবেশ বন্ধ।','Access suspended for 24 hours for breaking the rules.');label('#ban p:last-of-type','বাকি সময়','Time left');label('#ban small','কারণ','Reason');label('#banDone','আবার চেষ্টা করুন','Try again');
+  label('#appealText','আপিলের কারণ লিখুন…','Reason for appeal…','placeholder');label('#appealBtn','আপিল করুন','Submit appeal');
+  label('#ban h2','অ্যাক্সেস সাময়িকভাবে বন্ধ','Access temporarily suspended');label('#ban p:first-of-type','নিয়ম ভাঙায় প্রবেশ বন্ধ।','Access suspended for breaking the rules.');label('#ban p:last-of-type','বাকি সময়','Time left');label('#ban small','কারণ','Reason');label('#banDone','আবার চেষ্টা করুন','Try again');
   [['.js-theme','থিম বদলান','Toggle theme'],['#friendsBtn,#chatFriendsBtn','বন্ধু ও বার্তা','Friends & DMs'],['#reportBtn','রিপোর্ট','Report'],['#exitBtn','বের হন','Exit'],['#soundBtn','শব্দ বদলান','Toggle sound'],['#saveBtn','চ্যাটের ছবি রাখুন','Save chat image'],['#sendBtn,#dmSend','পাঠান','Send'],['#agree','নিয়মে সম্মতি','Agree to rules']].forEach(function(row){label(row[0],row[1],row[2],'aria-label');});
   label('#iosSteps li:nth-child(1) > span:last-child','নিচে Share চাপুন','Tap Share at the bottom');
   label('#iosSteps li:nth-child(2) > span:last-child','Add to Home Screen বেছে নিন','Choose Add to Home Screen');
@@ -1057,7 +1063,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   function applyLanguage(){document.documentElement.lang=uiText('bn','en');copies.forEach(function(fn){fn();});}
   applyLanguage();
   $('language').onclick=function(){
-    english=!english; ICE_POOL=icePool();setStored('ru_language',uiText('bn','en'));applyLanguage();moderationCopy();renderProfileUi();resetters.forEach(function(reset){reset();});
+    english=!english;setStored('ru_language',uiText('bn','en'));useSite(site);resetters.forEach(function(reset){reset();});
   };
 
   /* ---------- Theme ---------- */
@@ -1155,6 +1161,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
 
   /* Spring page transition between Landing and Chat */
   function showScreen(name) {
+    view=name;announcement();
     var to = name === 'landing' ? landing : chat;
     var from = name === 'landing' ? chat : landing;
     if (!from.hidden) {
@@ -1202,9 +1209,9 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   }
 
   var agree = $('agree'), startBtn = $('startBtn');
-  const ruleVersion='campus-2';
+  let ruleVersion='campus-2';
   agree.checked=getStored('ru_rules')===ruleVersion;startBtn.disabled=!agree.checked;
-  agree.addEventListener('change', function () { startBtn.disabled = !agree.checked;setStored('ru_rules',agree.checked?ruleVersion:''); });
+  agree.addEventListener('change', function () { applyAvailability();setStored('ru_rules',agree.checked?ruleVersion:''); });
 
   /* ---------- Messages ---------- */
   var msgs = new Map();
@@ -1329,6 +1336,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
     tapT = setTimeout(function () { tapRec = null; togglePicker(rec); }, 240);
   }
   function quickHeart(rec) {
+    if(site.reactions===false)return;
     if (state !== 'chatting') return;
     closePicker();
     try { var sel = window.getSelection && window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges(); } catch (e) {}
@@ -1611,7 +1619,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
       setRt('');
       setState('ended');
       showEndCard('📡', uiText("ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে","Connection lost"), uiText("সময় শেষ। সংযোগ ফিরলে নতুন কাউকে খুঁজুন।","Reconnect timed out. Try a new chat when online."));
-    }, 16000);
+    }, (site.grace||12)*1000+4000);
   }
 
   /* ---------- Confirm buttons ---------- */
@@ -1674,7 +1682,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   }
 
   function renderFollowBtn() {
-    var show = state === 'chatting' && appConfig.db;
+    var show = state === 'chatting' && appConfig.db && (partnerFollowState==='mutual'?site.dm!==false:site.follow!==false);
     followBtn.hidden = !show;
     followBtn.disabled = !show;
     followBtn.classList.remove('following', 'mutual', 'incoming');
@@ -1724,7 +1732,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
     reportBtn.disabled = !chatting;
     nextBtn.disabled = s === 'waiting';
     nextBtn.classList.toggle('primary', s === 'ended');
-    blockBtn.disabled = !chatting;
+    blockBtn.disabled = !chatting;applyAvailability();
     $('searching').classList.toggle('show', s === 'waiting');
     if (s === 'waiting') setRt('');
     resetters.forEach(function (r) { r(); });
@@ -1775,7 +1783,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   });
 
   startBtn.addEventListener('click', function () {
-    if (!agree.checked) return;
+    if (!agree.checked||startBtn.disabled) return;
     ensureAudio();
     if (!myProfile) {
       openProfileSheet(function () {
@@ -2019,6 +2027,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
       if (!s) { clearInterval(banIv); $('banDone').hidden = false; }
     }
     clearInterval(banIv);
+    if(end>250000000000000){$('banT').textContent=tr('স্থায়ী','Permanent');document.querySelector('#ban h2').textContent=tr('প্রবেশ বন্ধ','Access suspended');socket.disconnect();return;}
     tick();
     banIv = setInterval(tick, 1000);
     socket.disconnect();
@@ -2210,6 +2219,8 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   /* ---------- Anonymous Profile Setup (Step 1: Male/Female -> Step 2: Username) ---------- */
   var profGender = '', profAfter = null;
   var PROF_ERRORS = {
+    get disabled(){return tr('এই সুবিধাটি আপাতত বন্ধ','This feature is paused');},
+    get cooldown(){return tr('নাম বদলের বিরতি শেষ হয়নি','Please wait before renaming again');},
     get bad_bio(){return uiText('পরিচিতিতে লিংক, যোগাযোগের তথ্য বা অশালীন শব্দ দেবেন না।','Remove links, contact information or inappropriate words from your bio.');},
     get bad_username() { return uiText("ইউজারনেম ৩–২০ অক্ষরের হতে হবে (অক্ষর, সংখ্যা, _ বা .)","Use 3–20 letters, numbers, underscores or periods."); },
     get bad_gender() { return uiText("জেন্ডার সিলেক্ট করুন","Choose your gender"); },
@@ -2237,6 +2248,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
 
   function renderProfileUi() {
     $('profCard').hidden = false;
+    $('profOpenBtn').disabled=$('account').disabled=myProfile?site.edit===false:site.signup===false;
     $('friendsBtn').hidden = !appConfig.db;
     $('chatFriendsBtn').hidden = !appConfig.db;
     if (myProfile) {
@@ -2381,7 +2393,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
     $('socFollowersN').textContent = socialData.followers || 0;
     var host = $('socList');
     host.textContent = '';
-    for(const name of socialData.requests||[]){const req=node('div',null,'setting');req.append(node('span','@'+name),action(tr('ফলো ফেরত','Follow back'),()=>{$('socAddInput').value=name;$('socAddForm').requestSubmit();}));host.append(req);}
+    for(const name of (site.follow===false?[]:socialData.requests||[])){const req=node('div',null,'setting');req.append(node('span','@'+name),action(tr('ফলো ফেরত','Follow back'),()=>{$('socAddInput').value=name;$('socAddForm').requestSubmit();}));host.append(req);}
     if (!socialData.friends || !socialData.friends.length) {
       var emp = document.createElement('div');
       emp.className = 'fempty';
@@ -2616,6 +2628,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   }
 
   function openDm(username, online) {
+    if(site.dm===false)return toast(tr('বার্তা আপাতত বন্ধ','DMs are paused'));
     dmWith = username;
     dmLastMineWrap = null; dmSeenEl = null;
     dmUnfArmed = false; clearTimeout(dmUnfT);
@@ -2843,12 +2856,12 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   function toggle(text,on,fn){const c=node('input');c.type='checkbox';c.className='switch';c.checked=on;c.onchange=async()=>{c.disabled=true;try{if(await fn(c.checked)===false)c.checked=!c.checked;}finally{c.disabled=false;}};row(text,c);}
   function select(text,options,value,fn){const c=node('select');for(const [k,v] of Object.entries(options))c.add(new Option(v,k));c.value=value;c.onchange=()=>fn(c.value);row(text,c);}
   const systemMode=matchMedia('(prefers-color-scheme: light)');
-  function syncTheme(){const mode=getStored('ru_theme')||'dark';theme=mode==='system'?(systemMode.matches?'light':'dark'):mode;applyTheme();}
+  function syncTheme(){const mode=getStored('ru_theme')||site.theme||'dark';theme=mode==='system'?(systemMode.matches?'light':'dark'):mode;applyTheme();}
   systemMode.addEventListener?.('change',syncTheme);syncTheme();
   function chatTheme(){document.documentElement.dataset.chat=getStored('ru_tint')||'iris';}chatTheme();
   function settings(){
     dialog(tr('সেটিংস','Settings'));
-    select(tr('থিম','Appearance'),{dark:tr('ডার্ক','Dark'),light:tr('লাইট','Light'),system:tr('সিস্টেম','System')},getStored('ru_theme')||'dark',x=>{setStored('ru_theme',x);syncTheme()});
+    select(tr('থিম','Appearance'),{dark:tr('ডার্ক','Dark'),light:tr('লাইট','Light'),system:tr('সিস্টেম','System')},getStored('ru_theme')||site.theme||'dark',x=>{setStored('ru_theme',x);syncTheme()});
     select(tr('ভাষা','Language'),{bn:'বাংলা',en:'English'},english?'en':'bn',()=>{$('language').click();settings()});
     select(tr('চ্যাটের রং','Chat color'),{iris:tr('বেগুনি','Iris'),sea:tr('সমুদ্র','Ocean'),rose:tr('গোলাপ','Rose')},document.documentElement.dataset.chat,x=>{setStored('ru_tint',x);chatTheme()});
     toggle(tr('চ্যাটের শব্দ','Chat sound'),soundOn,()=>$('soundBtn').click());
@@ -2868,6 +2881,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   function clearAccount(){socket.disconnect();setRt('');try{localStorage.removeItem('ru_profile');localStorage.removeItem('ru_rules');}catch{}location.reload();}
   socket.on('profile-deleted',clearAccount);
   function policy(){dialog(tr('গোপনীয়তা ও শর্তাবলি','Privacy & terms'));
+    for(const k of ['privacy','terms'])if(languageValue(k))content.append(node('p',languageValue(k)));
     content.append(node('p',tr('শুধু ১৮+ শিক্ষার্থীদের জন্য। কাউকে হয়রানি করবেন না। পরিচয়, যোগাযোগের তথ্য বা লিংক দেবেন না। নিয়ম ভাঙলে অ্যাক্সেস বন্ধ হতে পারে।','For students 18+ only. No harassment, personal details, contact information or links. Violations may result in suspension.')),
       node('p',tr('এই ব্রাউজারেই আপনার ছদ্মনাম ও পছন্দ মনে রাখা হয়। ব্রাউজারের ডেটা মুছলে অ্যাকাউন্টে প্রবেশ হারাতে পারেন।','Your alias and preferences are tied to this browser. Clearing browser data may lose account access.')),
       node('p',tr('মডারেটর লাইভ চ্যাট, রিপোর্ট, আইপি ও সেশন তথ্য দেখতে পারেন। অন্যরা চ্যাটের ছবি রাখতে পারেন।','Moderators can view live chats, reports, IP and session information. Other users can save chat images.')),
@@ -2885,7 +2899,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   function matchUI(s){clearInterval(searchTimer);if(s!=='chatting'){closePanel();$('pair').hidden=true;}
     if(s!=='waiting')return;
     started=0;total=0;partnerData={};avatar(document.querySelector('.orb'),myProfile);
-    const phrases=[tr('আপনার জন্য কাউকে খুঁজছি…','Looking for someone…'),tr('নতুন একটা গল্প শুরু হতে পারে…','A new story could start here…'),tr('একটু অপেক্ষা করুন…','Just a moment…')];let i=0;
+    const phrases=languageValue('search')?[languageValue('search')]:[tr('আপনার জন্য কাউকে খুঁজছি…','Looking for someone…'),tr('নতুন একটা গল্প শুরু হতে পারে…','A new story could start here…'),tr('একটু অপেক্ষা করুন…','Just a moment…')];let i=0;
     const line=document.querySelector('#searching > span');line.textContent=phrases[0];searchTimer=setInterval(()=>line.textContent=phrases[++i%phrases.length],3000);
   }
   function matched(d){partnerData=d.partner||{};started=d.startedAt||Date.now();total=d.count||0;
@@ -2906,6 +2920,55 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   socket.on('seen',d=>{for(const rec of msgs.values())if(rec.mine&&rec.id<=d.id)rec.wrap.querySelector('time').textContent=rec.clock;});
   $('app').append($('toast'));
   if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+
+  let notice=null,view='landing';
+  function languageValue(k){return site[k+(english?'en':'bn')]||'';}
+  function announcement(){
+    const n=notice,host=$('siteBanner');host.hidden=true;
+    if(!n||Date.now()>=n.end||getSess('ru_notice')===n.id||(n.place!=='both'&&n.place!==view))return;
+    const lang=english?'en':'bn',other=english?'bn':'en';
+    host.replaceChildren(node('strong',n['title'+lang]||n['title'+other]),node('div',n[lang]||n[other]),action('×',()=>{setSess('ru_notice',n.id);host.hidden=true},'icon-btn'));host.hidden=false;
+  }
+  const hero=document.querySelector('.large-title'),originalTitle=hero.cloneNode(true),credit=document.querySelector('.credit b'),originalCredit=credit.textContent;
+  function useSite(next){
+    site=next;
+    if(!getStored('ru_language'))english=site.lang==='en';
+    applyLanguage();syncTheme();renderProfileUi();moderationCopy();
+    hero.replaceChildren(...originalTitle.cloneNode(true).childNodes);
+    if(site.brand){const svg=hero.querySelector('svg');hero.replaceChildren(svg,node('span',site.brand));}
+    if(site.logo){const img=node('img');img.src=site.logo;img.alt='';img.width=42;img.height=42;img.referrerPolicy='no-referrer';img.onerror=()=>img.replaceWith(originalTitle.querySelector('svg').cloneNode(true));hero.querySelector('svg').replaceWith(img);}
+    baseTitle=site.brand||'RU Strangers';document.title=baseTitle;
+    credit.textContent=site.credit||originalCredit;
+    $('socialLink').hidden=!site.facebook;if(site.facebook)$('socialLink').href=site.facebook;
+    document.documentElement.style.setProperty('--blue',site.color||'');$('startBtn').style.background=site.color||'';
+    if(languageValue('description'))document.querySelector('.lead').textContent=languageValue('description');
+    $('extraRules').textContent=languageValue('rules');$('extraRules').hidden=!$('extraRules').textContent;
+    ruleVersion=site.revision?'rules-'+site.revision:'campus-2';agree.checked=getStored('ru_rules')===ruleVersion;
+    applyAvailability();
+    ICE_POOL=languageValue('questions').split('\n').map(x=>x.trim()).filter(Boolean);if(!ICE_POOL.length)ICE_POOL=icePool();
+    if(!$('iceRow').hidden)renderIceChips();
+    for(const id of ['msgInput','dmInput'])$(id).maxLength=site.length||1000;
+    $('saveBtn').hidden=!site.images;$('socAddForm').hidden=!site.follow;
+    if(!site.dm&&!dmView.hidden)closeDm();
+    picker.querySelectorAll('button:not(.rb)').forEach(b=>b.hidden=!site.reactions);
+    announcement();layout();
+  }
+  function applyAvailability(){
+    const message=site.maintenance?tr('রক্ষণাবেক্ষণ চলছে। পরে আসুন।','Maintenance in progress.'):site.random===false?tr('নতুন চ্যাট সাময়িক বন্ধ','New chats are paused'):!myProfile&&site.signup===false?tr('নতুন প্রোফাইল আপাতত বন্ধ','Registration is paused'):'';
+    $('pauseText').textContent=message;$('pauseText').hidden=!message;startBtn.disabled=!!message||!agree.checked;
+    input.disabled=state!=='chatting'||site.maintenance===true;
+    nextBtn.disabled=state==='waiting'||site.random===false||site.maintenance===true;
+  }
+  socket.on('site',useSite);
+  socket.on('site-notice',d=>{notice=d;announcement()});
+  socket.on('paused',()=>{setRt('');clearMessages();setState('ended');state='landing';showScreen('landing');applyAvailability();});
+  $('appealBtn').onclick=async()=>{
+    const text=$('appealText').value.trim();if(!text)return;
+    $('appealBtn').disabled=true;
+    try{const result=await fetch('/appeal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid,text})});
+      if(!result.ok)throw Error();$('appealText').hidden=true;$('appealBtn').textContent=tr('আপিল পাঠানো হয়েছে','Appeal sent');
+    }catch{$('appealBtn').disabled=false;$('appealStatus').textContent=tr('পাঠানো যায়নি। প্রতি ব্যানে একটি আপিল করা যায়।','Not sent. Only one appeal per ban.');}
+  };
 
   renderProfileUi();
   setState('ended');
