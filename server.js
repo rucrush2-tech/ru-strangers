@@ -1676,14 +1676,20 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Stops following a friend (p.username). Messaging stops for both sides.
+  // Stops following a friend (p.username), or the current chat partner when username is omitted. Messaging stops for both sides.
   socket.on('unfollow', async (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     try {
       if (!col) return ack({ ok: false, reason: 'db_off' });
       if (!socket.data.profile) return ack({ ok: false, reason: 'no_profile' });
       const mySid = socket.data.sid;
-      const f = await col.follows.findOne({ from: mySid, toKey: nameKey(p && p.username) });
+      const wanted = nameKey(p && p.username);
+      let f = null;
+      if (wanted) f = await col.follows.findOne({ from: mySid, toKey: wanted });
+      else {
+        const pt = partnerOf(socket);
+        if (pt) f = await col.follows.findOne({ from: mySid, to: pt.data.sid });
+      }
       if (!f) return ack({ ok: false, reason: 'not_found' });
       await col.follows.deleteOne({ _id: f._id });
       emitToSid(mySid, 'social-changed', {});

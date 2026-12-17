@@ -179,8 +179,12 @@
   .row.them .bubble.tail { border-bottom-left-radius:6px; }
   @keyframes popMe { from { transform:translateY(16px) scale(.5); opacity:0; } 100% { transform:none; opacity:1; } }
   @keyframes popThem { from { transform:translateY(16px) scale(.5); opacity:0; } 100% { transform:none; opacity:1; } }
-  .bubble.flash { animation:flash 1s; }
-  @keyframes flash { 30% { filter:brightness(1.55); } }
+  .bubble.flash { animation:flash 1.2s var(--ease-ios); }
+  @keyframes flash {
+    0% { box-shadow:0 0 0 0 rgba(100,210,255,0); filter:brightness(1); }
+    25% { box-shadow:0 0 0 4px rgba(100,210,255,.75), 0 0 22px rgba(10,132,255,.55); filter:brightness(1.3); }
+    100% { box-shadow:0 0 0 0 rgba(100,210,255,0); filter:brightness(1); }
+  }
   .quote { margin:-2px 0 6px; padding:4px 8px 4px 10px; border-left:3px solid var(--cyan); border-radius:6px; background:rgba(255,255,255,.16);
     display:flex; flex-direction:column; font-size:14px; line-height:1.3; white-space:normal; cursor:pointer; }
   .row.them .quote { background:rgba(120,120,128,.2); border-left-color:var(--blue); }
@@ -372,6 +376,120 @@
     display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
   .ban .why small { font-size:12px; font-weight:600; letter-spacing:.3px; color:var(--red); }
 
+  /* Nav left + unread badge */
+  .nav .l { justify-self:start; display:flex; gap:6px; align-items:center; }
+  .icon-btn { position:relative; }
+  .u-badge { position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; padding:0 5px; border-radius:999px;
+    background:var(--red); color:#fff; font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 2px 8px rgba(255,69,58,.5); pointer-events:none; }
+
+  /* Profile card on Landing */
+  .prof-card { margin:14px 16px 0; padding:11px 14px; border-radius:20px; display:flex; align-items:center; gap:12px;
+    background:var(--glass-card); border:.5px solid var(--glass-border); -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%); }
+  .prof-av { width:38px; height:38px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:16px; color:#fff;
+    background:linear-gradient(145deg, var(--blue), var(--cyan)); }
+  .prof-tx { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.25; }
+  .prof-tx b { font-size:15.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .prof-tx span { font-size:12.5px; color:var(--label2); }
+  .prof-btn { border:0; border-radius:999px; padding:7px 14px; font-weight:600; font-size:14px; background:var(--fill); color:var(--blue); flex:none;
+    transition:transform .35s var(--spring), background .2s; }
+  .prof-btn:active { transform:scale(.92); transition-duration:.1s; }
+  .prof-btn.pri { background:var(--blue); color:#fff; }
+
+  /* Profile setup sheet fields */
+  .pfield { width:100%; border:.5px solid var(--glass-border); background:var(--fill); border-radius:14px; padding:12px 14px; font-size:16.5px; outline:none; color:var(--label);
+    transition:border-color .2s, box-shadow .2s; }
+  .pfield:focus { border-color:rgba(100,210,255,.55); box-shadow:0 0 0 3px rgba(100,210,255,.15); }
+  .seg { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 4px; }
+  .seg button { border:.5px solid var(--glass-border); border-radius:14px; padding:11px; font-weight:600; font-size:15.5px; background:var(--fill); color:var(--label);
+    transition:transform .35s var(--spring), background .2s, color .2s, border-color .2s; }
+  .seg button:active { transform:scale(.95); transition-duration:.1s; }
+  .seg button.on { background:var(--blue); color:#fff; border-color:transparent; box-shadow:0 6px 18px -6px rgba(10,132,255,.65); }
+  .perr { min-height:20px; margin:6px 0 10px; font-size:13.5px; color:var(--red); text-align:center; }
+
+  /* Follow chip in chat actions */
+  .chip.follow { flex:0 0 auto; padding:7px 14px; display:inline-flex; align-items:center; justify-content:center; gap:5px; }
+  .chip.follow svg { width:15px; height:15px; flex:none; }
+  .chip.follow.following { background:rgba(10,132,255,.2); color:var(--cyan); }
+  .chip.follow.mutual { background:linear-gradient(135deg, var(--emerald), var(--cyan)); color:#00281d; }
+
+  /* Icebreaker shuffle */
+  .ice-row { display:flex; align-items:flex-start; gap:8px; margin-bottom:8px; }
+  .ice-row .ice { flex:1; margin-bottom:0; }
+  .ice-shuffle { width:36px; height:36px; border-radius:50%; flex:none; border:.5px solid var(--glass-border); background:var(--glass-card); color:var(--cyan);
+    display:inline-flex; align-items:center; justify-content:center; padding:0; -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%);
+    transition:transform .45s var(--spring), background .2s; }
+  .ice-shuffle:active { transform:scale(.88) rotate(-140deg); transition-duration:.12s; }
+  .ice-shuffle svg { width:18px; height:18px; }
+
+  /* Auto-scroll to bottom pill */
+  .scroll-pill { position:absolute; left:50%; bottom:calc(var(--bot-h, 110px) + 12px); z-index:9; border:.5px solid var(--glass-border);
+    padding:7px 15px; border-radius:999px; font-size:14px; font-weight:600; color:var(--label); background:var(--glass);
+    -webkit-backdrop-filter:blur(22px) saturate(180%); backdrop-filter:blur(22px) saturate(180%); box-shadow:var(--shadow);
+    transform:translate(-50%, 16px) scale(.88); opacity:0; pointer-events:none; transition:opacity .22s, transform .4s var(--spring), background .2s, color .2s; }
+  .scroll-pill.show { opacity:1; transform:translate(-50%, 0) scale(1); pointer-events:auto; }
+  .scroll-pill.has-new { background:var(--blue); color:#fff; border-color:transparent; box-shadow:0 8px 22px -6px rgba(10,132,255,.7); }
+  .scroll-pill:active { transform:translate(-50%, 0) scale(.92); transition-duration:.1s; }
+
+  /* Admin warning banner (iOS-style glass alert) */
+  .warn-ban { position:absolute; z-index:65; top:calc(env(safe-area-inset-top) + 8px); left:12px; right:12px; display:flex; align-items:flex-start; gap:11px;
+    padding:12px 12px 12px 14px; border-radius:22px; background:var(--glass); border:1px solid rgba(255,159,10,.55);
+    box-shadow:0 12px 34px rgba(0,0,0,.45), 0 0 0 1px rgba(255,159,10,.18);
+    -webkit-backdrop-filter:blur(28px) saturate(190%); backdrop-filter:blur(28px) saturate(190%);
+    transform:translateY(-160%); opacity:0; transition:transform .6s var(--spring), opacity .3s; }
+  .warn-ban.in { transform:none; opacity:1; }
+  .warn-ban .wi { width:34px; height:34px; border-radius:11px; flex:none; display:flex; align-items:center; justify-content:center; color:#1a1000;
+    background:linear-gradient(145deg, var(--orange), #ffd60a); }
+  .warn-ban .wi svg { width:19px; height:19px; }
+  .warn-ban .wb { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+  .warn-ban .wb b { font-size:14.5px; color:var(--orange); line-height:1.25; }
+  .warn-ban .wb p { margin:0; font-size:14.5px; line-height:1.35; overflow-wrap:anywhere; }
+  .warn-ban .icon-btn { width:30px; height:30px; flex:none; color:var(--label2); }
+  .warn-ban .icon-btn svg { width:16px; height:16px; }
+
+  /* Friends / Social sheet */
+  .soc-stats { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin:0 0 12px; }
+  .soc-pill { font-size:13px; font-weight:600; padding:4px 11px; border-radius:999px; background:var(--fill); color:var(--label2); }
+  .soc-pill b { color:var(--label); }
+  .soc-add { display:flex; gap:8px; margin-bottom:12px; }
+  .soc-add input { flex:1; min-width:0; }
+  .soc-add button { flex:none; border:0; border-radius:14px; padding:0 16px; font-weight:600; font-size:15px; background:var(--blue); color:#fff; }
+  .soc-add button:active { transform:scale(.94); }
+  .flist { display:flex; flex-direction:column; gap:8px; max-height:46vh; overflow-y:auto; margin-bottom:12px; }
+  .frow { display:flex; align-items:center; gap:11px; padding:10px 12px; border-radius:16px; background:var(--fill); cursor:pointer;
+    transition:transform .35s var(--spring), background .2s; }
+  .frow:active { transform:scale(.98); transition-duration:.1s; }
+  .fav { position:relative; width:40px; height:40px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center;
+    font-weight:700; font-size:16px; color:#fff; background:linear-gradient(145deg, var(--blue), var(--emerald)); }
+  .fdot { position:absolute; right:0; bottom:0; width:11px; height:11px; border-radius:50%; border:2px solid var(--card); background:var(--label3); }
+  .fdot.on { background:var(--green); }
+  .fmeta { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.25; }
+  .fmeta b { font-size:15.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .fmeta span { font-size:12.5px; color:var(--label2); }
+  .funread { min-width:22px; height:22px; padding:0 7px; border-radius:999px; background:var(--blue); color:#fff; font-size:12px; font-weight:700;
+    display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .funf { border:0; border-radius:999px; padding:6px 11px; font-size:12.5px; font-weight:600; background:rgba(255,69,58,.15); color:var(--red); flex:none; }
+  .funf.armed { background:var(--red); color:#fff; }
+  .fempty { text-align:center; padding:22px 12px; color:var(--label2); font-size:14.5px; }
+
+  /* 1-on-1 DM overlay */
+  .dm-view { position:absolute; inset:0; z-index:80; background:var(--bg); display:flex; flex-direction:column;
+    transform:translateX(100%); transition:transform .42s var(--ease-ios); }
+  .dm-view.in { transform:none; }
+  .dm-head { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:calc(8px + env(safe-area-inset-top)) 12px 8px;
+    border-bottom:.5px solid var(--glass-border); flex:none; }
+  .dm-head .l { display:flex; align-items:center; gap:6px; }
+  .dm-head .r { justify-self:end; display:flex; align-items:center; gap:6px; }
+  .dm-head .title { display:flex; flex-direction:column; align-items:center; line-height:1.15; min-width:0; }
+  .dm-head .nm { font-size:15px; font-weight:700; }
+  .dm-head .sub { font-size:12px; color:var(--label2); }
+  .dm-head .sub.on { color:var(--green); }
+  .dm-msgs { flex:1; overflow-y:auto; overscroll-behavior:contain; padding:14px 12px; display:flex; flex-direction:column; gap:5px; }
+  .dm-bot { flex:none; border-top:.5px solid var(--glass-border); padding:8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .dm-empty { margin:auto; text-align:center; color:var(--label2); font-size:14.5px; padding:20px; }
+  .dm-time { font-size:11px; color:var(--label3); margin-top:2px; padding:0 6px; }
+  .row.me .dm-time { text-align:right; }
+
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   }
@@ -384,7 +502,12 @@
   <!-- ===================== Landing ===================== -->
   <section id="landing" class="screen enter">
     <header class="nav glass">
-      <div></div>
+      <div class="l">
+        <button id="friendsBtn" class="icon-btn" type="button" aria-label="Friends &amp; DMs" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16.5 14.5c2 .3 3.6 1.5 4 4"/></svg>
+          <span id="friendsDot" class="u-badge" hidden>0</span>
+        </button>
+      </div>
       <div id="island" class="island" aria-live="polite"><i class="live-dot"></i><span><span id="onlineCount">0</span> Online</span></div>
       <div class="r">
         <button class="icon-btn js-theme" aria-label="Toggle theme">
@@ -411,6 +534,15 @@
       <button id="installX" class="icon-btn" type="button" aria-label="Dismiss install">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
+    </div>
+
+    <div id="profCard" class="prof-card" hidden>
+      <span id="profAv" class="prof-av">@</span>
+      <div class="prof-tx">
+        <b id="profTitle">অ্যানোনিমাস প্রোফাইল</b>
+        <span id="profSub">ইউজারনেম সেট করলে মিউচুয়াল ফলো ও DM চালু হবে</span>
+      </div>
+      <button id="profOpenBtn" class="prof-btn pri" type="button">সেট করুন</button>
     </div>
 
     <div class="sec-h">কমিউনিটি নিয়ম</div>
@@ -445,6 +577,10 @@
         </button>
         <button id="saveBtn" class="icon-btn" aria-label="Save chat as image">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 016.5 6h1.2l1.2-1.8h6.2L16.3 6h1.2A2.5 2.5 0 0120 8.5v8a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z"/><circle cx="12" cy="12.5" r="3.4"/></svg>
+        </button>
+        <button id="chatFriendsBtn" class="icon-btn" type="button" aria-label="Friends &amp; DMs" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16.5 14.5c2 .3 3.6 1.5 4 4"/></svg>
+          <span id="chatFriendsDot" class="u-badge" hidden>0</span>
         </button>
       </div>
       <div class="title">
@@ -486,10 +622,16 @@
 
     <div id="picker" class="picker" role="menu"></div>
     <div id="reconn" class="reconn" role="status"><i></i><span id="reconnTx">স্ট্রেঞ্জার রিকানেক্ট হচ্ছে...</span></div>
+    <button id="scrollPill" class="scroll-pill" type="button">নতুন মেসেজ ↓</button>
     <div id="toast" class="toast" role="status"></div>
 
     <div id="chatBottom" class="bottom glass">
-      <div id="ice" class="ice" hidden></div>
+      <div id="iceRow" class="ice-row" hidden>
+        <div id="ice" class="ice"></div>
+        <button id="iceShuffle" class="ice-shuffle" type="button" aria-label="Shuffle icebreakers" title="নতুন আইসব্রেকার">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+      </div>
       <div id="replyBar" class="replybar">
         <i></i>
         <div><b id="rbWho"></b><span id="rbTx"></span></div>
@@ -499,6 +641,7 @@
       </div>
       <div class="actions">
         <button id="nextBtn" class="chip">Next</button>
+        <button id="followBtn" class="chip follow" type="button" hidden>Follow</button>
         <button id="blockBtn" class="chip danger">Block &amp; Next</button>
       </div>
       <form id="composer" class="pill" autocomplete="off">
@@ -518,6 +661,88 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
   </div>
+
+  <!-- Admin warning banner -->
+  <div id="warnBan" class="warn-ban" role="alert" hidden>
+    <span class="wi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3L12 4z"/><path d="M12 10v4M12 17v.2"/></svg></span>
+    <div class="wb">
+      <b id="warnTitle">মডারেটর ওয়ার্নিং</b>
+      <p id="warnTx"></p>
+    </div>
+    <button id="warnX" class="icon-btn" type="button" aria-label="Dismiss warning">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+
+  <!-- Anonymous profile setup sheet -->
+  <div id="profBg" class="sheet-bg" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="profH">
+      <div class="grab"></div>
+      <h3 id="profH">অ্যানোনিমাস প্রোফাইল</h3>
+      <p class="sub">একটি ইউনিক ইউজারনেম ও জেন্ডার বেছে নিন (একবার সেট করলে পরিবর্তন করা যাবে না)</p>
+      <form id="profForm" autocomplete="off">
+        <input id="profName" class="pfield" type="text" maxlength="20" placeholder="ইউজারনেম (৩–২০ অক্ষর, যেমন: ru_owl24)" autocomplete="off">
+        <div class="seg" role="radiogroup" aria-label="Gender">
+          <button type="button" id="gMale" data-g="Male">Male</button>
+          <button type="button" id="gFemale" data-g="Female">Female</button>
+        </div>
+        <div id="profErr" class="perr" role="alert"></div>
+        <div class="acts">
+          <button id="profSave" class="btn-primary" type="submit">সেভ করুন</button>
+          <button id="profClose" class="sbtn plain" type="button">পরে করবো</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Friends / Social drawer -->
+  <div id="socialBg" class="sheet-bg" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="socH">
+      <div class="grab"></div>
+      <h3 id="socH">Friends &amp; DMs</h3>
+      <p id="socMe" class="sub"></p>
+      <div class="soc-stats">
+        <span class="soc-pill">Mutual: <b id="socFriendsN">0</b></span>
+        <span class="soc-pill">Pending: <b id="socPendingN">0</b></span>
+        <span class="soc-pill">Followers: <b id="socFollowersN">0</b></span>
+      </div>
+      <form id="socAddForm" class="soc-add" autocomplete="off">
+        <input id="socAddInput" class="pfield" type="text" maxlength="20" placeholder="ইউজারনেম দিয়ে ফলো করুন…">
+        <button id="socAddBtn" type="submit">Follow</button>
+      </form>
+      <div id="socList" class="flist"></div>
+      <div class="acts">
+        <button id="socClose" class="sbtn plain" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 1-on-1 DM overlay -->
+  <section id="dmView" class="dm-view" hidden>
+    <header class="dm-head glass">
+      <div class="l">
+        <button id="dmBack" class="icon-btn" type="button" aria-label="Back">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+      </div>
+      <div class="title">
+        <span id="dmTitle" class="nm">@friend</span>
+        <span id="dmSub" class="sub"></span>
+      </div>
+      <div class="r">
+        <button id="dmUnfollow" class="funf" type="button">Unfollow</button>
+      </div>
+    </header>
+    <div id="dmMsgs" class="dm-msgs" aria-live="polite"></div>
+    <div class="dm-bot glass">
+      <form id="dmForm" class="pill" autocomplete="off">
+        <input id="dmInput" type="text" maxlength="1000" placeholder="মেসেজ লিখুন…" enterkeyhint="send" autocomplete="off">
+        <button id="dmSend" class="send" type="submit" aria-label="Send DM">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </form>
+    </div>
+  </section>
 
   <!-- Share sheet for the saved chat image -->
   <div id="shareBg" class="sheet-bg" hidden>
@@ -610,7 +835,7 @@
     setH();
   }
 
-  /* ---------- Session id ---------- */
+  /* ---------- Session id (persisted in localStorage for anonymous profile & mutual follows) ---------- */
   function makeSid() {
     var a = new Uint8Array(16);
     crypto.getRandomValues(a);
@@ -618,8 +843,9 @@
   }
   var sid;
   try {
-    sid = sessionStorage.getItem('ru_sid');
-    if (!sid) { sid = makeSid(); sessionStorage.setItem('ru_sid', sid); }
+    sid = localStorage.getItem('ru_sid') || sessionStorage.getItem('ru_sid');
+    if (!sid) sid = makeSid();
+    localStorage.setItem('ru_sid', sid);
   } catch (e) { sid = makeSid(); }
 
   /* ---------- Bad-word filter (client side) ---------- */
@@ -736,13 +962,28 @@
   var msgs = new Map();
   var lastWho = null, lastBubble = null;
   var replyTo = null;   // { id, text, mine } message currently being replied to
+  var scrollPill = $('scrollPill'), unreadInChat = 0;
 
   function nearBottom() { return box.scrollHeight - box.scrollTop - box.clientHeight < 140; }
-  function scrollDown() { box.scrollTop = box.scrollHeight; }
+  function scrollDown(smooth) {
+    if (smooth && box.scrollTo) box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+    else box.scrollTop = box.scrollHeight;
+    unreadInChat = 0;
+    updateScrollPill();
+  }
+  function updateScrollPill() {
+    var far = box.scrollHeight - box.scrollTop - box.clientHeight > 180;
+    if (!far) unreadInChat = 0;
+    scrollPill.textContent = unreadInChat > 0 ? 'নতুন মেসেজ ↓' : 'নিচে যান ↓';
+    scrollPill.classList.toggle('has-new', unreadInChat > 0);
+    scrollPill.classList.toggle('show', state === 'chatting' && (far || unreadInChat > 0));
+  }
+  scrollPill.addEventListener('click', function () { scrollDown(true); });
+  box.addEventListener('scroll', updateScrollPill, { passive: true });
 
   function clearMessages() {
     Array.prototype.slice.call(box.children).forEach(function (c) { if (c !== typingRow) c.remove(); });
-    msgs.clear(); lastWho = null; lastBubble = null;
+    msgs.clear(); lastWho = null; lastBubble = null; unreadInChat = 0; updateScrollPill();
     seenUpTo = 0; seenSent = 0; lastThemId = 0; if (seenEl) { seenEl.remove(); seenEl = null; }
     hideTyping(); closePicker(); clearReply(); hideIce(true);
   }
@@ -789,6 +1030,7 @@
     if (who === 'them') { if (id > lastThemId) lastThemId = id; sendSeen(); }
     else renderSeen();
     if (stick || who === 'me') scrollDown();
+    else if (who === 'them') { unreadInChat++; updateScrollPill(); }
   }
 
   /* ---------- Seen / read receipts (live session only, nothing is stored) ---------- */
@@ -1017,34 +1259,59 @@
     typingTimer = setTimeout(stopTyping, 2000);
   });
 
-  /* ---------- Icebreaker quick starters ---------- */
-  var ICE = ['কোন হল / ডিপার্টমেন্ট?', 'ক্যাম্পাসের প্রিয় জায়গা কোনটা?', 'একটা আনপপুলার অপিনিয়ন বলো'];
-  function showIce() {
+  /* ---------- Icebreaker quick starters (with shuffle) ---------- */
+  var ICE_POOL = [
+    'কোন হল / ডিপার্টমেন্ট?',
+    'ক্যাম্পাসের প্রিয় জায়গা কোনটা?',
+    'একটা আনপপুলার অপিনিয়ন বলো',
+    'প্যারিস রোডে হাঁটতে ভালো লাগে নাকি টুকিটাকি চত্বরে আড্ডা?',
+    'রাত জেগে এখন কী করছো?',
+    'ক্যাম্পাসের সেরা চা বা খাবারের দোকান কোনটা?',
+    'কোন সেশন বা ইয়ারে পড়ছো?',
+    'এই সপ্তাহে সবচেয়ে ভালো কী হয়েছে?',
+    'মুভি, গান নাকি বই—কোনটায় বেশি সময় কাটে?',
+    'শেষ কবে লাইব্রেরিতে গিয়েছিলে?',
+    'একটা র‍্যান্ডম মজার ঘটনা শেয়ার করো',
+    'ছোট্ট একটা কনফেশন থাকলে বলো তো!'
+  ];
+  var iceOffset = 0;
+  function renderIceChips() {
     var el = $('ice');
     el.textContent = '';
     el.classList.remove('out');
-    ICE.forEach(function (t, i) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'ice-chip';
-      b.style.animationDelay = (160 + i * 100) + 'ms';
-      b.textContent = t;
-      b.addEventListener('click', function () {
-        if (state !== 'chatting') return;
-        input.value = t;
-        pill.dispatchEvent(new Event('submit', { cancelable: true })); // sends instantly, then hideIce() runs
-      });
-      el.appendChild(b);
-    });
-    el.hidden = false;
+    for (var i = 0; i < 3; i++) {
+      (function (t, idx) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'ice-chip';
+        b.style.animationDelay = (90 + idx * 80) + 'ms';
+        b.textContent = t;
+        b.addEventListener('click', function () {
+          if (state !== 'chatting') return;
+          input.value = t;
+          pill.dispatchEvent(new Event('submit', { cancelable: true })); // sends instantly, then hideIce() runs
+        });
+        el.appendChild(b);
+      })(ICE_POOL[(iceOffset + i) % ICE_POOL.length], i);
+    }
+  }
+  function showIce() {
+    iceOffset = 0;
+    renderIceChips();
+    $('iceRow').hidden = false;
   }
   function hideIce(now) {
-    var el = $('ice');
-    if (el.hidden) return;
-    if (now) { el.hidden = true; el.textContent = ''; return; }
+    var row = $('iceRow'), el = $('ice');
+    if (row.hidden) return;
+    if (now) { row.hidden = true; el.textContent = ''; return; }
     el.classList.add('out');
-    setTimeout(function () { if (el.classList.contains('out')) { el.hidden = true; el.textContent = ''; } }, 380);
+    setTimeout(function () { if (el.classList.contains('out')) { row.hidden = true; el.textContent = ''; } }, 380);
   }
+  $('iceShuffle').addEventListener('click', function () {
+    if (state !== 'chatting') return;
+    iceOffset = (iceOffset + 3) % ICE_POOL.length;
+    renderIceChips();
+  });
 
   /* ---------- Reconnect banner ---------- */
   var selfReconnecting = false, selfT = null, everConnected = false;
@@ -1091,11 +1358,39 @@
   }
 
   /* ---------- State ---------- */
+  var appConfig = { archive: false, db: false, requireProfile: false };
+  var myProfile = null;
+  var partnerGender = '', partnerFollowState = 'none', partnerUsername = ''; // none | pending | mutual
+  var followBtn = $('followBtn');
+
   function setStatus(title, sub, on) {
     $('stTitle').textContent = title;
     var s = $('stSub');
     s.textContent = sub;
     s.classList.toggle('on', !!on);
+  }
+
+  function renderPartnerHeader() {
+    if (state !== 'chatting') return;
+    var title = partnerUsername ? '@' + partnerUsername : 'Stranger';
+    var sub = partnerGender ? 'সংযুক্ত · ' + partnerGender : 'সংযুক্ত';
+    setStatus(title, sub, true);
+  }
+
+  function renderFollowBtn() {
+    var show = state === 'chatting' && appConfig.db;
+    followBtn.hidden = !show;
+    followBtn.disabled = !show;
+    followBtn.classList.remove('following', 'mutual');
+    if (partnerFollowState === 'mutual') {
+      followBtn.classList.add('mutual');
+      followBtn.textContent = 'DM';
+    } else if (partnerFollowState === 'pending') {
+      followBtn.classList.add('following');
+      followBtn.textContent = 'Following ✓';
+    } else {
+      followBtn.textContent = 'Follow';
+    }
   }
 
   function setState(s) {
@@ -1107,6 +1402,8 @@
       selfReconnecting = false; clearTimeout(selfT); showReconn(false);
       hideIce(true); clearReply();
       reportBtn.classList.remove('armed', 'done');
+      partnerGender = ''; partnerFollowState = 'none'; partnerUsername = '';
+      unreadInChat = 0; updateScrollPill();
     }
     reportBtn.disabled = !chatting;
     nextBtn.disabled = s === 'waiting';
@@ -1115,8 +1412,9 @@
     $('searching').classList.toggle('show', s === 'waiting');
     if (s === 'waiting') setRt('');
     resetters.forEach(function (r) { r(); });
+    renderFollowBtn();
     if (s === 'waiting') setStatus('Stranger', 'খুঁজছি…', false);
-    else if (s === 'chatting') setStatus('Stranger', 'সংযুক্ত', true);
+    else if (s === 'chatting') renderPartnerHeader();
     else if (s === 'ended') setStatus('চ্যাট শেষ', '', false);
   }
 
@@ -1163,6 +1461,13 @@
   startBtn.addEventListener('click', function () {
     if (!agree.checked) return;
     ensureAudio();
+    if (appConfig.requireProfile && !myProfile) {
+      openProfileSheet(function () {
+        showScreen('chat');
+        startSearch();
+      });
+      return;
+    }
     showScreen('chat');
     startSearch();
   });
@@ -1424,6 +1729,9 @@
   socket.on('matched', function (d) {
     if (state !== 'waiting') return;
     clearMessages();
+    partnerGender = (d && d.partner && d.partner.gender) ? String(d.partner.gender) : '';
+    partnerFollowState = 'none';
+    partnerUsername = '';
     setState('chatting');
     setRt(d && d.rt);
     addSys('✅ একজন Stranger এর সাথে কানেক্ট হয়েছেন। হ্যালো বলুন! 👋 মেসেজে ট্যাপ করে রিঅ্যাক্ট/রিপ্লাই দিন, অথবা ডানে সোয়াইপ করুন।');
@@ -1477,10 +1785,13 @@
   socket.on('resumed', function (d) {
     if (!d) return;
     clearTimeout(selfT); selfReconnecting = false;
+    partnerGender = (d.partner && d.partner.gender) ? String(d.partner.gender) : partnerGender;
     if (state !== 'chatting') {
       clearMessages();
       showScreen('chat');
       setState('chatting');
+    } else {
+      renderPartnerHeader();
     }
     (d.buf || []).forEach(function (m) {
       var id = Number(m.id);
@@ -1538,12 +1849,503 @@
     }
   });
 
-  /* ---------- Privacy wording follows the server (true only if the Sheets archive is on) ---------- */
+  /* ---------- Admin warning listener ---------- */
+  function hideWarn() {
+    var w = $('warnBan');
+    w.classList.remove('in');
+    setTimeout(function () { if (!w.classList.contains('in')) w.hidden = true; }, 650);
+  }
+  socket.on('warning', function (d) {
+    if (!d) return;
+    var n = Number(d.n) || 1;
+    var txt = typeof d.text === 'string' && d.text.trim()
+      ? d.text.trim()
+      : 'কমিউনিটি নিয়ম মেনে চলুন। পুনরায় নিয়ম ভঙ্গ করলে আপনাকে ব্যান করা হতে পারে।';
+    $('warnTitle').textContent = 'মডারেটর ওয়ার্নিং #' + n;
+    $('warnTx').textContent = txt;
+    var w = $('warnBan');
+    w.hidden = false; void w.offsetWidth; w.classList.add('in');
+    beep('match');
+  });
+  $('warnX').addEventListener('click', hideWarn);
+
+  /* ---------- Anonymous Profile Setup (username + gender) ---------- */
+  var profGender = '', profAfter = null;
+  var PROF_ERRORS = {
+    bad_username: 'ইউজারনেম ৩–২০ অক্ষরের হতে হবে (অক্ষর, সংখ্যা, _ বা .)',
+    bad_gender: 'জেন্ডার সিলেক্ট করুন',
+    taken: 'এই ইউজারনেমটি আগেই নেওয়া হয়েছে, অন্যটি চেষ্টা করুন',
+    slow: 'একটু পরে আবার চেষ্টা করুন',
+    error: 'প্রোফাইল সেভ করা যায়নি, আবার চেষ্টা করুন'
+  };
+  function renderProfileUi() {
+    var showSocial = !!(appConfig.db || appConfig.requireProfile || myProfile);
+    $('profCard').hidden = !showSocial;
+    $('friendsBtn').hidden = !appConfig.db;
+    $('chatFriendsBtn').hidden = !appConfig.db;
+    if (myProfile) {
+      $('profAv').textContent = String(myProfile.username || '@').charAt(0).toUpperCase();
+      $('profTitle').textContent = '@' + myProfile.username;
+      $('profSub').textContent = myProfile.gender + (appConfig.db ? ' · ফলো ও DM চালু আছে' : '');
+      $('profOpenBtn').textContent = appConfig.db ? 'Friends' : 'সেট আছে';
+      $('profOpenBtn').classList.remove('pri');
+      $('profOpenBtn').disabled = !appConfig.db;
+    } else {
+      $('profAv').textContent = '@';
+      $('profTitle').textContent = 'অ্যানোনিমাস প্রোফাইল';
+      $('profSub').textContent = appConfig.requireProfile
+        ? 'চ্যাট শুরু করতে ইউজারনেম ও জেন্ডার সেট করুন'
+        : 'ইউজারনেম সেট করলে মিউচুয়াল ফলো ও DM চালু হবে';
+      $('profOpenBtn').textContent = 'সেট করুন';
+      $('profOpenBtn').classList.add('pri');
+      $('profOpenBtn').disabled = false;
+    }
+    renderFollowBtn();
+  }
+  function setProfGender(g) {
+    profGender = g;
+    $('gMale').classList.toggle('on', g === 'Male');
+    $('gFemale').classList.toggle('on', g === 'Female');
+  }
+  $('gMale').addEventListener('click', function () { setProfGender('Male'); $('profErr').textContent = ''; });
+  $('gFemale').addEventListener('click', function () { setProfGender('Female'); $('profErr').textContent = ''; });
+
+  function openProfileSheet(onDone) {
+    profAfter = typeof onDone === 'function' ? onDone : null;
+    $('profErr').textContent = '';
+    $('profClose').hidden = !!(appConfig.requireProfile && !myProfile && profAfter);
+    openSheet($('profBg'));
+    setTimeout(function () { $('profName').focus(); }, 250);
+  }
+  function closeProfileSheet() {
+    profAfter = null;
+    closeSheet($('profBg'));
+  }
+  $('profOpenBtn').addEventListener('click', function () {
+    if (myProfile) openSocialSheet();
+    else openProfileSheet();
+  });
+  $('profClose').addEventListener('click', closeProfileSheet);
+  $('profBg').addEventListener('click', function (e) { if (e.target === $('profBg')) closeProfileSheet(); });
+
+  $('profForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var uname = $('profName').value.trim();
+    if (!uname) { $('profErr').textContent = PROF_ERRORS.bad_username; return; }
+    if (!profGender) { $('profErr').textContent = PROF_ERRORS.bad_gender; return; }
+    $('profSave').disabled = true;
+    $('profErr').textContent = '';
+    socket.timeout(6000).emit('profile-set', { username: uname, gender: profGender }, function (err, res) {
+      $('profSave').disabled = false;
+      if (err || !res) { $('profErr').textContent = PROF_ERRORS.error; return; }
+      if (!res.ok) { $('profErr').textContent = PROF_ERRORS[res.reason] || PROF_ERRORS.error; return; }
+      myProfile = res.profile;
+      renderProfileUi();
+      var nextFn = profAfter;
+      closeProfileSheet();
+      toast('✅ প্রোফাইল সেট হয়েছে: @' + myProfile.username);
+      refreshSocial(true);
+      if (nextFn) nextFn();
+    });
+  });
+
+  socket.on('profile', function (p) {
+    if (!p || !p.username) return;
+    myProfile = { username: String(p.username), gender: String(p.gender || '') };
+    renderProfileUi();
+    refreshSocial(true);
+  });
+
+  socket.on('need-profile', function () {
+    appConfig.requireProfile = true;
+    renderProfileUi();
+    if (state === 'waiting') {
+      setState('ended');
+      state = 'landing';
+      showScreen('landing');
+    }
+    openProfileSheet(function () {
+      showScreen('chat');
+      startSearch();
+    });
+  });
+
+  /* ---------- Mutual Follow & Friends / Social Drawer ---------- */
+  var socialData = { friends: [], pending: 0, followers: 0 };
+  var unfollowArmed = {};
+
+  function updateUnreadBadges() {
+    var total = 0;
+    (socialData.friends || []).forEach(function (f) { total += Number(f.unread) || 0; });
+    ['friendsDot', 'chatFriendsDot'].forEach(function (id) {
+      var b = $(id);
+      b.textContent = total > 99 ? '99+' : String(total);
+      b.hidden = total <= 0;
+    });
+  }
+
+  function renderSocialList() {
+    $('socMe').textContent = myProfile ? '@' + myProfile.username + ' · ' + myProfile.gender : '';
+    $('socFriendsN').textContent = (socialData.friends || []).length;
+    $('socPendingN').textContent = socialData.pending || 0;
+    $('socFollowersN').textContent = socialData.followers || 0;
+    var host = $('socList');
+    host.textContent = '';
+    if (!socialData.friends || !socialData.friends.length) {
+      var emp = document.createElement('div');
+      emp.className = 'fempty';
+      emp.textContent = 'এখনো কোনো মিউচুয়াল ফ্রেন্ড নেই। চ্যাটে দুজন একে অপরকে Follow করলে এখানে দেখাবে এবং DM করতে পারবেন।';
+      host.appendChild(emp);
+      return;
+    }
+    socialData.friends.forEach(function (f) {
+      var row = document.createElement('div');
+      row.className = 'frow';
+      var av = document.createElement('span');
+      av.className = 'fav';
+      av.textContent = String(f.username || '?').charAt(0).toUpperCase();
+      var dot = document.createElement('i');
+      dot.className = 'fdot' + (f.online ? ' on' : '');
+      av.appendChild(dot);
+      var meta = document.createElement('div');
+      meta.className = 'fmeta';
+      var nm = document.createElement('b');
+      nm.textContent = '@' + f.username;
+      var sub = document.createElement('span');
+      sub.textContent = (f.gender ? f.gender + ' · ' : '') + (f.online ? 'Online' : 'Offline');
+      meta.appendChild(nm); meta.appendChild(sub);
+      row.appendChild(av); row.appendChild(meta);
+      if (f.unread > 0) {
+        var u = document.createElement('span');
+        u.className = 'funread';
+        u.textContent = f.unread > 99 ? '99+' : String(f.unread);
+        row.appendChild(u);
+      }
+      var unf = document.createElement('button');
+      unf.type = 'button';
+      var armed = !!unfollowArmed[f.username] && unfollowArmed[f.username] > Date.now();
+      unf.className = 'funf' + (armed ? ' armed' : '');
+      unf.textContent = armed ? 'Sure?' : 'Unfollow';
+      unf.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        if (!unfollowArmed[f.username] || unfollowArmed[f.username] <= Date.now()) {
+          unfollowArmed[f.username] = Date.now() + 3000;
+          renderSocialList();
+          setTimeout(function () { if (unfollowArmed[f.username] && unfollowArmed[f.username] <= Date.now()) { delete unfollowArmed[f.username]; renderSocialList(); } }, 3050);
+          return;
+        }
+        delete unfollowArmed[f.username];
+        socket.timeout(5000).emit('unfollow', { username: f.username }, function (err, res) {
+          if (err || !res || !res.ok) { toast('আনফলো করা যায়নি'); return; }
+          toast('@' + f.username + ' কে আনফলো করা হয়েছে');
+          if (dmWith === f.username) closeDm();
+          refreshSocial();
+        });
+      });
+      row.appendChild(unf);
+      row.addEventListener('click', function () {
+        closeSheet($('socialBg'));
+        openDm(f.username, f.online);
+      });
+      host.appendChild(row);
+    });
+  }
+
+  function refreshSocial(silent) {
+    if (!appConfig.db || !myProfile || !socket.connected) return;
+    socket.timeout(5000).emit('social-list', function (err, res) {
+      if (err || !res || !res.ok) {
+        if (!silent) toast('ফ্রেন্ড লিস্ট লোড করা যায়নি');
+        return;
+      }
+      socialData = { friends: res.friends || [], pending: res.pending || 0, followers: res.followers || 0 };
+      updateUnreadBadges();
+      if (!$('socialBg').hidden) renderSocialList();
+      if (dmWith) {
+        var cur = socialData.friends.filter(function (x) { return x.username === dmWith; })[0];
+        if (cur) setDmStatus(cur.online);
+      }
+    });
+  }
+
+  function openSocialSheet() {
+    if (!appConfig.db) { toast('ফ্রেন্ডস ও DM ফিচারটি এখন চালু নেই'); return; }
+    if (!myProfile) { openProfileSheet(openSocialSheet); return; }
+    renderSocialList();
+    openSheet($('socialBg'));
+    refreshSocial();
+  }
+  $('friendsBtn').addEventListener('click', openSocialSheet);
+  $('chatFriendsBtn').addEventListener('click', openSocialSheet);
+  $('socClose').addEventListener('click', function () { closeSheet($('socialBg')); });
+  $('socialBg').addEventListener('click', function (e) { if (e.target === $('socialBg')) closeSheet($('socialBg')); });
+
+  $('socAddForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var u = $('socAddInput').value.trim().replace(/^@+/, '');
+    if (!u) return;
+    $('socAddBtn').disabled = true;
+    socket.timeout(5000).emit('follow', { username: u }, function (err, res) {
+      $('socAddBtn').disabled = false;
+      if (err || !res) { toast('ফলো করা যায়নি'); return; }
+      if (!res.ok) {
+        var msg = { unavailable: 'ইউজার পাওয়া যায়নি', self: 'নিজেকে ফলো করা যাবে না', limit: 'সর্বোচ্চ ফলো সীমা পূর্ণ', slow: 'একটু পরে চেষ্টা করুন', db_off: 'ফিচারটি এখন বন্ধ আছে' };
+        toast(msg[res.reason] || 'ফলো করা যায়নি');
+        return;
+      }
+      $('socAddInput').value = '';
+      toast(res.mutual ? '🎉 মিউচুয়াল ফলো হয়েছে @' + res.username + ' এর সাথে!' : 'ফলো রিকোয়েস্ট পাঠানো হয়েছে');
+      refreshSocial();
+    });
+  });
+
+  // Follow / Unfollow button inside active random chat
+  followBtn.addEventListener('click', function () {
+    if (state !== 'chatting') return;
+    if (partnerFollowState === 'mutual' && partnerUsername) {
+      openDm(partnerUsername, true);
+      return;
+    }
+    if (!myProfile) {
+      openProfileSheet(function () { followBtn.click(); });
+      return;
+    }
+    if (partnerFollowState === 'pending') {
+      followBtn.disabled = true;
+      socket.timeout(5000).emit('unfollow', {}, function (err, res) {
+        followBtn.disabled = false;
+        if (err || !res || !res.ok) { toast('আনফলো করা যায়নি'); return; }
+        partnerFollowState = 'none';
+        renderFollowBtn();
+        toast('আনফলো করা হয়েছে');
+        refreshSocial(true);
+      });
+      return;
+    }
+    followBtn.disabled = true;
+    socket.timeout(5000).emit('follow', {}, function (err, res) {
+      followBtn.disabled = false;
+      if (err || !res) { toast('ফলো করা যায়নি'); return; }
+      if (!res.ok) {
+        var m = {
+          no_partner_profile: 'Stranger এখনো প্রোফাইল সেট করেনি',
+          db_off: 'ফলো ফিচারটি এখন চালু নেই',
+          limit: 'সর্বোচ্চ ফলো সীমা পূর্ণ হয়েছে',
+          slow: 'একটু পরে চেষ্টা করুন',
+          unavailable: 'ফলো করা যাচ্ছে না'
+        };
+        toast(m[res.reason] || 'ফলো করা যায়নি');
+        return;
+      }
+      if (res.mutual) {
+        partnerFollowState = 'mutual';
+        partnerUsername = res.username || '';
+        renderPartnerHeader();
+        renderFollowBtn();
+        addSys('🎉 মিউচুয়াল ফলো! এখন @' + partnerUsername + ' এর সাথে সরাসরি DM করতে পারবেন।');
+        toast('🎉 মিউচুয়াল ফলো: @' + partnerUsername);
+      } else {
+        partnerFollowState = 'pending';
+        renderFollowBtn();
+        toast('ফলো করা হয়েছে! দুজন ফলো করলে ইউজারনেম দেখা যাবে');
+      }
+      refreshSocial(true);
+    });
+  });
+
+  socket.on('mutual', function (d) {
+    if (!d || !d.username) return;
+    if (state === 'chatting' && partnerFollowState !== 'mutual') {
+      partnerFollowState = 'mutual';
+      partnerUsername = String(d.username);
+      renderPartnerHeader();
+      renderFollowBtn();
+      addSys('🎉 মিউচুয়াল ফলো! এখন @' + partnerUsername + ' এর সাথে সরাসরি DM করতে পারবেন।');
+    }
+    toast('🎉 @' + d.username + ' এর সাথে মিউচুয়াল ফলো হয়েছে!');
+    beep('match');
+    refreshSocial(true);
+  });
+
+  socket.on('social-changed', function () {
+    refreshSocial(true);
+  });
+
+  /* ---------- 1-on-1 DM View ---------- */
+  var dmWith = '', dmSeenEl = null, dmLastMineWrap = null, dmUnfArmed = false, dmUnfT = null;
+  var dmView = $('dmView'), dmBox = $('dmMsgs'), dmInput = $('dmInput'), dmForm = $('dmForm');
+
+  function setDmStatus(online) {
+    var s = $('dmSub');
+    s.textContent = online ? 'Online' : 'Offline';
+    s.classList.toggle('on', !!online);
+  }
+  function fmtDmTime(ts) {
+    try { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
+  }
+  function renderDmSeen(show) {
+    if (dmSeenEl) { dmSeenEl.remove(); dmSeenEl = null; }
+    if (!show || !dmLastMineWrap) return;
+    dmSeenEl = document.createElement('div');
+    dmSeenEl.className = 'seen';
+    dmSeenEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12.5l4 4 8-9"/><path d="M11 16.5l1.5 1.5 9-10.5"/></svg>';
+    dmSeenEl.appendChild(document.createTextNode('Seen'));
+    dmLastMineWrap.appendChild(dmSeenEl);
+  }
+  function appendDmMsg(m) {
+    var emp = dmBox.querySelector('.dm-empty');
+    if (emp) emp.remove();
+    var row = document.createElement('div');
+    row.className = 'row ' + (m.mine ? 'me' : 'them');
+    var wrap = document.createElement('div');
+    wrap.className = 'wrap';
+    var b = document.createElement('div');
+    b.className = 'bubble tail';
+    b.textContent = String(m.text || ''); // XSS-safe
+    var tm = document.createElement('div');
+    tm.className = 'dm-time';
+    tm.textContent = fmtDmTime(m.at);
+    wrap.appendChild(b);
+    wrap.appendChild(tm);
+    row.appendChild(wrap);
+    dmBox.appendChild(row);
+    if (m.mine) {
+      dmLastMineWrap = wrap;
+      if (m.seen) renderDmSeen(true);
+      else renderDmSeen(false);
+    }
+    dmBox.scrollTop = dmBox.scrollHeight;
+  }
+  function addDmSys(text) {
+    var d = document.createElement('div');
+    d.className = 'sys';
+    d.textContent = text;
+    dmBox.appendChild(d);
+    dmBox.scrollTop = dmBox.scrollHeight;
+  }
+
+  function openDm(username, online) {
+    dmWith = username;
+    dmLastMineWrap = null; dmSeenEl = null;
+    dmUnfArmed = false; clearTimeout(dmUnfT);
+    $('dmUnfollow').classList.remove('armed'); $('dmUnfollow').textContent = 'Unfollow';
+    $('dmTitle').textContent = '@' + username;
+    setDmStatus(!!online);
+    dmBox.textContent = '';
+    var loading = document.createElement('div');
+    loading.className = 'dm-empty';
+    loading.textContent = 'লোড হচ্ছে…';
+    dmBox.appendChild(loading);
+    dmView.hidden = false; void dmView.offsetWidth; dmView.classList.add('in');
+    socket.timeout(6000).emit('dm-history', { username: username }, function (err, res) {
+      if (dmWith !== username) return;
+      dmBox.textContent = '';
+      if (err || !res || !res.ok) {
+        addDmSys('মেসেজ লোড করা যায়নি।');
+        return;
+      }
+      var list = res.messages || [];
+      if (!list.length) {
+        var emp = document.createElement('div');
+        emp.className = 'dm-empty';
+        emp.textContent = '@' + username + ' এর সাথে এখনো কোনো মেসেজ নেই। হ্যালো বলুন!';
+        dmBox.appendChild(emp);
+      } else {
+        list.forEach(appendDmMsg);
+      }
+      socket.emit('dm-read', { username: username }, function () { refreshSocial(true); });
+    });
+    setTimeout(function () { dmInput.focus(); }, 350);
+  }
+  function closeDm() {
+    dmWith = '';
+    dmView.classList.remove('in');
+    setTimeout(function () { if (!dmView.classList.contains('in')) dmView.hidden = true; }, 420);
+  }
+  $('dmBack').addEventListener('click', closeDm);
+  $('dmUnfollow').addEventListener('click', function () {
+    if (!dmWith) return;
+    if (!dmUnfArmed) {
+      dmUnfArmed = true;
+      $('dmUnfollow').classList.add('armed');
+      $('dmUnfollow').textContent = 'Sure?';
+      clearTimeout(dmUnfT);
+      dmUnfT = setTimeout(function () { dmUnfArmed = false; $('dmUnfollow').classList.remove('armed'); $('dmUnfollow').textContent = 'Unfollow'; }, 3000);
+      return;
+    }
+    var target = dmWith;
+    dmUnfArmed = false; clearTimeout(dmUnfT);
+    socket.timeout(5000).emit('unfollow', { username: target }, function (err, res) {
+      if (err || !res || !res.ok) { toast('আনফলো করা যায়নি'); return; }
+      toast('@' + target + ' কে আনফলো করা হয়েছে');
+      if (partnerUsername === target) { partnerFollowState = 'none'; partnerUsername = ''; renderPartnerHeader(); renderFollowBtn(); }
+      closeDm();
+      refreshSocial(true);
+    });
+  });
+
+  dmInput.addEventListener('input', function () {
+    dmForm.classList.toggle('has-text', dmInput.value.trim().length > 0);
+  });
+  dmForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!dmWith) return;
+    var t = dmInput.value.trim();
+    if (!t) return;
+    if (t.length > 1000) { addDmSys(REASONS.too_long); return; }
+    var f = filterText(t);
+    if (f.changed) addDmSys('⚠️ অশালীন শব্দ ঢেকে দেওয়া হয়েছে। ভদ্র ভাষা ব্যবহার করুন।');
+    dmInput.value = '';
+    dmForm.classList.remove('has-text');
+    var target = dmWith;
+    socket.timeout(6000).emit('dm-send', { username: target, text: f.text }, function (err, res) {
+      if (err || !res) { addDmSys('মেসেজ পাঠানো যায়নি।'); return; }
+      if (!res.ok) {
+        var dmErr = { not_friends: 'আপনারা এখন আর মিউচুয়াল ফ্রেন্ড নন।', muted: REASONS.muted, rate: REASONS.rate, too_long: REASONS.too_long };
+        addDmSys(dmErr[res.reason] || REASONS.invalid);
+        return;
+      }
+      if (dmWith === target) {
+        appendDmMsg({ id: res.id, mine: true, text: res.text, at: res.at, seen: false });
+        if (res.warn === 'link') addDmSys('⚠️ লিংক, ফোন নম্বর বা ইমেইল পাঠানো নিষেধ — তাই সরিয়ে দেওয়া হয়েছে।');
+        else if (res.warn === 'link_muted') addDmSys('⛔ বারবার লিংক/নম্বর পাঠানোর চেষ্টা করায় ৩০ সেকেন্ড মেসেজ পাঠানো বন্ধ থাকবে।');
+      }
+    });
+    dmInput.focus();
+  });
+
+  socket.on('dm', function (d) {
+    if (!d || !d.with) return;
+    if (dmWith === d.with && !dmView.hidden) {
+      appendDmMsg({ id: d.id, mine: !!d.mine, text: d.text, at: d.at, seen: false });
+      if (!d.mine) {
+        beep('msg');
+        if (!document.hidden) socket.emit('dm-read', { username: d.with }, function () {});
+      }
+    } else if (!d.mine) {
+      beep('msg');
+      bumpUnread();
+      toast('💬 @' + d.with + ': ' + String(d.text || '').slice(0, 40));
+      refreshSocial(true);
+    }
+  });
+
+  socket.on('dm-seen', function (d) {
+    if (d && d.with && d.with === dmWith && !dmView.hidden) renderDmSeen(true);
+  });
+
+  /* ---------- Privacy wording & feature flags follow the server ---------- */
   fetch('/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (c) {
-    if (c && c.archive) {
+    if (!c) return;
+    appConfig.archive = !!c.archive;
+    appConfig.db = !!c.db;
+    appConfig.requireProfile = !!c.requireProfile;
+    if (c.archive) {
       $('privTx').textContent = 'নিরাপত্তার জন্য চ্যাটের একটি আর্কাইভ কপি সংরক্ষিত থাকতে পারে';
       $('modTx').textContent = 'নিরাপত্তা ও হয়রানি প্রতিরোধের জন্য মডারেটররা লাইভ চ্যাট মনিটর করতে পারেন এবং চ্যাটের আর্কাইভ কপি সংরক্ষিত হতে পারে।';
     }
+    renderProfileUi();
+    if (myProfile) refreshSocial(true);
   }).catch(function () {});
 
   /* ---------- PWA: iOS needs a PNG apple-touch-icon, so build one from the manifest's SVG icon ---------- */
