@@ -1,150 +1,792 @@
 <!DOCTYPE html>
 <html lang="bn" data-theme="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>RU Strangers</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg: #000000;
-      --elevated: #1c1c1e;
-      --elevated-2: #2c2c2e;
-      --glass: rgba(28, 28, 30, 0.72);
-      --border: rgba(255, 255, 255, 0.1);
-      --text: #ffffff;
-      --text-secondary: #8e8e93;
-      --blue: #0a84ff;
-      --green: #30d158;
-      --red: #ff453a;
-      --bubble-you: #0a84ff;
-      --bubble-stranger: #262629;
-      --font-ios: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Hind Siliguri", sans-serif;
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>RU Strangers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#000; --card:#1c1c1e; --card2:#2c2c2e; --sep:rgba(84,84,88,.55);
+    --label:#fff; --label2:rgba(235,235,245,.6); --label3:rgba(235,235,245,.3);
+    --blue:#0a84ff; --green:#30d158; --red:#ff453a; --orange:#ff9f0a; --fill:rgba(120,120,128,.36);
+    --bubble-them:#262629; --bubble-them-text:#fff; --glass:rgba(28,28,30,.72);
+    --shadow:0 8px 30px rgba(0,0,0,.55);
+    --spring:cubic-bezier(.34,1.56,.64,1);
+  }
+  [data-theme="light"] {
+    --bg:#f2f2f7; --card:#fff; --card2:#f2f2f7; --sep:rgba(60,60,67,.29);
+    --label:#000; --label2:rgba(60,60,67,.6); --label3:rgba(60,60,67,.3);
+    --blue:#007aff; --green:#34c759; --red:#ff3b30; --orange:#ff9500; --fill:rgba(120,120,128,.16);
+    --bubble-them:#e9e9eb; --bubble-them-text:#000; --glass:rgba(249,249,249,.78);
+    --shadow:0 8px 30px rgba(0,0,0,.16);
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--label);
+    font-family:"Hind Siliguri", -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", sans-serif;
+    font-size:17px; line-height:1.45; -webkit-font-smoothing:antialiased; transition:background .3s, color .3s; }
+  button, input { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  #app { height:var(--app-h, 100dvh); max-width:640px; margin:0 auto; position:relative; overflow:hidden; background:var(--bg); }
+  .screen { position:absolute; inset:0; }
+  .screen.enter { animation:slideIn .5s cubic-bezier(.32,.72,0,1); }
+  @keyframes slideIn { from { transform:translateY(28px); opacity:0; } to { transform:none; opacity:1; } }
 
-    [data-theme="light"] {
-      --bg: #f2f2f7;
-      --elevated: #ffffff;
-      --elevated-2: #e5e5ea;
-      --glass: rgba(242, 242, 247, 0.78);
-      --border: rgba(0, 0, 0, 0.08);
-      --text: #000000;
-      --text-secondary: #6c6c70;
-      --blue: #007aff;
-      --green: #34c759;
-      --red: #ff3b30;
-      --bubble-you: #007aff;
-      --bubble-stranger: #e9e9eb;
-    }
+  .glass { background:var(--glass); -webkit-backdrop-filter:blur(20px) saturate(180%); backdrop-filter:blur(20px) saturate(180%); }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-      -webkit-font-smoothing: antialiased;
-    }
+  .icon-btn { width:36px; height:36px; border-radius:50%; border:0; background:var(--fill); color:var(--blue);
+    display:inline-flex; align-items:center; justify-content:center; padding:0; transition:transform .25s var(--spring), background .2s; }
+  .icon-btn:active { transform:scale(.88); }
+  .icon-btn svg { width:20px; height:20px; }
+  [data-theme="dark"] .ico-moon { display:none; }
+  [data-theme="light"] .ico-sun { display:none; }
+  .icon-btn.muted .snd-on { display:none; }
+  .icon-btn:not(.muted) .snd-off { display:none; }
 
-    body {
-      font-family: var(--font-ios);
-      background: var(--bg);
-      color: var(--text);
-      height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      letter-spacing: -0.01em;
-    }
+  /* ---------------- Landing ---------------- */
+  #landing { overflow-y:auto; overscroll-behavior:contain; }
+  .nav { position:sticky; top:0; z-index:5; display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+    padding:calc(10px + env(safe-area-inset-top)) 16px 10px; border-bottom:.5px solid transparent; }
+  .nav .r { justify-self:end; }
+  .island { background:#000; color:#fff; border-radius:999px; height:36px; padding:0 16px 0 12px; display:inline-flex; align-items:center;
+    gap:8px; font-weight:600; font-size:14px; box-shadow:0 0 0 1px rgba(255,255,255,.1), 0 4px 14px rgba(0,0,0,.35);
+    animation:islandIn .8s var(--spring) both; }
+  .island.bump { animation:bump .5s var(--spring); }
+  @keyframes islandIn { from { transform:scale(.3,.6); opacity:0; } to { transform:none; opacity:1; } }
+  @keyframes bump { 0% { transform:scale(1); } 40% { transform:scale(1.12,1.08); } 100% { transform:scale(1); } }
+  .live-dot { width:9px; height:9px; border-radius:50%; background:var(--green); animation:pulse 2s infinite; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(48,209,88,.6); } 70% { box-shadow:0 0 0 8px rgba(48,209,88,0); } 100% { box-shadow:0 0 0 0 rgba(48,209,88,0); } }
 
-    /* iOS Frosted Top Nav */
-    header {
-      padding: max(12px, env(safe-area-inset-top)) 16px 12px;
-      background: var(--glass);
-      backdrop-filter: saturate(180%) blur(20px);
-      -webkit-backdrop-filter: saturate(180%) blur(20px);
-      border-bottom: 0.5px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      z-index: 20;
-    }
+  .large-title { font-size:36px; font-weight:700; letter-spacing:-.5px; margin:14px 20px 0; line-height:1.15; }
+  .large-title span { color:var(--blue); }
+  .lead { margin:4px 20px 0; color:var(--label2); font-size:16px; }
+  .sec-h { margin:24px 32px 7px; font-size:13px; color:var(--label2); text-transform:uppercase; letter-spacing:.3px; font-weight:500; }
+  .sec-f { margin:7px 32px 0; font-size:13px; color:var(--label2); }
+  .group { background:var(--card); border-radius:14px; margin:0 16px; overflow:hidden; }
+  .cell { display:flex; align-items:center; gap:12px; padding:10px 16px; min-height:48px; position:relative; width:100%;
+    background:transparent; border:0; text-align:left; transition:background .15s; }
+  .cell + .cell::before { content:""; position:absolute; top:0; left:16px; right:0; height:.5px; background:var(--sep); }
+  button.cell:active { background:var(--fill); }
+  .cell .ic { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px; flex:none; }
+  .cell .tx { flex:1; min-width:0; }
+  .cell .tx b { display:block; font-weight:600; font-size:17px; line-height:1.25; }
+  .cell .tx small { display:block; color:var(--label2); font-size:14px; line-height:1.3; }
+  .check { color:var(--blue); opacity:0; transform:scale(.4); transition:opacity .2s, transform .35s var(--spring); width:22px; height:22px; flex:none; }
+  .topic[aria-checked="true"] .check { opacity:1; transform:scale(1); }
+  .rule { align-items:flex-start; padding:12px 16px; }
+  .rule .n { width:24px; height:24px; border-radius:50%; background:var(--fill); color:var(--label2); font-size:13px; font-weight:600;
+    display:flex; align-items:center; justify-content:center; flex:none; margin-top:2px; }
+  .rule p { margin:0; font-size:15.5px; }
+  .rule.mod .n { background:rgba(255,159,10,.2); color:var(--orange); }
 
-    .nav-left { display: flex; align-items: center; gap: 10px; }
-    .app-icon {
-      width: 34px; height: 34px; border-radius: 9px;
-      background: linear-gradient(145deg, #0a84ff, #5e5ce6);
-      display: grid; place-items: center;
-      font-weight: 700; font-size: 0.88rem; color: #fff;
-      box-shadow: 0 2px 10px rgba(10, 132, 255, 0.35);
-    }
-    .nav-title h1 { font-size: 1rem; font-weight: 700; letter-spacing: -0.02em; }
-    .nav-title p { font-size: 0.7rem; color: var(--text-secondary); }
+  .switch { appearance:none; -webkit-appearance:none; width:51px; height:31px; border-radius:16px; background:var(--fill); position:relative;
+    flex:none; margin:0; outline:none; transition:background .3s; cursor:pointer; }
+  .switch::after { content:""; position:absolute; top:2px; left:2px; width:27px; height:27px; border-radius:50%; background:#fff;
+    box-shadow:0 3px 8px rgba(0,0,0,.18), 0 1px 1px rgba(0,0,0,.16); transition:transform .4s var(--spring), width .2s; }
+  .switch:checked { background:var(--green); }
+  .switch:checked::after { transform:translateX(20px); }
+  .switch:active::after { width:33px; }
+  .switch:checked:active::after { transform:translateX(14px); }
+  .agree-cell { cursor:pointer; }
 
-    /* Dynamic Island Style Online Pill */
-    .dynamic-pill {
-      display: flex; align-items: center; gap: 6px;
-      background: var(--elevated);
-      border: 0.5px solid var(--border);
-      padding: 5px 12px; border-radius: 999px;
-      font-size: 0.78rem; font-weight: 600;
-    }
-    .live-dot {
-      width: 7px; height: 7px; border-radius: 50%;
-      background: var(--green);
-      box-shadow: 0 0 8px var(--green);
-      animation: blink 2s infinite;
-    }
-    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .landing-pad { height:24px; }
+  .foot { position:sticky; bottom:0; z-index:5; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); border-top:.5px solid var(--sep); margin-top:20px; }
+  .btn-primary { width:100%; border:0; border-radius:14px; background:var(--blue); color:#fff; font-weight:600; font-size:17px; padding:14px;
+    transition:transform .3s var(--spring), opacity .2s, background .2s; }
+  .btn-primary:active { transform:scale(.97); }
+  .btn-primary:disabled { background:var(--fill); color:var(--label3); cursor:not-allowed; transform:none; }
+  .fine { text-align:center; color:var(--label2); font-size:12.5px; margin:8px 0 0; }
 
-    .nav-right { display: flex; align-items: center; gap: 8px; }
-    .ios-icon-btn {
-      width: 34px; height: 34px; border-radius: 50%;
-      border: 0.5px solid var(--border);
-      background: var(--elevated);
-      color: var(--text); font-size: 0.95rem;
-      display: grid; place-items: center; cursor: pointer;
-      transition: transform 0.15s;
-    }
-    .ios-icon-btn:active { transform: scale(0.9); }
+  /* ---------------- Chat ---------------- */
+  #chat { overflow:hidden; }
+  .chat-head { position:absolute; top:0; left:0; right:0; z-index:6; display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+    padding:calc(8px + env(safe-area-inset-top)) 12px 8px; border-bottom:.5px solid var(--sep); }
+  .chat-head .r { justify-self:end; display:flex; gap:8px; }
+  .chat-head .title { display:flex; flex-direction:column; align-items:center; line-height:1.15; min-width:0; }
+  .avatar { width:34px; height:34px; border-radius:50%; background:linear-gradient(180deg,#9a9aa1,#6d6d73); color:#fff; display:flex;
+    align-items:center; justify-content:center; font-weight:700; font-size:17px; margin-bottom:2px; }
+  .title .nm { font-size:12.5px; font-weight:600; }
+  .title .sub { font-size:11.5px; color:var(--label2); }
+  .title .sub.on { color:var(--green); }
 
-    /* ল্যান্ডিং স্ক্রিন (iOS App Onboarding Style) */
-    #landing {
-      flex: 1; overflow-y: auto;
-      padding: 20px 16px max(24px, env(safe-area-inset-bottom));
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-    }
-    .app-container { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 16px; }
+  .msgs { position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; padding:90px 12px 90px; display:flex; flex-direction:column; gap:3px; }
+  .row { display:flex; }
+  .row.me { justify-content:flex-end; }
+  .row.has-react { margin-top:14px; }
+  .wrap { position:relative; max-width:78%; }
+  .bubble { padding:8px 14px; border-radius:20px; white-space:pre-wrap; overflow-wrap:anywhere; word-break:break-word; font-size:17px; line-height:1.35; cursor:pointer; user-select:text; }
+  .row.me .bubble { background:var(--blue); color:#fff; transform-origin:bottom right; animation:pop .4s var(--spring); }
+  .row.them .bubble { background:var(--bubble-them); color:var(--bubble-them-text); transform-origin:bottom left; animation:pop .4s var(--spring); }
+  .row.me .bubble.tail { border-bottom-right-radius:6px; }
+  .row.them .bubble.tail { border-bottom-left-radius:6px; }
+  .row.tail-gap { margin-bottom:6px; }
+  @keyframes pop { from { transform:scale(.6); opacity:0; } to { transform:none; opacity:1; } }
+  .badge { position:absolute; top:-14px; background:var(--card); border:2px solid var(--bg); border-radius:14px; padding:0 7px; font-size:15px; line-height:24px;
+    box-shadow:0 2px 8px rgba(0,0,0,.3); animation:pop .35s var(--spring); white-space:nowrap; }
+  .row.me .badge { left:-10px; }
+  .row.them .badge { right:-10px; }
+  .sys { align-self:center; text-align:center; color:var(--label2); font-size:13px; padding:8px 20px; max-width:90%; }
 
-    .hero { text-align: center; padding: 4px 8px; }
-    .hero-badge {
-      display: inline-block; font-size: 0.72rem; font-weight: 600;
-      color: var(--blue); background: rgba(10, 132, 255, 0.14);
-      padding: 4px 12px; border-radius: 999px; margin-bottom: 10px;
-    }
-    .hero h2 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.2; margin-bottom: 6px; }
-    .hero p { font-size: 0.88rem; color: var(--text-secondary); line-height: 1.45; }
+  .typing-row { display:none; margin-top:2px; }
+  .typing-row.show { display:flex; }
+  .dots { display:flex; gap:5px; padding:13px 15px; cursor:default; border-bottom-left-radius:6px; }
+  .dots i { width:8px; height:8px; border-radius:50%; background:var(--label3); animation:bounce 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay:.15s; }
+  .dots i:nth-child(3) { animation-delay:.3s; }
+  @keyframes bounce { 0%,60%,100% { transform:translateY(0); background:var(--label3); } 30% { transform:translateY(-6px); background:var(--label2); } }
 
-    /* iOS Inset Grouped Card */
-    .ios-group {
-      background: var(--elevated);
-      border-radius: 18px;
-      border: 0.5px solid var(--border);
-      overflow: hidden;
-    }
-    .group-header {
-      font-size: 0.72rem; font-weight: 600; text-transform: uppercase;
-      color: var(--text-secondary); padding: 0 14px 6px; letter-spacing: 0.04em;
-    }
+  .picker { position:absolute; z-index:20; display:flex; gap:2px; padding:6px 8px; border-radius:30px; background:var(--card); box-shadow:var(--shadow);
+    border:.5px solid var(--sep); opacity:0; transform:scale(.4); transform-origin:bottom center; pointer-events:none; transition:opacity .15s, transform .35s var(--spring); }
+  .picker.show { opacity:1; transform:scale(1); pointer-events:auto; }
+  .picker button { width:42px; height:42px; border-radius:50%; border:0; background:transparent; font-size:25px; padding:0; transition:transform .25s var(--spring); }
+  .picker button:active { transform:scale(1.35); }
 
-    /* Segmented Mood Pills */
-    .mood-grid {
-      display: grid; grid-template-columns: repeat(2, 1fr);
-      gap: 8px; padding: 10px;
+  .searching { position:absolute; inset:0; z-index:2; display:none; flex-direction:column; align-items:center; justify-content:center; gap:10px; pointer-events:none; text-align:center; }
+  .searching.show { display:flex; }
+  .spinner { width:34px; height:34px; border-radius:50%; border:3.5px solid var(--fill); border-top-color:var(--blue); animation:spin .9s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .searching b { font-size:19px; }
+  .searching span { color:var(--label2); font-size:14px; }
+
+  .bottom { position:absolute; left:0; right:0; bottom:0; z-index:6; border-top:.5px solid var(--sep); padding:8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .actions { display:flex; gap:8px; margin-bottom:8px; }
+  .chip { flex:1; border:0; border-radius:999px; padding:7px 12px; font-weight:600; font-size:15px; background:var(--fill); color:var(--blue);
+    transition:transform .3s var(--spring), background .2s, color .2s; }
+  .chip:active { transform:scale(.95); }
+  .chip.danger { color:var(--red); }
+  .chip.primary, .chip.armed { background:var(--blue); color:#fff; }
+  .chip.danger.armed { background:var(--red); color:#fff; }
+  .chip:disabled { opacity:.4; }
+  .pill { display:flex; align-items:center; gap:6px; background:var(--card); border:.5px solid var(--sep); border-radius:23px; padding:4px 4px 4px 16px; min-height:44px; }
+  .pill input { flex:1; min-width:0; border:0; background:transparent; font-size:17px; outline:none; padding:6px 0; color:var(--label); }
+  .pill input::placeholder { color:var(--label3); }
+  .send { width:34px; height:34px; border-radius:50%; border:0; background:var(--blue); color:#fff; display:flex; align-items:center; justify-content:center; padding:0;
+    transform:scale(.3); opacity:0; pointer-events:none; transition:transform .4s var(--spring), opacity .2s; }
+  .send svg { width:18px; height:18px; }
+  .pill.has-text .send { transform:scale(1); opacity:1; pointer-events:auto; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration:.01ms !important; transition-duration:.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== Landing ===================== -->
+  <section id="landing" class="screen">
+    <header class="nav glass">
+      <div></div>
+      <div id="island" class="island" aria-live="polite"><i class="live-dot"></i><span><span id="onlineCount">0</span> Online</span></div>
+      <div class="r">
+        <button class="icon-btn js-theme" aria-label="Toggle theme">
+          <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <h1 class="large-title">RU <span>Strangers</span></h1>
+    <p class="lead">রাজশাহী বিশ্ববিদ্যালয়ের শিক্ষার্থীদের জন্য অ্যানোনিমাস চ্যাট</p>
+
+    <div class="sec-h">কী নিয়ে কথা বলবেন? (Optional)</div>
+    <div class="group" role="radiogroup" aria-label="Topic">
+      <button class="cell topic" role="radio" data-topic="all" aria-checked="true">
+        <span class="ic" style="background:#0a84ff33">🎓</span>
+        <span class="tx"><b>All RU</b><small>যে কেউ, যেকোনো বিষয়</small></span>
+        <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+      </button>
+      <button class="cell topic" role="radio" data-topic="adda" aria-checked="false">
+        <span class="ic" style="background:#ff9f0a33">☕</span>
+        <span class="tx"><b>Campus Adda</b><small>আড্ডা, গল্প, ক্যাম্পাস লাইফ</small></span>
+        <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+      </button>
+      <button class="cell topic" role="radio" data-topic="study" aria-checked="false">
+        <span class="ic" style="background:#30d15833">📚</span>
+        <span class="tx"><b>Study</b><small>পড়াশোনা, ক্লাস, পরীক্ষা</small></span>
+        <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+      </button>
+      <button class="cell topic" role="radio" data-topic="confession" aria-checked="false">
+        <span class="ic" style="background:#bf5af233">🤫</span>
+        <span class="tx"><b>Confession</b><small>মনের কথা, অ্যানোনিমাসলি</small></span>
+        <svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>
+      </button>
+    </div>
+    <div class="sec-f">একই বিষয় বেছে নেওয়া Stranger এর সাথেই ম্যাচ হবে।</div>
+
+    <div class="sec-h">কমিউনিটি নিয়ম</div>
+    <div class="group">
+      <div class="cell rule"><span class="n">১</span><p>কাউকে হয়রানি, গালিগালাজ, হুমকি বা অশালীন আচরণ করা যাবে না।</p></div>
+      <div class="cell rule"><span class="n">২</span><p>ব্যক্তিগত তথ্য (নাম, ফোন নম্বর, আইডি, ঠিকানা) শেয়ার করবেন না। কোনো লিংক পাঠানো নিষেধ।</p></div>
+      <div class="cell rule"><span class="n">৩</span><p>শুধুমাত্র ১৮+ বয়সীরা চ্যাট করতে পারবেন।</p></div>
+      <div class="cell rule mod"><span class="n">🛡</span><p>নিরাপত্তা ও হয়রানি প্রতিরোধের জন্য লাইভ চ্যাট মডারেটররা মনিটর করতে পারেন। চ্যাট কোথাও সেভ হয় না।</p></div>
+    </div>
+
+    <div class="sec-h"></div>
+    <div class="group">
+      <label class="cell agree-cell">
+        <span class="tx"><b style="font-weight:500;font-size:16px">নিয়মগুলো মেনে চলবো • আমার বয়স ১৮+</b></span>
+        <input type="checkbox" id="agree" class="switch" aria-label="Agree to rules">
+      </label>
+    </div>
+    <div class="landing-pad"></div>
+
+    <div class="foot glass">
+      <button id="startBtn" class="btn-primary" disabled>Start Chatting</button>
+      <p class="fine">🔒 চ্যাট শেষ হলে সব মেসেজ চিরতরে মুছে যায়।</p>
+    </div>
+  </section>
+
+  <!-- ===================== Chat ===================== -->
+  <section id="chat" class="screen" hidden>
+    <header id="chatHead" class="chat-head glass">
+      <div>
+        <button id="exitBtn" class="icon-btn" aria-label="Exit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+        </button>
+      </div>
+      <div class="title">
+        <div class="avatar">?</div>
+        <span class="nm" id="stTitle">Stranger</span>
+        <span class="sub" id="stSub"></span>
+      </div>
+      <div class="r">
+        <button id="soundBtn" class="icon-btn" aria-label="Toggle sound">
+          <svg class="snd-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13"/></svg>
+          <svg class="snd-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/></svg>
+        </button>
+        <button class="icon-btn js-theme" aria-label="Toggle theme">
+          <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="messages" class="msgs" aria-live="polite">
+      <div id="typingRow" class="row them typing-row"><div class="bubble dots" aria-label="Stranger is typing"><i></i><i></i><i></i></div></div>
+    </div>
+
+    <div id="searching" class="searching">
+      <div class="spinner"></div>
+      <b>খুঁজছি…</b>
+      <span id="searchSub">Looking for a stranger</span>
+    </div>
+
+    <div id="picker" class="picker" role="menu"></div>
+
+    <div id="chatBottom" class="bottom glass">
+      <div class="actions">
+        <button id="nextBtn" class="chip">Next</button>
+        <button id="blockBtn" class="chip danger">Block &amp; Next</button>
+      </div>
+      <form id="composer" class="pill" autocomplete="off">
+        <input id="msgInput" type="text" maxlength="1000" placeholder="মেসেজ লিখুন…" enterkeyhint="send" autocomplete="off" disabled>
+        <button id="sendBtn" class="send" type="submit" aria-label="Send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        </button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<noscript>এই অ্যাপ চালাতে JavaScript চালু করুন।</noscript>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- Storage helpers ---------- */
+  function getStored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function setStored(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  /* ---------- Theme ---------- */
+  var theme = getStored('ru_theme') === 'light' ? 'light' : 'dark';
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', theme);
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#000000' : '#f2f2f7');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.js-theme'), function (b) {
+    b.addEventListener('click', function () { theme = theme === 'dark' ? 'light' : 'dark'; setStored('ru_theme', theme); applyTheme(); });
+  });
+  applyTheme();
+
+  /* ---------- Keyboard-friendly height ---------- */
+  if (window.visualViewport) {
+    var setH = function () {
+      document.documentElement.style.setProperty('--app-h', window.visualViewport.height + 'px');
+      window.scrollTo(0, 0);
+    };
+    window.visualViewport.addEventListener('resize', setH);
+    setH();
+  }
+
+  /* ---------- Session id ---------- */
+  function makeSid() {
+    var a = new Uint8Array(16);
+    crypto.getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+  }
+  var sid;
+  try {
+    sid = sessionStorage.getItem('ru_sid');
+    if (!sid) { sid = makeSid(); sessionStorage.setItem('ru_sid', sid); }
+  } catch (e) { sid = makeSid(); }
+
+  /* ---------- Bad-word filter (client side) ---------- */
+  var LATIN_BAD = ['fuck','fucker','fucking','shit','bitch','asshole','bastard','dick','pussy','slut','whore','porn','nude','nudes',
+    'madarchod','motherchod','bokachoda','bokachuda','khankir','khanki','magir','chudir','harami','haramjada','kuttar'];
+  var BANGLA_BAD = ['মাদারচোদ','বোকাচোদা','চুদি','চুদা','চোদা','খানকি','খানকী','মাগি','মাগী','বেশ্যা','হারামজাদা','হারামি','কুত্তার বাচ্চা','শুয়োরের বাচ্চা'];
+  var latinRe = new RegExp('\\b(' + LATIN_BAD.join('|') + ')\\b', 'gi');
+  var banglaRe = new RegExp('(' + BANGLA_BAD.join('|') + ')', 'g');
+  function maskStr(m) { return '*'.repeat(m.length); }
+  function filterText(t) {
+    var out = t.replace(latinRe, maskStr).replace(banglaRe, maskStr);
+    return { text: out, changed: out !== t };
+  }
+
+  /* ---------- Sound ---------- */
+  var soundOn = getStored('ru_sound') !== 'off';
+  var actx = null;
+  function ensureAudio() {
+    try {
+      if (!actx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+      if (actx && actx.state === 'suspended') actx.resume();
+    } catch (e) {}
+  }
+  function beep(kind) {
+    if (!soundOn || !actx) return;
+    try {
+      var t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'sine';
+      if (kind === 'match') { o.frequency.setValueAtTime(660, t); o.frequency.setValueAtTime(880, t + 0.12); }
+      else { o.frequency.setValueAtTime(880, t); }
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t); o.stop(t + 0.3);
+    } catch (e) {}
+  }
+  function renderSound() { $('soundBtn').classList.toggle('muted', !soundOn); }
+  $('soundBtn').addEventListener('click', function () {
+    soundOn = !soundOn; setStored('ru_sound', soundOn ? 'on' : 'off'); renderSound(); ensureAudio();
+    if (soundOn) beep('msg');
+  });
+  renderSound();
+
+  /* ---------- Unread title ---------- */
+  var unread = 0, baseTitle = 'RU Strangers';
+  function bumpUnread() { if (document.hidden) { unread++; document.title = '(' + unread + ') ' + baseTitle; } }
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { unread = 0; document.title = baseTitle; }
+  });
+
+  /* ---------- Elements & state ---------- */
+  var landing = $('landing'), chat = $('chat'), box = $('messages'), typingRow = $('typingRow');
+  var input = $('msgInput'), pill = $('composer');
+  var nextBtn = $('nextBtn'), blockBtn = $('blockBtn');
+  var head = $('chatHead'), bottom = $('chatBottom');
+  var state = 'landing'; // landing | waiting | chatting | ended
+  var TOPICS = { all: 'All RU', adda: 'Campus Adda', study: 'Study', confession: 'Confession' };
+  var topic = getStored('ru_topic');
+  if (!TOPICS[topic]) topic = 'all';
+  var curTopic = topic;
+
+  var socket = io({ auth: { sid: sid } });
+
+  function showScreen(name) {
+    landing.hidden = name !== 'landing';
+    chat.hidden = name !== 'chat';
+    var el = name === 'landing' ? landing : chat;
+    el.classList.remove('enter'); void el.offsetWidth; el.classList.add('enter');
+    layout();
+  }
+
+  function layout() {
+    box.style.paddingTop = (head.offsetHeight + 12) + 'px';
+    box.style.paddingBottom = (bottom.offsetHeight + 12) + 'px';
+  }
+  if (window.ResizeObserver) { var ro = new ResizeObserver(layout); ro.observe(head); ro.observe(bottom); }
+  window.addEventListener('resize', layout);
+
+  /* ---------- Landing: topics, island, agree ---------- */
+  function renderTopic() {
+    Array.prototype.forEach.call(document.querySelectorAll('.topic'), function (b) {
+      b.setAttribute('aria-checked', b.getAttribute('data-topic') === topic ? 'true' : 'false');
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.topic'), function (b) {
+    b.addEventListener('click', function () {
+      topic = b.getAttribute('data-topic'); setStored('ru_topic', topic); renderTopic();
+    });
+  });
+  renderTopic();
+
+  var lastOnline = null;
+  function setOnline(n) {
+    $('onlineCount').textContent = n;
+    if (lastOnline !== null && lastOnline !== n) {
+      var isl = $('island');
+      isl.classList.remove('bump'); void isl.offsetWidth; isl.classList.add('bump');
     }
-    .mood-btn {
-      padding: 11px 10px; border-radius: 12px;
-      border: 1px solid transparent;
-      background: var(--elevated-
+    lastOnline = n;
+  }
+
+  var agree = $('agree'), startBtn = $('startBtn');
+  agree.addEventListener('change', function () { startBtn.disabled = !agree.checked; });
+
+  /* ---------- Messages ---------- */
+  var msgs = new Map();
+  var lastWho = null, lastBubble = null;
+
+  function nearBottom() { return box.scrollHeight - box.scrollTop - box.clientHeight < 140; }
+  function scrollDown() { box.scrollTop = box.scrollHeight; }
+
+  function clearMessages() {
+    Array.prototype.slice.call(box.children).forEach(function (c) { if (c !== typingRow) c.remove(); });
+    msgs.clear(); lastWho = null; lastBubble = null;
+    hideTyping(); closePicker();
+  }
+
+  function trimDom() {
+    while (box.children.length > 301) {
+      var f = box.firstChild;
+      if (f === typingRow) break;
+      if (f.dataset && f.dataset.mid) msgs.delete(Number(f.dataset.mid));
+      f.remove();
+    }
+  }
+
+  function addMsg(id, text, who) {
+    var stick = nearBottom();
+    var row = document.createElement('div');
+    row.className = 'row ' + who;
+    row.dataset.mid = String(id);
+    var wrap = document.createElement('div');
+    wrap.className = 'wrap';
+    var b = document.createElement('div');
+    b.className = 'bubble tail';
+    b.textContent = text; // XSS-safe
+    wrap.appendChild(b); row.appendChild(wrap);
+    if (lastWho === who && lastBubble) lastBubble.classList.remove('tail');
+    lastWho = who; lastBubble = b;
+    box.insertBefore(row, typingRow);
+    var rec = { id: id, row: row, wrap: wrap, bubble: b, mine: who === 'me', myR: null, theirR: null, badge: null };
+    msgs.set(id, rec);
+    b.addEventListener('click', function () { togglePicker(rec); });
+    trimDom();
+    if (stick || who === 'me') scrollDown();
+  }
+
+  function addSys(text) {
+    var d = document.createElement('div');
+    d.className = 'sys';
+    d.textContent = text;
+    box.insertBefore(d, typingRow);
+    lastWho = null; lastBubble = null;
+    scrollDown();
+  }
+
+  /* ---------- Reactions ---------- */
+  var EMOJIS = ['❤️', '😂', '😮', '😢', '👍'];
+  var picker = $('picker'), pickerRec = null;
+  EMOJIS.forEach(function (e) {
+    var bt = document.createElement('button');
+    bt.type = 'button';
+    bt.textContent = e;
+    bt.setAttribute('aria-label', 'React ' + e);
+    bt.addEventListener('click', function (ev) { ev.stopPropagation(); chooseReaction(e); });
+    picker.appendChild(bt);
+  });
+
+  function closePicker() { picker.classList.remove('show'); pickerRec = null; }
+
+  function togglePicker(rec) {
+    if (state !== 'chatting') return;
+    if (pickerRec === rec && picker.classList.contains('show')) { closePicker(); return; }
+    pickerRec = rec;
+    var hr = chat.getBoundingClientRect(), br = rec.bubble.getBoundingClientRect();
+    var pw = picker.offsetWidth || 240;
+    var top = br.top - hr.top - 56;
+    var below = false;
+    if (top < head.offsetHeight + 4) { top = br.bottom - hr.top + 8; below = true; }
+    var left = rec.mine ? (br.right - hr.left - pw) : (br.left - hr.left);
+    left = Math.max(8, Math.min(left, hr.width - pw - 8));
+    picker.style.top = top + 'px';
+    picker.style.left = left + 'px';
+    picker.style.transformOrigin = (below ? 'top ' : 'bottom ') + (rec.mine ? 'right' : 'left');
+    picker.classList.remove('show'); void picker.offsetWidth; picker.classList.add('show');
+  }
+
+  function chooseReaction(e) {
+    var rec = pickerRec;
+    if (!rec) return;
+    var next = rec.myR === e ? null : e;
+    rec.myR = next;
+    renderBadge(rec);
+    socket.emit('react', { id: rec.id, emoji: next });
+    closePicker();
+  }
+
+  function renderBadge(rec) {
+    var arr = [rec.myR, rec.theirR].filter(Boolean);
+    if (!arr.length) {
+      if (rec.badge) { rec.badge.remove(); rec.badge = null; }
+      rec.row.classList.remove('has-react');
+      return;
+    }
+    if (!rec.badge) {
+      rec.badge = document.createElement('div');
+      rec.badge.className = 'badge';
+      rec.wrap.appendChild(rec.badge);
+    } else {
+      rec.badge.style.animation = 'none'; void rec.badge.offsetWidth; rec.badge.style.animation = '';
+    }
+    rec.badge.textContent = arr.join(' ');
+    rec.row.classList.add('has-react');
+  }
+
+  document.addEventListener('pointerdown', function (e) {
+    if (!picker.classList.contains('show')) return;
+    if (picker.contains(e.target)) return;
+    if (e.target.closest && e.target.closest('.bubble')) return;
+    closePicker();
+  });
+  box.addEventListener('scroll', closePicker, { passive: true });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePicker(); });
+
+  /* ---------- Typing indicator ---------- */
+  var typingHideTimer = null;
+  function showTyping() {
+    var stick = nearBottom();
+    typingRow.classList.add('show');
+    if (stick) scrollDown();
+    clearTimeout(typingHideTimer);
+    typingHideTimer = setTimeout(hideTyping, 4000);
+  }
+  function hideTyping() { typingRow.classList.remove('show'); clearTimeout(typingHideTimer); }
+
+  var typingSent = false, typingTimer = null, lastTypingEmit = 0;
+  function stopTyping() {
+    clearTimeout(typingTimer);
+    if (typingSent) { socket.emit('typing', false); typingSent = false; }
+  }
+  input.addEventListener('input', function () {
+    pill.classList.toggle('has-text', input.value.trim().length > 0);
+    if (state !== 'chatting') return;
+    if (!input.value.length) { stopTyping(); return; }
+    var now = Date.now();
+    if (!typingSent || now - lastTypingEmit > 2500) {
+      socket.emit('typing', true); typingSent = true; lastTypingEmit = now;
+    }
+    clearTimeout(typingTimer);
+    typingTimer = setTimeout(stopTyping, 2000);
+  });
+
+  /* ---------- Confirm buttons ---------- */
+  var resetters = [];
+  function makeConfirm(btn, getBase, steps, needsConfirm, action) {
+    var step = 0, timer = null;
+    function reset() {
+      step = 0; clearTimeout(timer); timer = null;
+      btn.textContent = getBase();
+      btn.classList.remove('armed');
+    }
+    btn.addEventListener('click', function () {
+      if (!needsConfirm()) { reset(); action(); return; }
+      if (step < steps.length) {
+        btn.textContent = steps[step];
+        btn.classList.add('armed');
+        step++;
+        clearTimeout(timer);
+        timer = setTimeout(reset, 3000);
+        return;
+      }
+      reset(); action();
+    });
+    resetters.push(reset);
+  }
+
+  /* ---------- State ---------- */
+  function setStatus(title, sub, on) {
+    $('stTitle').textContent = title;
+    var s = $('stSub');
+    s.textContent = sub;
+    s.classList.toggle('on', !!on);
+  }
+
+  function setState(s) {
+    state = s;
+    var chatting = s === 'chatting';
+    input.disabled = !chatting;
+    if (!chatting) { input.value = ''; pill.classList.remove('has-text'); }
+    nextBtn.disabled = s === 'waiting';
+    nextBtn.classList.toggle('primary', s === 'ended');
+    blockBtn.disabled = !chatting;
+    $('searching').classList.toggle('show', s === 'waiting');
+    resetters.forEach(function (r) { r(); });
+    var tn = TOPICS[curTopic];
+    if (s === 'waiting') { setStatus('Stranger', 'খুঁজছি… · ' + tn, false); $('searchSub').textContent = 'Looking for a stranger · ' + tn; }
+    else if (s === 'chatting') setStatus('Stranger', 'সংযুক্ত · ' + tn, true);
+    else if (s === 'ended') setStatus('চ্যাট শেষ', tn, false);
+  }
+
+  /* ---------- Actions ---------- */
+  function startSearch() {
+    clearMessages();
+    curTopic = topic;
+    setState('waiting');
+    socket.emit('find', { agreed: true, topic: topic });
+  }
+  function doNext() {
+    clearMessages(); stopTyping();
+    setState('waiting');
+    socket.emit('next');
+  }
+  function doBlock() {
+    clearMessages(); stopTyping();
+    setState('waiting');
+    socket.emit('block');
+  }
+
+  makeConfirm(nextBtn,
+    function () { return state === 'ended' ? 'New Chat' : 'Next'; },
+    ['Sure?'],
+    function () { return state === 'chatting'; },
+    function () { if (state === 'chatting') doNext(); else if (state === 'ended') startSearch(); });
+
+  makeConfirm(blockBtn,
+    function () { return 'Block & Next'; },
+    ['Block?'],
+    function () { return true; },
+    function () { if (state === 'chatting') doBlock(); });
+
+  $('exitBtn').addEventListener('click', function () {
+    if (state === 'chatting' && !window.confirm('চ্যাট থেকে বের হতে চান?')) return;
+    stopTyping();
+    socket.emit('stop');
+    clearMessages();
+    setState('ended');
+    state = 'landing';
+    showScreen('landing');
+  });
+
+  startBtn.addEventListener('click', function () {
+    if (!agree.checked) return;
+    ensureAudio();
+    showScreen('chat');
+    startSearch();
+  });
+
+  /* ---------- Sending ---------- */
+  var REASONS = {
+    rate: 'একটু ধীরে লিখুন! অনেক দ্রুত মেসেজ পাঠাচ্ছেন।',
+    muted: 'স্প্যামের কারণে কিছুক্ষণ মেসেজ পাঠানো বন্ধ আছে।',
+    too_long: 'মেসেজ সর্বোচ্চ ১০০০ অক্ষরের হতে পারে।',
+    no_partner: 'Stranger এখন আর কানেক্টেড নেই।',
+    invalid: 'মেসেজ পাঠানো যায়নি।'
+  };
+
+  pill.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (state !== 'chatting') return;
+    var t = input.value.trim();
+    if (!t) return;
+    if (t.length > 1000) { addSys(REASONS.too_long); return; }
+    var f = filterText(t);
+    if (f.changed) addSys('⚠️ অশালীন শব্দ ঢেকে দেওয়া হয়েছে। ভদ্র ভাষা ব্যবহার করুন।');
+    input.value = '';
+    pill.classList.remove('has-text');
+    stopTyping();
+    socket.timeout(5000).emit('message', { text: f.text }, function (err, res) {
+      if (err) { addSys('মেসেজ পাঠানো যায়নি। আবার চেষ্টা করুন।'); return; }
+      if (res && res.ok) addMsg(res.id, res.text, 'me');
+      else addSys(REASONS[res && res.reason] || REASONS.invalid);
+    });
+    input.focus();
+  });
+
+  /* ---------- Socket events ---------- */
+  socket.on('online', setOnline);
+
+  socket.on('matched', function (d) {
+    if (state !== 'waiting') return;
+    if (d && TOPICS[d.topic]) curTopic = d.topic;
+    clearMessages();
+    setState('chatting');
+    addSys('✅ একজন Stranger এর সাথে কানেক্ট হয়েছেন (' + TOPICS[curTopic] + ')। হ্যালো বলুন! 👋 মেসেজে ট্যাপ করে রিঅ্যাক্ট দিন।');
+    beep('match');
+    input.focus();
+  });
+
+  socket.on('message', function (d) {
+    if (state !== 'chatting' || !d) return;
+    hideTyping();
+    addMsg(Number(d.id), String(d.text), 'them');
+    beep('msg');
+    bumpUnread();
+  });
+
+  socket.on('react', function (d) {
+    if (state !== 'chatting' || !d) return;
+    var rec = msgs.get(Number(d.id));
+    if (!rec) return;
+    rec.theirR = typeof d.emoji === 'string' ? d.emoji : null;
+    renderBadge(rec);
+    if (rec.theirR) beep('msg');
+  });
+
+  socket.on('typing', function (v) {
+    if (state !== 'chatting') return;
+    if (v) showTyping(); else hideTyping();
+  });
+
+  socket.on('partner-left', function () {
+    if (state !== 'chatting') return;
+    stopTyping();
+    setState('ended');
+    addSys('👋 Stranger চ্যাট ছেড়ে চলে গেছে। "New Chat" চাপুন।');
+  });
+
+  socket.on('admin-ended', function () {
+    if (state !== 'chatting') return;
+    stopTyping();
+    setState('ended');
+    addSys('🛡️ নিরাপত্তার কারণে মডারেটর এই চ্যাটটি বন্ধ করেছেন।');
+  });
+
+  socket.on('notice', function (d) {
+    if (!d) return;
+    if (d.code === 'too_many') {
+      setState('ended');
+      addSys('এই নেটওয়ার্ক থেকে অনেক বেশি কানেকশন খোলা আছে। কিছু ট্যাব বন্ধ করুন।');
+    } else if (d.code === 'slow') {
+      setState('ended');
+      addSys('অনেক দ্রুত Next/Block চাপা হয়েছে। একটু অপেক্ষা করে "New Chat" চাপুন।');
+    }
+  });
+
+  socket.on('disconnect', function () {
+    if (state === 'chatting' || state === 'waiting') {
+      stopTyping();
+      setState('ended');
+      addSys('⚠️ ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে। সংযোগ ফিরলে "New Chat" চাপুন।');
+    }
+  });
+
+  setState('ended');
+  state = 'landing';
+  layout();
+})();
+</script>
+</body>
+</html>
