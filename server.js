@@ -20,15 +20,25 @@ const ACTION_WINDOW_MS = 5000;        // find/next/block limiter window
 const ACTION_MAX_IN_WINDOW = 6;
 const REACT_WINDOW_MS = 5000;         // reaction limiter window
 const REACT_MAX_IN_WINDOW = 10;
+const REPORT_WINDOW_MS = 60 * 1000;   // report limiter window
+const REPORT_MAX_IN_WINDOW = 3;
 const MAX_CONN_PER_IP = 6;            // concurrent sockets per IP
 const BLOCK_TTL_MS = 10 * 60 * 1000;  // keep block list this long after a user leaves
-const ROOM_BUFFER_MAX = 100;          // RAM-only messages kept per room for the admin viewer
+const ROOM_BUFFER_MAX = 100;          // RAM-only messages kept per room (admin viewer + reconnect resume)
+const GRACE_MS = 12000;               // how long a room survives after one side drops
+const BAN_MS = 24 * 60 * 60 * 1000;   // temp ban length
+const REPLY_SNIPPET_MAX = 120;        // characters kept in a quoted reply preview
+const BROADCAST_MAX = 240;            // max characters in an admin announcement
+const BROADCAST_TTL_MS = 30 * 60 * 1000; // announcement auto-expires after this long
 const ADMIN_TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
 const LOGIN_MAX_FAILS = 5;
 const LOGIN_LOCK_MS = 10 * 60 * 1000;
 const SELF_PING_MS = 10 * 60 * 1000;
 const SID_RE = /^[a-zA-Z0-9_-]{16,64}$/;
 const REACTIONS = ['❤️', '😂', '😮', '😢', '👍'];
+// Disconnect reasons that start the 12s grace period (network drop / screen lock / tab closed).
+// Deliberate leaves ("client namespace disconnect") still end the chat immediately.
+const GRACE_REASONS = new Set(['ping timeout', 'transport close', 'transport error']);
 
 if (!process.env.ADMIN_PASSWORD) {
   console.warn('[WARN] ADMIN_PASSWORD is not set. Using the default password "admin123". Set ADMIN_PASSWORD in your environment before going public!');
@@ -46,7 +56,7 @@ app.use((req, res, next) => {
   res.setHeader(
     'Content-Security-Policy',
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-      "font-src https://fonts.gstatic.com; connect-src 'self' ws: wss:; img-src 'self' data:; base-uri 'none'; " +
+      "font-src https://fonts.gstatic.com; connect-src 'self' ws: wss:; img-src 'self' data: blob:; manifest-src 'self'; base-uri 'none'; " +
       "form-action 'none'; frame-ancestors 'none'"
   );
   next();
@@ -60,13 +70,22 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
+app.use(
+  express.static(path.join(__dirname, 'public'), {
+    maxAge: '1h',
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('manifest.json')) {
+        res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      }
+    }
+  })
+);
 
 const server = http.createServer(app);
 const io = new Server(server, {
   maxHttpBufferSize: 8 * 1024,
-  pingInterval: 20000,
-  pingTimeout: 25000
+  pingInterval: 8000,   // detect dropped connections quickly so the 12s grace period starts early
+  pingTimeout: 6000
 });
 const adminNs = io.of('/admin');
 
@@ -74,12 +93,16 @@ const adminNs = io.of('/admin');
 const queue = [];                 // sockets waiting for a partner
 const rooms = new Map();          // roomId -> room
 const roomOf = new Map();         // socket.id -> { room, side: 'A' | 'B' }
+const resumeIndex = new Map();    // resume token -> { room, side }
 const blocks = new Map();         // sid -> Set(blocked sids)
 const blockTimers = new Map();    // sid -> cleanup timer
 const sidConn = new Map();        // sid -> live socket count
 const ipCount = new Map();        // ip -> live socket count
+const banIp = new Map();          // ip  -> expiresAt (24h temp ban)
+const banSid = new Map();         // sid -> expiresAt (24h temp ban)
 const adminTokens = new Map();    // token -> expiresAt
 const loginFails = new Map();     // ip -> { count, resetAt }
+let broadcast = null;             // { id, text, at } active announcement
 
 /* ------------------------------ Text filtering ------------------------------ */
 const LATIN_BAD = [
@@ -111,6 +134,11 @@ function cleanText(t) {
     .replace(PHONE_RE, '[number removed]')
     .replace(latinRe, mask)
     .replace(banglaRe, mask);
+}
+
+function snippet(t) {
+  const chars = Array.from(t);
+  return chars.length > REPLY_SNIPPET_MAX ? chars.slice(0, REPLY_SNIPPET_MAX).join('') + '…' : t;
 }
 
 /* ------------------------------ Helpers ------------------------------ */
@@ -177,17 +205,64 @@ function partnerOf(socket) {
   return r.side === 'A' ? r.room.b : r.room.a;
 }
 
+function otherSide(side) {
+  return side === 'A' ? 'B' : 'A';
+}
+
+/* ------------------------------ Temp bans ------------------------------ */
+// Returns remaining ban time in ms (0 = not banned). Expired entries are dropped.
+function banRemaining(ip, sid) {
+  const now = Date.now();
+  let rem = 0;
+  const a = banIp.get(ip);
+  if (a) {
+    if (a > now) rem = Math.max(rem, a - now);
+    else banIp.delete(ip);
+  }
+  const b = banSid.get(sid);
+  if (b) {
+    if (b > now) rem = Math.max(rem, b - now);
+    else banSid.delete(sid);
+  }
+  return rem;
+}
+
+function kickBanned(s, ms) {
+  s.data.banned = true; // socket.use() middleware below drops every further packet from it
+  s.emit('banned', { ms });
+  const t = setTimeout(() => s.disconnect(true), 300);
+  if (t.unref) t.unref();
+}
+
+/* ------------------------------ Rooms ------------------------------ */
+function newToken() {
+  return crypto.randomBytes(12).toString('hex');
+}
+
 function createRoom(a, b) {
   let id;
   do {
     id = crypto.randomBytes(3).toString('hex').toUpperCase();
   } while (rooms.has(id));
-  const room = { id, a, b, startedAt: Date.now(), count: 0, buf: [] };
+  const tokens = { A: newToken(), B: newToken() };
+  const room = {
+    id,
+    a,
+    b,
+    startedAt: Date.now(),
+    count: 0,
+    buf: [],
+    reports: new Set(),          // sides that reported this room
+    away: { A: null, B: null },  // grace timers while a side is disconnected
+    tokens
+  };
   rooms.set(id, room);
   roomOf.set(a.id, { room, side: 'A' });
   roomOf.set(b.id, { room, side: 'B' });
-  a.emit('matched');
-  b.emit('matched');
+  resumeIndex.set(tokens.A, { room, side: 'A' });
+  resumeIndex.set(tokens.B, { room, side: 'B' });
+  a.emit('matched', { rt: tokens.A });
+  b.emit('matched', { rt: tokens.B });
 }
 
 function endRoom(room, reason, initiator) {
@@ -195,6 +270,13 @@ function endRoom(room, reason, initiator) {
   rooms.delete(room.id);
   roomOf.delete(room.a.id);
   roomOf.delete(room.b.id);
+  ['A', 'B'].forEach((sd) => {
+    if (room.away[sd]) {
+      clearTimeout(room.away[sd]);
+      room.away[sd] = null;
+    }
+    resumeIndex.delete(room.tokens[sd]);
+  });
   [room.a, room.b].forEach((s) => {
     if (s !== initiator) s.emit(reason === 'admin' ? 'admin-ended' : 'partner-left');
   });
@@ -206,6 +288,53 @@ function endChat(socket) {
   removeFromQueue(socket);
   const r = roomOf.get(socket.id);
   if (r) endRoom(r.room, 'left', socket);
+}
+
+// One side dropped (network / screen lock): keep the room alive for GRACE_MS.
+function startGrace(socket, r) {
+  const { room, side } = r;
+  if (room.away[side]) return;
+  room.away[side] = setTimeout(() => {
+    room.away[side] = null;
+    endRoom(room, 'left', null);
+  }, GRACE_MS);
+  const partner = side === 'A' ? room.b : room.a;
+  partner.emit('partner-away', { ms: GRACE_MS });
+}
+
+// A returning user takes over their old seat in the room.
+function resumeRoom(socket, ref) {
+  const { room, side } = ref;
+  const other = otherSide(side);
+  const old = side === 'A' ? room.a : room.b;
+  const partner = side === 'A' ? room.b : room.a;
+
+  if (room.away[side]) {
+    clearTimeout(room.away[side]);
+    room.away[side] = null;
+  }
+  if (old && old.id !== socket.id) {
+    roomOf.delete(old.id);
+    old.data.superseded = true; // its disconnect handler must not end the room
+    old.disconnect(true);
+  }
+  if (side === 'A') room.a = socket;
+  else room.b = socket;
+  roomOf.set(socket.id, { room, side });
+  socket.data.agreed = true;
+
+  socket.emit('resumed', {
+    count: room.count,
+    partnerAway: !!room.away[other],
+    buf: room.buf.map((m) => ({
+      id: m.id,
+      mine: m.from === side,
+      text: m.text,
+      t: m.t,
+      reply: m.reply ? { id: m.reply.id, text: m.reply.text, mine: m.reply.from === side } : null
+    }))
+  });
+  partner.emit('partner-back');
 }
 
 function enqueue(socket) {
@@ -249,12 +378,21 @@ function checkMsgRate(socket) {
 function snapshot() {
   const now = Date.now();
   const list = Array.from(rooms.values())
-    .map((r) => ({ id: r.id, age: now - r.startedAt, count: r.count }))
+    .map((r) => ({
+      id: r.id,
+      age: now - r.startedAt,
+      count: r.count,
+      reports: r.reports.size,
+      reported: r.reports.size > 0,
+      away: !!(r.away.A || r.away.B)
+    }))
     .sort((x, y) => y.age - x.age);
   return {
     online: io.of('/').sockets.size,
     rooms: rooms.size,
     waiting: queue.length,
+    banned: banSid.size,
+    broadcast: broadcast ? { text: broadcast.text, at: broadcast.at } : null,
     list
   };
 }
@@ -336,7 +474,13 @@ adminNs.on('connection', (socket) => {
     socket.join('watch:' + room.id);
     ack({
       ok: true,
-      info: { id: room.id, age: Date.now() - room.startedAt, count: room.count },
+      info: {
+        id: room.id,
+        age: Date.now() - room.startedAt,
+        count: room.count,
+        reports: room.reports.size,
+        away: !!(room.away.A || room.away.B)
+      },
       buf: room.buf
     });
   });
@@ -355,11 +499,74 @@ adminNs.on('connection', (socket) => {
     endRoom(room, 'admin', null);
     ack({ ok: true });
   });
+
+  // Ban one side of a live room for 24h (IP + session kept in RAM only).
+  socket.on('ban-user', (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    const room = p && typeof p.roomId === 'string' ? rooms.get(p.roomId) : null;
+    const side = p && p.side;
+    if (!room || (side !== 'A' && side !== 'B')) return ack({ ok: false });
+
+    const target = side === 'A' ? room.a : room.b;
+    const exp = Date.now() + BAN_MS;
+    banIp.set(target.data.ip, exp);
+    banSid.set(target.data.sid, exp);
+    console.log('[admin] banned user ' + side + ' of room ' + room.id + ' for 24h');
+
+    endRoom(room, 'banned', target); // partner gets "partner-left"
+    kickBanned(target, BAN_MS);
+    // Also drop any other open tabs of the same session.
+    io.of('/').sockets.forEach((s) => {
+      if (s.id !== target.id && s.data.sid === target.data.sid) kickBanned(s, BAN_MS);
+    });
+    ack({ ok: true, ms: BAN_MS });
+  });
+
+  socket.on('clear-bans', (cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    const n = banSid.size;
+    banIp.clear();
+    banSid.clear();
+    console.log('[admin] cleared all temp bans');
+    ack({ ok: true, cleared: n });
+  });
+
+  // Live announcement banner for everyone online.
+  socket.on('broadcast', (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    let text = p && typeof p.text === 'string' ? p.text : '';
+    text = text.replace(/[\u0000-\u001F\u007F\u200B\uFEFF]/g, ' ').trim();
+    if (Array.from(text).length > BROADCAST_MAX) text = Array.from(text).slice(0, BROADCAST_MAX).join('');
+    if (!text) return ack({ ok: false, reason: 'empty' });
+    broadcast = { id: crypto.randomBytes(4).toString('hex'), text, at: Date.now() };
+    io.emit('announcement', { id: broadcast.id, text: broadcast.text });
+    ack({ ok: true, delivered: io.of('/').sockets.size });
+  });
+
+  socket.on('clear-broadcast', (cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    broadcast = null;
+    io.emit('announcement-clear');
+    ack({ ok: true });
+  });
 });
 
 /* ------------------------------ User sockets ------------------------------ */
 io.on('connection', (socket) => {
   const ip = getIp(socket);
+  const rawSid = socket.handshake.auth && socket.handshake.auth.sid;
+  socket.data.sid = typeof rawSid === 'string' && SID_RE.test(rawSid) ? rawSid : crypto.randomUUID();
+  socket.data.ip = ip;
+
+  // Banned users only ever see the ban screen.
+  const banMs = banRemaining(ip, socket.data.sid);
+  if (banMs > 0) {
+    socket.emit('banned', { ms: banMs });
+    const t = setTimeout(() => socket.disconnect(true), 300);
+    if (t.unref) t.unref();
+    return;
+  }
+
   const current = ipCount.get(ip) || 0;
   if (current >= MAX_CONN_PER_IP) {
     socket.emit('notice', { code: 'too_many' });
@@ -368,18 +575,24 @@ io.on('connection', (socket) => {
   }
   ipCount.set(ip, current + 1);
 
-  const rawSid = socket.handshake.auth && socket.handshake.auth.sid;
-  socket.data.sid = typeof rawSid === 'string' && SID_RE.test(rawSid) ? rawSid : crypto.randomUUID();
   socket.data.agreed = false;
+  socket.data.banned = false;
+  socket.data.superseded = false;
   socket.data.msgTimes = [];
   socket.data.actTimes = [];
   socket.data.reactTimes = [];
+  socket.data.reportTimes = [];
   socket.data.strikes = 0;
   socket.data.mutedUntil = 0;
   socket.data.lastTyping = 0;
   sidConnect(socket.data.sid);
 
+  // A just-banned socket (waiting for its 300ms disconnect) can't do anything.
+  socket.use((packet, next) => (socket.data.banned ? next(new Error('banned')) : next()));
+  socket.on('error', () => {});
+
   socket.emit('online', io.of('/').sockets.size);
+  if (broadcast) socket.emit('announcement', { id: broadcast.id, text: broadcast.text });
 
   socket.on('find', (p) => {
     if (!p || p.agreed !== true) return;
@@ -432,18 +645,28 @@ io.on('connection', (socket) => {
 
     const clean = cleanText(text);
     const room = r.room;
+
+    // Quoted reply: the preview text always comes from the server's own copy of the message.
+    let replyRef = null;
+    const replyTo = payload && typeof payload === 'object' ? payload.replyTo : null;
+    if (Number.isInteger(replyTo)) {
+      const target = room.buf.find((m) => m.id === replyTo);
+      if (target) replyRef = { id: target.id, text: snippet(target.text), from: target.from };
+    }
+
     room.count += 1;
     const id = room.count;
-
-    room.buf.push({ id, from: r.side, text: clean, t: Date.now() });
+    const entry = { id, from: r.side, text: clean, t: Date.now(), reply: replyRef };
+    room.buf.push(entry);
     if (room.buf.length > ROOM_BUFFER_MAX) room.buf.shift();
 
-    partner.emit('message', { id, text: clean });
-    adminNs.to('watch:' + room.id).emit('room-msg', {
-      roomId: room.id,
-      msg: { id, from: r.side, text: clean, t: Date.now() }
-    });
-    ack({ ok: true, id, text: clean });
+    const view = (viewerSide) =>
+      replyRef ? { id: replyRef.id, text: replyRef.text, mine: replyRef.from === viewerSide } : null;
+
+    // If the partner is mid-reconnect this emit is dropped; they get it from room.buf on resume.
+    partner.emit('message', { id, text: clean, reply: view(otherSide(r.side)) });
+    adminNs.to('watch:' + room.id).emit('room-msg', { roomId: room.id, msg: entry });
+    ack({ ok: true, id, text: clean, reply: view(r.side) });
   });
 
   socket.on('react', (p) => {
@@ -466,13 +689,41 @@ io.on('connection', (socket) => {
     if (partner) partner.emit('typing', v === true);
   });
 
-  socket.on('disconnect', () => {
-    endChat(socket);
+  // Report the current chat: highlights the room in /admin (chat is not ended automatically).
+  socket.on('report', (a, b) => {
+    const ack = typeof a === 'function' ? a : typeof b === 'function' ? b : () => {};
+    const r = roomOf.get(socket.id);
+    if (!r) return ack({ ok: false, reason: 'no_room' });
+    if (!windowAllowed(socket, 'reportTimes', REPORT_WINDOW_MS, REPORT_MAX_IN_WINDOW)) {
+      return ack({ ok: false, reason: 'slow' });
+    }
+    const room = r.room;
+    if (room.reports.has(r.side)) return ack({ ok: true, already: true });
+    room.reports.add(r.side);
+    adminNs.emit('reported', { roomId: room.id, reports: room.reports.size });
+    ack({ ok: true });
+  });
+
+  socket.on('disconnect', (reason) => {
+    removeFromQueue(socket);
+    const r = roomOf.get(socket.id);
+    if (r && !socket.data.superseded) {
+      if (GRACE_REASONS.has(reason)) startGrace(socket, r); // network drop / screen lock: 12s grace
+      else endChat(socket);                                  // deliberate leave: end now
+    }
     sidDisconnect(socket.data.sid);
     const c = (ipCount.get(ip) || 1) - 1;
     if (c <= 0) ipCount.delete(ip);
     else ipCount.set(ip, c);
   });
+
+  // Returning after a network drop / screen lock / page reload: take the old seat back.
+  const rt = socket.handshake.auth && socket.handshake.auth.rt;
+  if (typeof rt === 'string' && rt) {
+    const ref = resumeIndex.get(rt);
+    if (ref && rooms.has(ref.room.id)) resumeRoom(socket, ref);
+    else socket.emit('resume-failed');
+  }
 });
 
 /* ------------------------- Periodic jobs ------------------------- */
@@ -504,6 +755,16 @@ setInterval(() => {
   loginFails.forEach((f, ip) => {
     if (now > f.resetAt) loginFails.delete(ip);
   });
+  banIp.forEach((exp, k) => {
+    if (now > exp) banIp.delete(k);
+  });
+  banSid.forEach((exp, k) => {
+    if (now > exp) banSid.delete(k);
+  });
+  if (broadcast && now - broadcast.at > BROADCAST_TTL_MS) {
+    broadcast = null;
+    io.emit('announcement-clear');
+  }
 }, 60 * 1000);
 
 // Self-ping so Render's free tier stays awake
