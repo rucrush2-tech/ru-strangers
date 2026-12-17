@@ -16,6 +16,24 @@
   ],
   "icons": [
     {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCA1MTIgNTEyJz48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9J2JnJyB4MT0nMCcgeTE9JzAnIHgyPScxJyB5Mj0nMSc+PHN0b3Agb2Zmc2V0PScwJyBzdG9wLWNvbG9yPScjMGMxYTJlJy8+PHN0b3Agb2Zmc2V0PScxJyBzdG9wLWNvbG9yPScjMDAwMDAwJy8+PC9saW5lYXJHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9J2dsb3cnIGN4PScuMjgnIGN5PScuMTgnIHI9Jy45NSc+PHN0b3Agb2Zmc2V0PScwJyBzdG9wLWNvbG9yPScjMGE4NGZmJyBzdG9wLW9wYWNpdHk9Jy40MicvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nIzBhODRmZicgc3RvcC1vcGFjaXR5PScwJy8+PC9yYWRpYWxHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9J2JsdWUnIHgxPScwJyB5MT0nMCcgeDI9JzEnIHkyPScxJz48c3RvcCBvZmZzZXQ9JzAnIHN0b3AtY29sb3I9JyM2NGQyZmYnLz48c3RvcCBvZmZzZXQ9JzEnIHN0b3AtY29sb3I9JyMwYTg0ZmYnLz48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBpZD0nbWludCcgeDE9JzAnIHkxPScwJyB4Mj0nMScgeTI9JzEnPjxzdG9wIG9mZnNldD0nMCcgc3RvcC1jb2xvcj0nIzdkZjVjZicvPjxzdG9wIG9mZnNldD0nMScgc3RvcC1jb2xvcj0nIzMwZDlhMCcvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSc1MTInIGhlaWdodD0nNTEyJyByeD0nMTEyJyBmaWxsPSd1cmwoI2JnKScvPjxyZWN0IHdpZHRoPSc1MTInIGhlaWdodD0nNTEyJyByeD0nMTEyJyBmaWxsPSd1cmwoI2dsb3cpJy8+PHJlY3QgeD0nMTE2JyB5PScxMjgnIHdpZHRoPScyMTQnIGhlaWdodD0nMTUyJyByeD0nNTgnIGZpbGw9J3VybCgjbWludCknLz48cGF0aCBkPSdNMTUwIDI2MiBMMTI0IDMyMiBMMjA0IDI3NiBaJyBmaWxsPSd1cmwoI21pbnQpJy8+PHJlY3QgeD0nMTg2JyB5PScyMDYnIHdpZHRoPScyMTQnIGhlaWdodD0nMTUyJyByeD0nNTgnIGZpbGw9J3VybCgjYmx1ZSknIHN0cm9rZT0nIzAwMCcgc3Ryb2tlLW9wYWNpdHk9Jy4zNScgc3Ryb2tlLXdpZHRoPSc3Jy8+PHBhdGggZD0nTTM2NiAzNDAgTDM5MiA0MDAgTDMxMiAzNTQgWicgZmlsbD0ndXJsKCNibHVlKScvPjxjaXJjbGUgY3g9JzI1MCcgY3k9JzI4Micgcj0nMTMnIGZpbGw9JyNmZmYnLz48Y2lyY2xlIGN4PScyOTMnIGN5PScyODInIHI9JzEzJyBmaWxsPScjZmZmJy8+PGNpcmNsZSBjeD0nMzM2JyBjeT0nMjgyJyByPScxMycgZmlsbD0nI2ZmZicvPjwvc3ZnPg==",
       "sizes": "192x192",
       "type": "image/svg+xml",

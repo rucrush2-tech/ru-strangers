@@ -146,6 +146,32 @@
   .tag { font-size:11px; font-weight:700; letter-spacing:.3px; padding:2px 8px; border-radius:999px; white-space:nowrap; }
   .tag.rep { background:var(--red); color:#fff; animation:tagPulse 1.5s ease-in-out infinite; }
   .tag.away { background:rgba(255,159,10,.2); color:var(--orange); }
+  .tag.flood { background:rgba(255,159,10,.2); color:var(--orange); }
+  .tag.link { background:rgba(100,210,255,.18); color:var(--cyan); }
+  .tag svg { width:11px; height:11px; vertical-align:-1.5px; margin-right:3px; }
+  .rrow.flagged { box-shadow:inset 3px 0 0 var(--orange); }
+
+  /* Guard alerts (flood + link) */
+  .h3l.guard svg { color:var(--orange); }
+  .glist { max-height:280px; overflow-y:auto; }
+  .grow { display:flex; align-items:center; gap:12px; padding:10px 16px; border-bottom:.5px solid var(--sep); cursor:pointer;
+    transition:background .15s, transform .35s var(--spring); }
+  .grow:last-child { border-bottom:0; }
+  .grow:hover { background:var(--fill); }
+  .grow:active { transform:scale(.99); transition-duration:.1s; }
+  .grow.fresh { animation:rowIn .5s var(--spring) both, amberGlow 1.4s ease-in-out 2; }
+  @keyframes amberGlow { 50% { background:rgba(255,159,10,.2); } }
+  .gic { width:34px; height:34px; border-radius:11px; flex:none; display:flex; align-items:center; justify-content:center; }
+  .gic svg { width:18px; height:18px; }
+  .gic.flood { background:rgba(255,159,10,.18); color:var(--orange); }
+  .gic.link { background:rgba(100,210,255,.16); color:var(--cyan); }
+  .gic.risky { background:rgba(255,69,58,.18); color:var(--red); }
+  .gtx { flex:1; min-width:0; }
+  .gtx b { display:block; font-size:14.5px; font-weight:600; }
+  .gtx span { display:block; font-size:12.5px; color:var(--label2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .gtime { font-size:12.5px; color:var(--label2); font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
+  .gtime i { font-style:normal; display:block; color:var(--orange); font-weight:700; }
+  .toast.amber { color:#1a1000; background:rgba(255,159,10,.92); border-color:rgba(255,255,255,.3); cursor:pointer; }
   @keyframes tagPulse { 0%,100% { box-shadow:0 0 0 0 rgba(255,69,58,.6); } 50% { box-shadow:0 0 0 6px rgba(255,69,58,0); } }
   .meta { text-align:right; font-size:13px; color:var(--label2); font-variant-numeric:tabular-nums; white-space:nowrap; padding:3px 9px; border-radius:999px; background:var(--fill); }
   .empty { padding:34px 16px; text-align:center; color:var(--label3); }
@@ -182,6 +208,56 @@
   .sysmsg.warn { color:var(--orange); }
   .vplaceholder { margin:auto; color:var(--label3); text-align:center; padding:20px; }
   .note { font-size:12.5px; color:var(--label2); padding:10px 16px; border-top:.5px solid var(--sep); }
+
+  /* Reports inbox */
+  .h3l { display:inline-flex; align-items:center; gap:8px; min-width:0; }
+  .h3l svg { width:17px; height:17px; flex:none; color:var(--red); }
+  .h3r { display:flex; align-items:center; gap:6px; flex:none; }
+  .pill { font-size:11.5px; font-weight:700; padding:2px 9px; border-radius:999px; background:var(--red); color:#fff; font-variant-numeric:tabular-nums; }
+  .pill.zero { background:var(--fill); color:var(--label2); }
+  .btn.xs { padding:6px 11px; font-size:13px; border-radius:10px; }
+  .btn .bi { width:15px; height:15px; vertical-align:-2.5px; margin-right:5px; }
+  .rplist { max-height:640px; overflow-y:auto; padding:12px; display:grid; grid-template-columns:1fr; gap:12px; }
+  @media (min-width:900px) { .rplist { grid-template-columns:1fr 1fr; align-items:start; } }
+  .rp { border-radius:18px; background:var(--card2); border:.5px solid var(--glass-border); overflow:hidden; display:flex; flex-direction:column;
+    box-shadow:inset 3px 0 0 var(--red); animation:rowIn .5s var(--spring) both; transition:opacity .3s, box-shadow .3s; }
+  .rp.reviewed { box-shadow:inset 3px 0 0 var(--green); opacity:.72; }
+  .rp.is-banned { box-shadow:inset 3px 0 0 var(--orange); }
+  .rp.still { animation:none; }
+  .rp.still .rp-ban { animation:none; }
+  .rp.flash { animation:rowIn .5s var(--spring) both, redGlow 1.5s ease-in-out 3; }
+  .rp-head { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 14px 6px; flex-wrap:wrap; }
+  .rp-title { display:flex; align-items:center; gap:7px; flex-wrap:wrap; min-width:0; }
+  .rp-time { font-size:12.5px; color:var(--label2); font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .tag.new { background:var(--red); color:#fff; }
+  .tag.ok { background:rgba(48,209,88,.18); color:var(--green); }
+  .tag.live { background:rgba(48,209,88,.18); color:var(--green); }
+  .tag.end { background:var(--fill); color:var(--label2); }
+  .tag.ban { background:rgba(255,159,10,.2); color:var(--orange); }
+  .rp-who { padding:0 14px 8px; font-size:14.5px; }
+  .rp-who b { color:var(--red); }
+  .rp-who span { color:var(--label2); font-size:13px; }
+  .kv { margin:0; padding:2px 14px 10px; display:grid; grid-template-columns:auto 1fr; gap:5px 12px; font-size:13px; }
+  .kv dt { color:var(--label2); white-space:nowrap; }
+  .kv dd { margin:0; min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+  .kv dd.mono { font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-size:12.5px; }
+  .kv dd small { display:block; color:var(--label3); font-size:11.5px; font-family:ui-monospace, SFMono-Regular, Menlo, monospace; margin-top:1px; }
+  .rp-snap { border-top:.5px solid var(--sep); }
+  .rp-snap summary { list-style:none; cursor:pointer; padding:9px 14px; font-size:13px; font-weight:600; color:var(--blue); display:flex; align-items:center; gap:6px; user-select:none; }
+  .rp-snap summary::-webkit-details-marker { display:none; }
+  .rp-snap summary svg { width:13px; height:13px; transition:transform .35s var(--spring); }
+  .rp-snap[open] summary svg { transform:rotate(90deg); }
+  .rp-msgs { max-height:260px; overflow-y:auto; padding:10px 10px 12px; display:flex; flex-direction:column; gap:6px; background:var(--bg); font-size:14px; }
+  .rp-msgs .m { animation:none; max-width:86%; }
+  .rp-msgs .m.hit .who { color:var(--red); font-weight:600; }
+  .rp-act { display:flex; gap:6px; flex-wrap:wrap; padding:10px 12px; border-top:.5px solid var(--sep); }
+  .rp-ban { padding:10px 12px 12px; border-top:.5px solid var(--sep); display:flex; flex-direction:column; gap:8px; animation:rowIn .4s var(--spring) both; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { border:0; border-radius:999px; padding:5px 11px; font-size:12.5px; font-weight:500; background:var(--fill); transition:transform .4s var(--spring), background .2s; }
+  .chip:active { transform:scale(.93); transition-duration:.1s; }
+  .rp-ban .field { padding:10px 12px; font-size:15px; border-radius:12px; }
+  .rp-ban .row { display:flex; gap:8px; }
+  .vreason { padding:9px 12px; font-size:14.5px; border-radius:12px; }
 
   /* Toast */
   .toast { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:50; transform:translate(-50%,24px) scale(.92); opacity:0; pointer-events:none;
@@ -268,6 +344,30 @@
       </div>
     </section>
 
+    <!-- Reports / Flagged Rooms -->
+    <section class="panel" id="reportsPanel">
+      <h3>
+        <span class="h3l"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V4"/><path d="M6 5.2c3.2-2 5.8 1.8 12 0v8c-6.2 1.8-8.8-2-12 0"/></svg><span>Reports · Flagged Rooms</span><span id="rpCount" class="pill zero">0</span></span>
+        <span class="h3r">
+          <button id="rpClearReviewed" class="btn ghost xs" disabled>Clear reviewed</button>
+          <button id="rpClearAll" class="btn ghost xs" disabled>Clear all</button>
+        </span>
+      </h3>
+      <div id="rpList" class="rplist" hidden></div>
+      <div id="rpEmpty" class="empty">এখন কোনো রিপোর্ট নেই। কেউ চ্যাট থেকে Report করলে এখানে সাথে সাথে দেখা যাবে।</div>
+      <div class="note">রিপোর্টগুলো শুধু সার্ভারের RAM-এ থাকে (সর্বোচ্চ ১০০টি, ২৪ ঘণ্টা পর বা সার্ভার রিস্টার্টে মুছে যায়)। কোনো ডাটাবেসে জমা হয় না।</div>
+    </section>
+
+    <!-- Flood & link guard alerts -->
+    <section class="panel" id="guardPanel">
+      <h3>
+        <span class="h3l guard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5.500c0 4.400-2.900 7.900-7 9.500-4.100-1.600-7-5.100-7-9.500V6l7-3z"/><path d="M12 8.500v4M12 15.800v.2"/></svg><span>Guard Alerts · Flood &amp; Link</span><span id="gdCount" class="pill zero">0</span></span>
+        <span class="h3r"><button id="gdClear" class="btn ghost xs" disabled>Clear</button></span>
+      </h3>
+      <div id="gdList" class="glist" hidden></div>
+      <div id="gdEmpty" class="empty">এখন কোনো সতর্কতা নেই। কেউ খুব দ্রুত মেসেজ পাঠালে বা লিংক/নম্বর দিলে এখানে সাথে সাথে দেখা যাবে।</div>
+    </section>
+
     <section class="grid">
       <div class="panel">
         <h3><span>Active Rooms</span><span id="roomsHint" style="font-weight:400;font-size:13px">ক্লিক করে মনিটর করুন</span></h3>
@@ -286,6 +386,7 @@
             <button id="banA" class="btn warn sm" disabled>Ban User A (24h)</button>
             <button id="banB" class="btn warn sm" disabled>Ban User B (24h)</button>
           </div>
+          <input id="vReason" class="field vreason" type="text" maxlength="140" placeholder="ব্যানের কারণ (ঐচ্ছিক, ইউজারকে দেখানো হবে)" disabled>
         </div>
         <div id="vBody" class="vbody">
           <div class="vplaceholder">বাম পাশ থেকে একটি room বেছে নিন।<br>আপনি সাইলেন্টলি লাইভ মেসেজ দেখতে পাবেন।</div>
@@ -367,6 +468,7 @@
     opts = opts || {};
     t.textContent = msg;
     t.classList.toggle('alert', !!opts.alert);
+    t.classList.toggle('amber', !!opts.amber);
     toastClick = opts.onClick || null;
     t.classList.remove('show'); void t.offsetWidth; t.classList.add('show');
     clearTimeout(toastT);
@@ -463,6 +565,7 @@
       fetch('/admin/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: t }) }).catch(function () {});
     }
     resetViewer();
+    clearReportsUi();
     showLogin('');
   });
 
@@ -508,14 +611,39 @@
       };
       markEnded(why[d.reason] || 'ইউজার চ্যাট ছেড়ে চলে গেছে / সংযোগ বিচ্ছিন্ন।');
     });
+    // Flood / link guard feed
+    socket.on('guard-log', function (list) {
+      guardData = Array.isArray(list) ? list.slice() : [];
+      renderGuard(null);
+    });
+    socket.on('guard', function (d) {
+      if (!d || !d.entry) return;
+      var e = d.entry, found = false;
+      for (var i = 0; i < guardData.length; i++) if (guardData[i].id === e.id) { guardData[i] = e; found = true; break; }
+      if (!found) { guardData.push(e); while (guardData.length > 50) guardData.shift(); }
+      renderGuard(d.fresh ? e.id : null);
+      if (e.roomId === watching && !watchEnded && d.fresh) addSys(guardIcon(e) + ' ' + guardTitle(e), true);
+      if (!d.fresh) return;
+      alertSound();
+      toast(guardIcon(e) + ' Room #' + e.roomId + ' · ' + guardTitle(e) + ' — খুলতে ট্যাপ করুন', {
+        amber: true, ms: 5000, onClick: function () { watchRoom(e.roomId, false); }
+      });
+    });
+    // Full report inbox (sent on connect and after every change)
+    socket.on('reports', function (list) {
+      reportsData = Array.isArray(list) ? list : [];
+      rpLiveKey = reportsData.map(function (r) { return roomLive(r.roomId) ? '1' : '0'; }).join('');
+      renderReports();
+    });
     // A user reported a room: red glow + badge + alert sound
     socket.on('reported', function (d) {
       if (!d || !d.roomId) return;
+      if (d.reportId) rpFlash = d.reportId;
       repMap[d.roomId] = d.reports || 1;
       renderRooms(lastList);
       refreshViewerBadge();
       alertSound();
-      toast('⚠️ Room #' + d.roomId + ' রিপোর্ট করা হয়েছে — খুলতে ট্যাপ করুন', {
+      toast('⚠️ Room #' + d.roomId + (d.side ? ' · User ' + d.side : '') + ' রিপোর্ট করা হয়েছে — খুলতে ট্যাপ করুন', {
         alert: true, ms: 6000, onClick: function () { watchRoom(d.roomId, false); }
       });
     });
@@ -533,6 +661,7 @@
     lastList = s.list || [];
     lastList.forEach(function (r) { if (r.reported) repMap[r.id] = r.reports; });
     renderRooms(lastList);
+    tickReports();
 
     if (watching && !watchEnded) {
       var cur = null;
@@ -569,7 +698,11 @@
     rep.className = 'tag rep'; rep.hidden = true;
     var away = document.createElement('span');
     away.className = 'tag away'; away.hidden = true; away.textContent = '📡 reconnecting';
-    top.appendChild(rid); top.appendChild(rep); top.appendChild(away);
+    var fl = document.createElement('span');
+    fl.className = 'tag flood'; fl.hidden = true;
+    var lk = document.createElement('span');
+    lk.className = 'tag link'; lk.hidden = true;
+    top.appendChild(rid); top.appendChild(rep); top.appendChild(fl); top.appendChild(lk); top.appendChild(away);
     var sub = document.createElement('div');
     sub.className = 'rsub';
     txt.appendChild(top); txt.appendChild(sub);
@@ -578,9 +711,23 @@
     var meta = document.createElement('div');
     meta.className = 'meta';
     el.appendChild(left); el.appendChild(meta);
-    el._sub = sub; el._meta = meta; el._rep = rep; el._away = away;
+    el._sub = sub; el._meta = meta; el._rep = rep; el._away = away; el._fl = fl; el._lk = lk;
     el.addEventListener('click', function () { watchRoom(id, false); });
     return el;
+  }
+
+  var TAG_ICO = {
+    flood: '<path d="M13 2.500L5 13.500h6l-1 8 8-11h-6l1-8z"/>',
+    link: '<path d="M10 14a4 4 0 005.700 0l3-3a4 4 0 00-5.700-5.700l-1 1"/><path d="M14 10a4 4 0 00-5.700 0l-3 3a4 4 0 005.700 5.700l1-1"/>'
+  };
+  function setTag(tag, kind, label, n) {
+    tag.hidden = !n;
+    if (!n) return;
+    var key = kind + ':' + n;
+    if (tag.dataset.k === key) return;
+    tag.dataset.k = key;
+    tag.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TAG_ICO[kind] + '</svg>'; // static icon markup only
+    tag.appendChild(document.createTextNode(n > 1 ? label + ' ×' + n : label));
   }
 
   function renderRooms(list) {
@@ -600,6 +747,9 @@
       el._rep.hidden = !n;
       el._rep.textContent = n > 1 ? '⚠️ REPORTED ×' + n : '⚠️ REPORTED';
       el._away.hidden = !r.away;
+      setTag(el._fl, 'flood', 'FLOOD', r.flood);
+      setTag(el._lk, 'link', 'LINK', r.link);
+      el.classList.toggle('flagged', !n && !!(r.flood || r.link));
       el.classList.toggle('reported', !!n);
       el.classList.toggle('sel', r.id === watching);
       if (host.children[i] !== el) host.insertBefore(el, host.children[i] || null);
@@ -639,6 +789,337 @@
     socket.emit('clear-bans', function (res) { toast(res && res.ok ? res.cleared + ' টি ব্যান তুলে নেওয়া হয়েছে।' : 'ব্যর্থ হয়েছে।'); });
   });
 
+  /* ---------- Reports inbox (Reports / Flagged Rooms) ---------- */
+  var reportsData = [];
+  var rpEls = {};            // report id -> card element
+  var rpBanOpen = {};        // report id -> ban-reason form is open
+  var rpSnapOpen = {};       // report id -> message snapshot is expanded
+  var rpArmed = {};          // 'action:id' -> expiry time of a two-step confirm
+  var rpSeen = {};           // report id -> card was already shown (skip the entry animation)
+  var rpFlash = null;        // report id to pulse once (just arrived)
+  var BAN_PRESETS = ['অশালীন / আপত্তিকর ভাষা', 'হয়রানি বা হুমকি', 'স্প্যাম / বিজ্ঞাপন', 'ব্যক্তিগত তথ্য চাওয়া'];
+  var ICO = {
+    open: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    end: '<circle cx="12" cy="12" r="8.5"/><path d="M9 9l6 6M15 9l-6 6"/>',
+    ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    trash: '<path d="M4.5 7h15M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7"/>',
+    chev: '<path d="M9 5l7 7-7 7"/>'
+  };
+  function svgIco(name, cls) {
+    return '<svg class="' + (cls || 'bi') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO[name] + '</svg>';
+  }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text); // XSS-safe
+    return e;
+  }
+  function fmtStamp(t) {
+    if (!t) return '—';
+    return new Date(t).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  }
+  // Short "Browser · Device" label from a User-Agent string.
+  function parseUA(ua) {
+    if (!ua) return 'অজানা';
+    var b = 'Browser', m;
+    if (/FBAN|FBAV|FB_IAB/i.test(ua)) b = 'Facebook in-app';
+    else if (/Instagram/i.test(ua)) b = 'Instagram in-app';
+    else if ((m = /Edg(?:A|iOS)?\/(\d+)/.exec(ua))) b = 'Edge ' + m[1];
+    else if ((m = /OPR\/(\d+)/.exec(ua))) b = 'Opera ' + m[1];
+    else if ((m = /SamsungBrowser\/(\d+)/.exec(ua))) b = 'Samsung Internet ' + m[1];
+    else if ((m = /(?:Firefox|FxiOS)\/(\d+)/.exec(ua))) b = 'Firefox ' + m[1];
+    else if ((m = /(?:Chrome|CriOS)\/(\d+)/.exec(ua))) b = 'Chrome ' + m[1];
+    else if ((m = /Version\/(\d+)[\d.]* .*Safari/.exec(ua))) b = 'Safari ' + m[1];
+    else if (/Safari/i.test(ua)) b = 'Safari';
+    var d = 'Unknown device';
+    if ((m = /Android ([\d.]+)/.exec(ua))) {
+      d = 'Android ' + m[1];
+      var md = /Android [\d.]+; ([^;)]+?)(?: Build|[;)])/.exec(ua);
+      if (md && md[1] && md[1] !== 'K' && !/^wv$/i.test(md[1])) d += ' (' + md[1].trim() + ')';
+    } else if ((m = /iPhone OS ([\d_]+)/.exec(ua))) d = 'iPhone · iOS ' + m[1].replace(/_/g, '.');
+    else if ((m = /iPad.*OS ([\d_]+)/.exec(ua))) d = 'iPad · iPadOS ' + m[1].replace(/_/g, '.');
+    else if (/Windows NT/.test(ua)) d = 'Windows PC';
+    else if (/Mac OS X/.test(ua)) d = 'Mac';
+    else if (/CrOS/.test(ua)) d = 'Chromebook';
+    else if (/Linux/.test(ua)) d = 'Linux';
+    return b + ' · ' + d;
+  }
+  function roomLive(id) {
+    for (var i = 0; i < lastList.length; i++) if (lastList[i].id === id) return true;
+    return false;
+  }
+  function rpIsArmed(key) { return !!rpArmed[key] && rpArmed[key] > Date.now(); }
+  function rpArm(key) {
+    rpArmed[key] = Date.now() + 3000;
+    setTimeout(function () { if (rpArmed[key] && rpArmed[key] <= Date.now()) { delete rpArmed[key]; renderReports(); } }, 3050);
+  }
+  function kvRow(dl, k, v, mono, sub) {
+    dl.appendChild(el('dt', '', k));
+    var dd = el('dd', mono ? 'mono' : '', v);
+    if (sub) dd.appendChild(el('small', '', sub));
+    dl.appendChild(dd);
+    return dd;
+  }
+  function actBtn(cls, ico, label, fn) {
+    var b = el('button', 'btn xs ' + cls);
+    b.type = 'button';
+    b.innerHTML = svgIco(ico);            // static icon markup only
+    b.appendChild(document.createTextNode(label));
+    b.addEventListener('click', fn);
+    return b;
+  }
+  function snapMsg(m, hitSide) {
+    var wrap = el('div', 'm ' + (m.from === 'A' ? 'a' : 'b') + (m.from === hitSide ? ' hit' : ''));
+    wrap.appendChild(el('div', 'who', 'User ' + m.from + (m.from === hitSide ? ' (reported)' : '') + ' · ' + fmtTime(m.t)));
+    var tx = el('div', 'tx');
+    if (m.reply && typeof m.reply === 'object') {
+      var q = el('div', 'qt');
+      q.appendChild(el('b', '', '↩ User ' + m.reply.from));
+      q.appendChild(el('span', '', m.reply.text || ''));
+      tx.appendChild(q);
+    }
+    tx.appendChild(el('div', '', m.text));
+    wrap.appendChild(tx);
+    return wrap;
+  }
+
+  function buildReport(r, keepReason) {
+    var u = r.reported || {};
+    var live = roomLive(r.roomId);
+    var card = el('article', 'rp' + (r.reviewed ? ' reviewed' : '') + (r.banned ? ' is-banned' : ''));
+    card.dataset.id = r.id;
+
+    var head = el('div', 'rp-head');
+    var title = el('div', 'rp-title');
+    title.appendChild(el('span', 'rid', '#' + r.roomId));
+    title.appendChild(el('span', 'tag ' + (r.reviewed ? 'ok' : 'new'), r.reviewed ? 'REVIEWED' : 'NEW'));
+    title.appendChild(el('span', 'tag ' + (live ? 'live' : 'end'), live ? 'ROOM LIVE' : 'ROOM ENDED'));
+    if (r.banned) title.appendChild(el('span', 'tag ban', 'BANNED 24h'));
+    head.appendChild(title);
+    head.appendChild(el('span', 'rp-time', fmtStamp(r.at)));
+    card.appendChild(head);
+
+    var who = el('div', 'rp-who');
+    who.appendChild(el('b', '', 'User ' + u.side));
+    who.appendChild(document.createTextNode(' কে রিপোর্ট করা হয়েছে '));
+    who.appendChild(el('span', '', '(রিপোর্ট করেছে User ' + r.reporterSide + ')'));
+    card.appendChild(who);
+
+    var dl = el('dl', 'kv');
+    kvRow(dl, 'Role', 'User ' + u.side + ' · Reported');
+    kvRow(dl, 'Socket ID', u.socketId || '—', true);
+    kvRow(dl, 'Session ID', u.sid || '—', true);
+    kvRow(dl, 'IP Address', u.ip || 'unknown', true);
+    kvRow(dl, 'x-forwarded-for', u.xff || '— (হেডার নেই)', true);
+    kvRow(dl, 'Browser / Device', parseUA(u.ua), false, u.ua || '');
+    var dur = u.joinedAt ? fmtDur((live ? Date.now() : r.at) - u.joinedAt) : '—';
+    var jd = kvRow(dl, 'Join time', fmtStamp(u.joinedAt));
+    var js = el('small', '', u.joinedAt ? (live ? 'কানেক্টেড আছে: ' : 'রিপোর্টের সময় পর্যন্ত কানেক্টেড: ') + dur : '');
+    js.className = 'rp-dur'; js.dataset.join = u.joinedAt || ''; js.dataset.at = r.at; js.dataset.room = r.roomId;
+    jd.appendChild(js);
+    kvRow(dl, 'Room ID', '#' + r.roomId + ' · শুরু ' + fmtStamp(r.roomStartedAt), true);
+    kvRow(dl, 'Report time', fmtStamp(r.at));
+    if (r.banned) kvRow(dl, 'Ban reason', r.banReason || '— (কারণ দেওয়া হয়নি)');
+    card.appendChild(dl);
+
+    var det = el('details', 'rp-snap');
+    det.open = !!rpSnapOpen[r.id];
+    det.addEventListener('toggle', function () { rpSnapOpen[r.id] = det.open; });
+    var sum = el('summary');
+    sum.innerHTML = svgIco('chev', '');   // static icon markup only
+    var shown = (r.messages || []).length;
+    sum.appendChild(document.createTextNode('সাম্প্রতিক মেসেজ স্ন্যাপশট · ' + shown + (r.msgCount > shown ? ' / মোট ' + r.msgCount : '') + ' টি'));
+    det.appendChild(sum);
+    var box = el('div', 'rp-msgs');
+    if (!shown) box.appendChild(el('div', 'sysmsg', 'রিপোর্টের সময় রুমে কোনো মেসেজ ছিল না।'));
+    (r.messages || []).forEach(function (m) { box.appendChild(snapMsg(m, u.side)); });
+    det.appendChild(box);
+    card.appendChild(det);
+
+    var act = el('div', 'rp-act');
+    var openB = actBtn('primary', 'open', 'Open Room', function () {
+      watchRoom(r.roomId, false);
+      var vh = $('vHead'); if (vh && vh.scrollIntoView) vh.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    openB.disabled = !live;
+    act.appendChild(openB);
+
+    var endKey = 'end:' + r.id;
+    var endB = actBtn('danger' + (rpIsArmed(endKey) ? ' armed' : ''), 'end', rpIsArmed(endKey) ? 'নিশ্চিত? আবার ট্যাপ' : 'Force End Chat', function () {
+      if (!socket) return;
+      if (!rpIsArmed(endKey)) { rpArm(endKey); renderReports(); return; }
+      delete rpArmed[endKey];
+      socket.emit('end-room', r.roomId, function (res) {
+        toast(res && res.ok ? '⛔ Room #' + r.roomId + ' বন্ধ করা হয়েছে।' : 'Room বন্ধ করা যায়নি (হয়তো আগেই শেষ হয়েছে)।');
+        renderReports();
+      });
+    });
+    endB.disabled = !live;
+    act.appendChild(endB);
+
+    var banB = actBtn('warn', 'ban', r.banned ? 'Banned' : 'Ban 24h', function () {
+      rpBanOpen[r.id] = !rpBanOpen[r.id];
+      renderReports();
+      if (rpBanOpen[r.id] && rpEls[r.id]) { var f = rpEls[r.id].querySelector('.rp-ban input'); if (f) f.focus(); }
+    });
+    banB.disabled = !!r.banned;
+    act.appendChild(banB);
+
+    act.appendChild(actBtn('ghost', 'check', r.reviewed ? 'Mark unreviewed' : 'Mark reviewed', function () {
+      if (!socket) return;
+      socket.emit('report-review', { id: r.id, reviewed: !r.reviewed }, function (res) {
+        if (!res || !res.ok) toast('আপডেট করা যায়নি।');
+      });
+    }));
+
+    var clrKey = 'clr:' + r.id;
+    act.appendChild(actBtn('ghost' + (rpIsArmed(clrKey) ? ' armed' : ''), 'trash', rpIsArmed(clrKey) ? 'মুছবেন? আবার ট্যাপ' : 'Clear', function () {
+      if (!socket) return;
+      if (!rpIsArmed(clrKey)) { rpArm(clrKey); renderReports(); return; }
+      delete rpArmed[clrKey];
+      socket.emit('report-clear', { id: r.id }, function (res) {
+        toast(res && res.ok ? 'রিপোর্ট মুছে ফেলা হয়েছে।' : 'মুছা যায়নি।');
+      });
+    }));
+    card.appendChild(act);
+
+    if (rpBanOpen[r.id] && !r.banned) {
+      var form = el('div', 'rp-ban');
+      var chips = el('div', 'chips');
+      var input = el('input', 'field');
+      input.type = 'text'; input.maxLength = 140; input.placeholder = 'ব্যানের কারণ লিখুন (ইউজারকে দেখানো হবে)';
+      input.value = keepReason || '';
+      BAN_PRESETS.forEach(function (p) {
+        var c = el('button', 'chip', p);
+        c.type = 'button';
+        c.addEventListener('click', function () { input.value = p; input.focus(); });
+        chips.appendChild(c);
+      });
+      var row = el('div', 'row');
+      var go = actBtn('danger', 'ban', 'Confirm 24h Ban · User ' + u.side, function () {
+        if (!socket) return;
+        go.disabled = true;
+        socket.emit('report-ban', { id: r.id, reason: input.value }, function (res) {
+          if (res && res.ok) { delete rpBanOpen[r.id]; toast('🚫 User ' + u.side + ' কে ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।'); }
+          else { go.disabled = false; toast('ব্যান করা যায়নি।'); }
+        });
+      });
+      var cancel = actBtn('ghost', 'end', 'Cancel', function () { delete rpBanOpen[r.id]; renderReports(); });
+      input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
+      row.appendChild(go); row.appendChild(cancel);
+      form.appendChild(chips); form.appendChild(input); form.appendChild(row);
+      card.appendChild(form);
+    }
+    return card;
+  }
+
+  function renderReports() {
+    var host = $('rpList');
+    // Keep what the moderator typed / scrolled while the list re-renders.
+    var keep = {}, focusId = null;
+    Object.keys(rpEls).forEach(function (id) {
+      var c = rpEls[id], inp = c.querySelector('.rp-ban input'), box = c.querySelector('.rp-msgs');
+      keep[id] = { reason: inp ? inp.value : '', scroll: box ? box.scrollTop : 0 };
+      if (inp && document.activeElement === inp) focusId = id;
+    });
+    var open = 0, reviewed = 0, alive = {};
+    host.textContent = '';
+    rpEls = {};
+    reportsData.forEach(function (r) {
+      alive[r.id] = true;
+      if (r.reviewed) reviewed++; else open++;
+      var card = buildReport(r, keep[r.id] ? keep[r.id].reason : '');
+      if (rpFlash === r.id) card.classList.add('flash');
+      else if (rpSeen[r.id]) card.classList.add('still');
+      rpSeen[r.id] = true;
+      host.appendChild(card);
+      rpEls[r.id] = card;
+      var box = card.querySelector('.rp-msgs');
+      if (box) box.scrollTop = keep[r.id] ? keep[r.id].scroll : box.scrollHeight;
+    });
+    rpFlash = null;
+    [rpBanOpen, rpSnapOpen, rpSeen].forEach(function (o) { Object.keys(o).forEach(function (id) { if (!alive[id]) delete o[id]; }); });
+    if (focusId && rpEls[focusId]) { var f = rpEls[focusId].querySelector('.rp-ban input'); if (f) { f.focus(); var n = f.value.length; try { f.setSelectionRange(n, n); } catch (e) {} } }
+    host.hidden = !reportsData.length;
+    $('rpEmpty').hidden = !!reportsData.length;
+    $('rpCount').textContent = open;
+    $('rpCount').classList.toggle('zero', !open);
+    $('rpClearReviewed').disabled = !reviewed;
+    $('rpClearAll').disabled = !reportsData.length;
+  }
+  // Live/Ended tags and the connected-for clock follow the 1s state tick without rebuilding cards.
+  var rpLiveKey = '';
+  function tickReports() {
+    if (!reportsData.length) return;
+    var key = reportsData.map(function (r) { return roomLive(r.roomId) ? '1' : '0'; }).join('');
+    if (key !== rpLiveKey) { rpLiveKey = key; renderReports(); return; }
+    var now = Date.now();
+    Array.prototype.forEach.call(document.querySelectorAll('.rp-dur'), function (n) {
+      var j = Number(n.dataset.join);
+      if (!j || !roomLive(n.dataset.room)) return;
+      n.textContent = 'কানেক্টেড আছে: ' + fmtDur(now - j);
+    });
+  }
+
+  /* ---------- Guard alerts (flood + link) ---------- */
+  var guardData = [];
+  var GUARD_TXT = {
+    rate: 'খুব দ্রুত মেসেজ পাঠাচ্ছে',
+    muted: 'ফ্লাডের কারণে ১৫ সেকেন্ড মিউট',
+    dup: 'একই মেসেজ বারবার পাঠাচ্ছে',
+    link: 'লিংক পাঠানোর চেষ্টা',
+    risky: 'সন্দেহজনক লিংক পাঠানোর চেষ্টা',
+    contact: 'ফোন নম্বর / ইমেইল পাঠানোর চেষ্টা'
+  };
+  function guardTitle(e) {
+    var d = String(e.detail || ''), muted = false;
+    if (/_muted$/.test(d)) { muted = true; d = d.replace(/_muted$/, ''); }
+    return 'User ' + e.side + ' · ' + (GUARD_TXT[d] || 'সতর্কতা') + (muted ? ' → ৩০ সেকেন্ড মিউট' : '');
+  }
+  function guardIcon(e) { return e.kind === 'link' ? '🔗' : '⚡'; }
+  function renderGuard(freshId) {
+    var host = $('gdList');
+    host.textContent = '';
+    guardData.slice().reverse().forEach(function (e) {
+      var risky = /^risky/.test(String(e.detail || ''));
+      var row = el('div', 'grow' + (e.id === freshId ? ' fresh' : ''));
+      var ic = el('span', 'gic ' + (risky ? 'risky' : e.kind === 'link' ? 'link' : 'flood'));
+      ic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TAG_ICO[e.kind === 'link' ? 'link' : 'flood'] + '</svg>'; // static icon markup only
+      var tx = el('div', 'gtx');
+      tx.appendChild(el('b', '', '#' + e.roomId + ' · ' + guardTitle(e)));
+      if (e.sample) tx.appendChild(el('span', '', e.sample)); // XSS-safe
+      var tm = el('div', 'gtime', fmtTime(e.at));
+      if (e.n > 1) tm.appendChild(el('i', '', '×' + e.n));
+      row.appendChild(ic); row.appendChild(tx); row.appendChild(tm);
+      row.addEventListener('click', function () {
+        watchRoom(e.roomId, false);
+        var vh = $('vHead'); if (vh && vh.scrollIntoView) vh.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+      host.appendChild(row);
+    });
+    host.hidden = !guardData.length;
+    $('gdEmpty').hidden = !!guardData.length;
+    $('gdCount').textContent = guardData.length;
+    $('gdCount').classList.toggle('zero', !guardData.length);
+    $('gdClear').disabled = !guardData.length;
+  }
+  makeArm($('gdClear'), 'সব সতর্কতা মুছবেন? আবার ট্যাপ', function () {
+    if (!socket) return;
+    socket.emit('guard-clear', function (res) { toast(res && res.ok ? res.cleared + ' টি সতর্কতা মুছে ফেলা হয়েছে।' : 'ব্যর্থ হয়েছে।'); });
+  });
+
+  function clearReportsUi() { guardData = []; renderGuard(null); reportsData = []; rpBanOpen = {}; rpSnapOpen = {}; rpArmed = {}; rpLiveKey = ''; renderReports(); }
+
+  makeArm($('rpClearReviewed'), 'রিভিউড মুছবেন? আবার ট্যাপ', function () {
+    if (!socket) return;
+    socket.emit('report-clear', { scope: 'reviewed' }, function (res) { toast(res && res.ok ? res.cleared + ' টি রিভিউড রিপোর্ট মুছে ফেলা হয়েছে।' : 'ব্যর্থ হয়েছে।'); });
+  });
+  makeArm($('rpClearAll'), 'সব রিপোর্ট মুছবেন? আবার ট্যাপ', function () {
+    if (!socket) return;
+    socket.emit('report-clear', { scope: 'all' }, function (res) { toast(res && res.ok ? res.cleared + ' টি রিপোর্ট মুছে ফেলা হয়েছে।' : 'ব্যর্থ হয়েছে।'); });
+  });
+
   /* ---------- Viewer ---------- */
   var vBody = $('vBody');
   var endArm = makeArm($('endBtn'), 'নিশ্চিত? আবার ট্যাপ করুন', function () {
@@ -649,7 +1130,8 @@
   });
   function banGo(side) {
     if (!watching || watchEnded || !socket) return;
-    socket.emit('ban-user', { roomId: watching, side: side }, function (res) {
+    socket.emit('ban-user', { roomId: watching, side: side, reason: $('vReason').value }, function (res) {
+      if (res && res.ok) $('vReason').value = '';
       if (res && res.ok) toast('🚫 User ' + side + ' কে ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।');
       else addSys('ব্যান করা যায়নি (হয়তো room আগেই শেষ হয়েছে)।', true);
     });
@@ -657,7 +1139,7 @@
   var banAArm = makeArm($('banA'), 'ব্যান A? আবার ট্যাপ', function () { banGo('A'); });
   var banBArm = makeArm($('banB'), 'ব্যান B? আবার ট্যাপ', function () { banGo('B'); });
   function disarmAll() { endArm.disarm(); banAArm.disarm(); banBArm.disarm(); }
-  function setActions(on) { $('endBtn').disabled = $('banA').disabled = $('banB').disabled = !on; }
+  function setActions(on) { $('endBtn').disabled = $('banA').disabled = $('banB').disabled = $('vReason').disabled = !on; }
 
   function resetViewer() {
     watching = null; watchEnded = false;

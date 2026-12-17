@@ -28,6 +28,18 @@ const ROOM_BUFFER_MAX = 100;          // RAM-only messages kept per room (admin 
 const GRACE_MS = 12000;               // how long a room survives after one side drops
 const BAN_MS = 24 * 60 * 60 * 1000;   // temp ban length
 const REPLY_SNIPPET_MAX = 120;        // characters kept in a quoted reply preview
+const DUP_WINDOW_MS = 20000;          // same text repeated inside this window counts as flooding
+const DUP_MAX = 4;                    // the 4th identical message in a row is rejected
+const LINK_STRIKES_BEFORE_MUTE = 3;   // link / contact attempts before a temporary mute
+const LINK_MUTE_MS = 30000;           // mute length after repeated link attempts
+const GUARD_LOG_MAX = 50;             // RAM-only flood / link alert feed size for /admin
+const GUARD_MERGE_MS = 8000;          // repeated alerts of one kind from one user merge inside this window
+const GUARD_SAMPLE_MAX = 80;          // characters of the offending text kept in an alert
+const BAN_REASON_MAX = 140;           // max characters in a ban reason shown to the banned user
+const REPORTS_MAX = 100;              // RAM-only report inbox size (oldest dropped first)
+const REPORT_TTL_MS = 24 * 60 * 60 * 1000; // reports auto-expire after this long
+const REPORT_SNAPSHOT_MAX = 30;       // recent messages copied into a report
+const UA_MAX = 300;                   // max characters kept from the User-Agent header
 const BROADCAST_MAX = 240;            // max characters in an admin announcement
 const BROADCAST_TTL_MS = 30 * 60 * 1000; // announcement auto-expires after this long
 const ADMIN_TOKEN_TTL_MS = 8 * 60 * 60 * 1000;
@@ -118,8 +130,11 @@ const blocks = new Map();         // sid -> Set(blocked sids)
 const blockTimers = new Map();    // sid -> cleanup timer
 const sidConn = new Map();        // sid -> live socket count
 const ipCount = new Map();        // ip -> live socket count
-const banIp = new Map();          // ip  -> expiresAt (24h temp ban)
-const banSid = new Map();         // sid -> expiresAt (24h temp ban)
+const banIp = new Map();          // ip  -> { exp, reason } (24h temp ban)
+const banSid = new Map();         // sid -> { exp, reason } (24h temp ban)
+const reports = new Map();        // report id -> report (RAM only, capped, auto-expiring)
+const muteSid = new Map();        // sid -> mutedUntil (so a reload does not lift a spam mute)
+let guardLog = [];                // newest-last flood / link alerts for /admin (RAM only, capped)
 const adminTokens = new Map();    // token -> expiresAt
 const loginFails = new Map();     // ip -> { count, resetAt }
 const inflight = new Set();       // pending archive webhook requests
@@ -155,6 +170,27 @@ function cleanText(t) {
     .replace(PHONE_RE, '[number removed]')
     .replace(latinRe, mask)
     .replace(banglaRe, mask);
+}
+
+// Link shorteners, IP grabbers and "move to another app" invites: the usual scam / doxxing bait.
+const RISKY_RE = /(bit\.ly|tinyurl|cutt\.ly|is\.gd|rb\.gy|shorturl|t\.co\/|grabify|iplogger|2no\.co|t\.me\/|telegram\.me|wa\.me|discord\.gg|chat\.whatsapp)/i;
+
+// Smart link guard: what a message tried to share before cleanText() strips it.
+function inspectText(t) {
+  const hit = (re) => {
+    re.lastIndex = 0;
+    const m = re.exec(t);
+    re.lastIndex = 0;
+    return m ? m[0] : '';
+  };
+  const mail = hit(EMAIL_RE);
+  const url = hit(URL_RE);
+  const phone = hit(PHONE_RE);
+  if (!mail && !url && !phone) return null;
+  const sample = Array.from(url || mail || phone).slice(0, GUARD_SAMPLE_MAX).join('');
+  if (url && RISKY_RE.test(url)) return { detail: 'risky', sample };
+  if (url) return { detail: 'link', sample };
+  return { detail: 'contact', sample };
 }
 
 function snippet(t) {
@@ -231,28 +267,137 @@ function otherSide(side) {
 }
 
 /* ------------------------------ Temp bans ------------------------------ */
-// Returns remaining ban time in ms (0 = not banned). Expired entries are dropped.
+// Returns { ms, reason } for the longest active ban (ms 0 = not banned). Expired entries are dropped.
 function banRemaining(ip, sid) {
   const now = Date.now();
-  let rem = 0;
+  let ms = 0;
+  let reason = '';
   const a = banIp.get(ip);
   if (a) {
-    if (a > now) rem = Math.max(rem, a - now);
+    if (a.exp > now) { ms = a.exp - now; reason = a.reason; }
     else banIp.delete(ip);
   }
   const b = banSid.get(sid);
   if (b) {
-    if (b > now) rem = Math.max(rem, b - now);
-    else banSid.delete(sid);
+    if (b.exp > now) {
+      if (b.exp - now >= ms) { ms = b.exp - now; reason = b.reason || reason; }
+    } else banSid.delete(sid);
   }
-  return rem;
+  return { ms, reason };
 }
 
-function kickBanned(s, ms) {
+function kickBanned(s, ms, reason) {
   s.data.banned = true; // socket.use() middleware below drops every further packet from it
-  s.emit('banned', { ms });
+  s.emit('banned', { ms, reason: reason || '' });
   const t = setTimeout(() => s.disconnect(true), 300);
   if (t.unref) t.unref();
+}
+
+function cleanReason(v) {
+  let t = typeof v === 'string' ? v : '';
+  t = t.replace(/[\u0000-\u001F\u007F\u200B\uFEFF]/g, ' ').trim();
+  const chars = Array.from(t);
+  return chars.length > BAN_REASON_MAX ? chars.slice(0, BAN_REASON_MAX).join('') : t;
+}
+
+// 24h ban for a session (+ its IP when BAN_BY_IP is on). Ends its live chat and kicks every open tab.
+function applyBan(sid, ip, reason) {
+  const entry = { exp: Date.now() + BAN_MS, reason };
+  if (BAN_BY_IP && ip && ip !== 'unknown') banIp.set(ip, entry);
+  banSid.set(sid, entry);
+  io.of('/').sockets.forEach((s) => {
+    if (s.data.sid !== sid) return;
+    removeFromQueue(s);
+    const r = roomOf.get(s.id);
+    if (r) endRoom(r.room, 'banned', s); // partner gets "partner-left"
+    kickBanned(s, BAN_MS, reason);
+  });
+  // A banned user who is mid-reconnect (grace period) still holds a seat: close that room too.
+  rooms.forEach((room) => {
+    if (room.a.data.sid === sid) endRoom(room, 'banned', room.a);
+    else if (room.b.data.sid === sid) endRoom(room, 'banned', room.b);
+  });
+}
+
+/* ------------------------------ Flood & link guard ------------------------------ */
+function mutedUntil(socket) {
+  return Math.max(socket.data.mutedUntil || 0, muteSid.get(socket.data.sid) || 0);
+}
+
+function muteFor(socket, ms) {
+  const until = Date.now() + ms;
+  socket.data.mutedUntil = until;
+  muteSid.set(socket.data.sid, until);
+}
+
+// Flags a room for moderators. kind: 'flood' | 'link'. Repeats from the same user merge into one alert.
+function guardFlag(room, side, kind, detail, sample) {
+  const now = Date.now();
+  room.flags[kind] += 1;
+  const last = guardLog[guardLog.length - 1];
+  if (last && last.roomId === room.id && last.side === side && last.kind === kind && now - last.at < GUARD_MERGE_MS) {
+    last.n += 1;
+    last.at = now;
+    last.detail = detail;
+    if (sample) last.sample = sample;
+    adminNs.emit('guard', { entry: last, fresh: false });
+    return;
+  }
+  const entry = { id: crypto.randomBytes(4).toString('hex'), roomId: room.id, side, kind, detail, sample: sample || '', at: now, n: 1 };
+  guardLog.push(entry);
+  if (guardLog.length > GUARD_LOG_MAX) guardLog.shift();
+  adminNs.emit('guard', { entry, fresh: true });
+}
+
+/* ------------------------------ Reports (RAM only) ------------------------------ */
+// Connection facts of one chat participant, taken from the live socket session.
+function sessionInfo(s, side) {
+  return {
+    side,
+    socketId: s.id,
+    sid: s.data.sid,
+    ip: s.data.ip || 'unknown',
+    xff: s.data.xff || '',
+    ua: s.data.ua || '',
+    joinedAt: s.data.joinedAt || null,
+    connected: !!s.connected
+  };
+}
+
+function createReport(room, reporterSide) {
+  const reportedSide = otherSide(reporterSide);
+  const target = reportedSide === 'A' ? room.a : room.b;
+  const now = Date.now();
+  const report = {
+    id: crypto.randomBytes(5).toString('hex'),
+    roomId: room.id,
+    at: now,
+    reporterSide,
+    reported: sessionInfo(target, reportedSide),
+    roomStartedAt: room.startedAt,
+    msgCount: room.count,
+    messages: room.buf.slice(-REPORT_SNAPSHOT_MAX).map((m) => ({
+      id: m.id,
+      from: m.from,
+      text: m.text,
+      t: m.t,
+      reply: m.reply ? { id: m.reply.id, text: m.reply.text, from: m.reply.from } : null
+    })),
+    reviewed: false,
+    banned: false,
+    banReason: ''
+  };
+  reports.set(report.id, report);
+  while (reports.size > REPORTS_MAX) reports.delete(reports.keys().next().value);
+  return report;
+}
+
+function reportList() {
+  return Array.from(reports.values()).reverse(); // newest first
+}
+
+function pushReports() {
+  adminNs.emit('reports', reportList());
 }
 
 /* ------------------------------ Chat archive (optional) ------------------------------ */
@@ -325,6 +470,8 @@ function createRoom(a, b) {
     log: [],                     // archive transcript (only filled when SHEET_WEBHOOK_URL is set)
     archived: false,
     reports: new Set(),          // sides that reported this room
+    seen: { A: 0, B: 0 },        // highest message id each side has seen (read receipts, RAM only)
+    flags: { flood: 0, link: 0 }, // flood / link guard hits in this room
     away: { A: null, B: null },  // grace timers while a side is disconnected
     tokens
   };
@@ -399,6 +546,7 @@ function resumeRoom(socket, ref) {
 
   socket.emit('resumed', {
     count: room.count,
+    seen: room.seen[other],
     partnerAway: !!room.away[other],
     buf: room.buf.map((m) => ({
       id: m.id,
@@ -432,16 +580,17 @@ function windowAllowed(socket, key, windowMs, max) {
   return true;
 }
 
+// Returns null (ok), 'rate', 'muted' or 'muted_now' (this message triggered the mute).
 function checkMsgRate(socket) {
   const now = Date.now();
-  if (now < socket.data.mutedUntil) return 'muted';
+  if (now < mutedUntil(socket)) return 'muted';
   socket.data.msgTimes = socket.data.msgTimes.filter((t) => now - t < MSG_WINDOW_MS);
   if (socket.data.msgTimes.length >= MSG_MAX_IN_WINDOW) {
     socket.data.strikes += 1;
     if (socket.data.strikes >= STRIKES_BEFORE_MUTE) {
-      socket.data.mutedUntil = now + MUTE_MS;
+      muteFor(socket, MUTE_MS);
       socket.data.strikes = 0;
-      return 'muted';
+      return 'muted_now';
     }
     return 'rate';
   }
@@ -458,6 +607,8 @@ function snapshot() {
       count: r.count,
       reports: r.reports.size,
       reported: r.reports.size > 0,
+      flood: r.flags.flood,
+      link: r.flags.link,
       away: !!(r.away.A || r.away.B)
     }))
     .sort((x, y) => y.age - x.age);
@@ -466,6 +617,7 @@ function snapshot() {
     rooms: rooms.size,
     waiting: queue.length,
     banned: banSid.size,
+    reportsOpen: Array.from(reports.values()).filter((x) => !x.reviewed).length,
     broadcast: broadcast ? { text: broadcast.text, at: broadcast.at } : null,
     list
   };
@@ -537,6 +689,16 @@ adminNs.use((socket, next) => {
 
 adminNs.on('connection', (socket) => {
   socket.emit('state', snapshot());
+  socket.emit('reports', reportList());
+  socket.emit('guard-log', guardLog);
+
+  socket.on('guard-clear', (cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    const n = guardLog.length;
+    guardLog = [];
+    adminNs.emit('guard-log', guardLog);
+    ack({ ok: true, cleared: n });
+  });
 
   socket.on('watch', (roomId, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
@@ -574,7 +736,7 @@ adminNs.on('connection', (socket) => {
     ack({ ok: true });
   });
 
-  // Ban one side of a live room for 24h (IP + session kept in RAM only).
+  // Ban one side of a live room for 24h, with an optional reason (IP + session kept in RAM only).
   socket.on('ban-user', (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     const room = p && typeof p.roomId === 'string' ? rooms.get(p.roomId) : null;
@@ -582,18 +744,75 @@ adminNs.on('connection', (socket) => {
     if (!room || (side !== 'A' && side !== 'B')) return ack({ ok: false });
 
     const target = side === 'A' ? room.a : room.b;
-    const exp = Date.now() + BAN_MS;
-    if (BAN_BY_IP && target.data.ip && target.data.ip !== 'unknown') banIp.set(target.data.ip, exp);
-    banSid.set(target.data.sid, exp);
+    const reason = cleanReason(p.reason);
+    const sid = target.data.sid;
     console.log('[admin] banned user ' + side + ' of room ' + room.id + ' for 24h' + (BAN_BY_IP ? ' (ip + session)' : ' (session only)'));
+    applyBan(sid, target.data.ip, reason);
 
-    endRoom(room, 'banned', target); // partner gets "partner-left"
-    kickBanned(target, BAN_MS);
-    // Also drop any other open tabs of the same session.
-    io.of('/').sockets.forEach((s) => {
-      if (s.id !== target.id && s.data.sid === target.data.sid) kickBanned(s, BAN_MS);
+    let touched = false;
+    reports.forEach((rp) => {
+      if (rp.reported.sid === sid && !rp.banned) {
+        rp.banned = true;
+        rp.banReason = reason;
+        rp.reviewed = true;
+        touched = true;
+      }
     });
+    if (touched) pushReports();
     ack({ ok: true, ms: BAN_MS });
+  });
+
+  // Ban the reported user straight from a report. Works even after the room has ended,
+  // because the report keeps the session and IP it captured from the live socket.
+  socket.on('report-ban', (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    const rp = p && typeof p.id === 'string' ? reports.get(p.id) : null;
+    if (!rp) return ack({ ok: false });
+    const reason = cleanReason(p.reason);
+    const sid = rp.reported.sid;
+    console.log('[admin] banned reported user ' + rp.reported.side + ' of room ' + rp.roomId + ' for 24h (from report)');
+    applyBan(sid, rp.reported.ip, reason);
+    reports.forEach((x) => {
+      if (x.reported.sid === sid) {
+        x.banned = true;
+        x.banReason = reason;
+        x.reviewed = true;
+      }
+    });
+    pushReports();
+    ack({ ok: true, ms: BAN_MS });
+  });
+
+  socket.on('report-review', (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    const rp = p && typeof p.id === 'string' ? reports.get(p.id) : null;
+    if (!rp) return ack({ ok: false });
+    rp.reviewed = p.reviewed !== false;
+    pushReports();
+    ack({ ok: true, reviewed: rp.reviewed });
+  });
+
+  // Clear one report (p.id), every reviewed report (p.scope === 'reviewed') or all of them (p.scope === 'all').
+  socket.on('report-clear', (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    let n = 0;
+    if (p && typeof p.id === 'string') {
+      if (reports.delete(p.id)) n = 1;
+    } else if (p && p.scope === 'all') {
+      n = reports.size;
+      reports.clear();
+    } else if (p && p.scope === 'reviewed') {
+      reports.forEach((rp, id) => {
+        if (rp.reviewed) {
+          reports.delete(id);
+          n += 1;
+        }
+      });
+    } else {
+      return ack({ ok: false });
+    }
+    pushReports();
+    ack({ ok: true, cleared: n });
   });
 
   socket.on('clear-bans', (cb) => {
@@ -631,11 +850,17 @@ io.on('connection', (socket) => {
   const rawSid = socket.handshake.auth && socket.handshake.auth.sid;
   socket.data.sid = typeof rawSid === 'string' && SID_RE.test(rawSid) ? rawSid : crypto.randomUUID();
   socket.data.ip = ip;
+  // Connection facts shown to moderators when this user is reported (kept in RAM with the socket only).
+  const rawXff = socket.handshake.headers['x-forwarded-for'];
+  const rawUa = socket.handshake.headers['user-agent'];
+  socket.data.xff = typeof rawXff === 'string' ? rawXff.slice(0, 200) : '';
+  socket.data.ua = typeof rawUa === 'string' ? rawUa.slice(0, UA_MAX) : '';
+  socket.data.joinedAt = Date.now();
 
   // Banned users only ever see the ban screen.
-  const banMs = banRemaining(ip, socket.data.sid);
-  if (banMs > 0) {
-    socket.emit('banned', { ms: banMs });
+  const ban = banRemaining(ip, socket.data.sid);
+  if (ban.ms > 0) {
+    socket.emit('banned', { ms: ban.ms, reason: ban.reason });
     const t = setTimeout(() => socket.disconnect(true), 300);
     if (t.unref) t.unref();
     return;
@@ -658,6 +883,10 @@ io.on('connection', (socket) => {
   socket.data.reportTimes = [];
   socket.data.strikes = 0;
   socket.data.mutedUntil = 0;
+  socket.data.lastText = '';
+  socket.data.lastTextAt = 0;
+  socket.data.dupCount = 0;
+  socket.data.linkStrikes = 0;
   socket.data.lastTyping = 0;
   sidConnect(socket.data.sid);
 
@@ -709,7 +938,11 @@ io.on('connection', (socket) => {
     if (!r || !partner) return ack({ ok: false, reason: 'no_partner' });
 
     const rate = checkMsgRate(socket);
-    if (rate) return ack({ ok: false, reason: rate });
+    if (rate) {
+      // Flood guard: tell moderators the moment someone hits the limiter or gets muted.
+      if (rate !== 'muted') guardFlag(r.room, r.side, 'flood', rate === 'muted_now' ? 'muted' : 'rate', '');
+      return ack({ ok: false, reason: rate === 'muted_now' ? 'muted' : rate });
+    }
 
     let text = payload && typeof payload === 'object' ? payload.text : payload;
     if (typeof text !== 'string') return ack({ ok: false, reason: 'invalid' });
@@ -719,6 +952,33 @@ io.on('connection', (socket) => {
 
     const clean = cleanText(text);
     const room = r.room;
+
+    // Flood guard: the same text sent again and again is rejected.
+    const now = Date.now();
+    const key = clean.toLowerCase();
+    if (key === socket.data.lastText && now - socket.data.lastTextAt < DUP_WINDOW_MS) socket.data.dupCount += 1;
+    else socket.data.dupCount = 1;
+    socket.data.lastText = key;
+    socket.data.lastTextAt = now;
+    if (socket.data.dupCount >= DUP_MAX) {
+      guardFlag(room, r.side, 'flood', 'dup', snippet(clean).slice(0, GUARD_SAMPLE_MAX));
+      return ack({ ok: false, reason: 'dup' });
+    }
+
+    // Smart link guard: links / numbers / emails are stripped by cleanText(); warn the sender,
+    // flag the room for moderators and mute repeat offenders for a short while.
+    let warn;
+    const found = inspectText(text);
+    if (found) {
+      socket.data.linkStrikes += 1;
+      warn = 'link';
+      if (socket.data.linkStrikes >= LINK_STRIKES_BEFORE_MUTE) {
+        socket.data.linkStrikes = 0;
+        muteFor(socket, LINK_MUTE_MS);
+        warn = 'link_muted';
+      }
+      guardFlag(room, r.side, 'link', warn === 'link_muted' ? found.detail + '_muted' : found.detail, found.sample);
+    }
 
     // Quoted reply: the preview text always comes from the server's own copy of the message.
     let replyRef = null;
@@ -741,7 +1001,18 @@ io.on('connection', (socket) => {
     // If the partner is mid-reconnect this emit is dropped; they get it from room.buf on resume.
     partner.emit('message', { id, text: clean, reply: view(otherSide(r.side)) });
     adminNs.to('watch:' + room.id).emit('room-msg', { roomId: room.id, msg: entry });
-    ack({ ok: true, id, text: clean, reply: view(r.side) });
+    ack({ ok: true, id, text: clean, reply: view(r.side), warn });
+  });
+
+  // Read receipt: this side has seen the partner's messages up to `id` (kept in RAM with the room only).
+  socket.on('seen', (id) => {
+    const r = roomOf.get(socket.id);
+    if (!r || !Number.isInteger(id)) return;
+    const room = r.room;
+    if (id < 1 || id > room.count || id <= room.seen[r.side]) return;
+    room.seen[r.side] = id;
+    const partner = partnerOf(socket);
+    if (partner) partner.emit('seen', { id });
   });
 
   socket.on('react', (p) => {
@@ -764,7 +1035,8 @@ io.on('connection', (socket) => {
     if (partner) partner.emit('typing', v === true);
   });
 
-  // Report the current chat: highlights the room in /admin (chat is not ended automatically).
+  // Report the current chat: files a report about the partner in /admin's Reports inbox and
+  // highlights the room (chat is not ended automatically).
   socket.on('report', (a, b) => {
     const ack = typeof a === 'function' ? a : typeof b === 'function' ? b : () => {};
     const r = roomOf.get(socket.id);
@@ -775,7 +1047,9 @@ io.on('connection', (socket) => {
     const room = r.room;
     if (room.reports.has(r.side)) return ack({ ok: true, already: true });
     room.reports.add(r.side);
-    adminNs.emit('reported', { roomId: room.id, reports: room.reports.size });
+    const report = createReport(room, r.side);
+    adminNs.emit('reported', { roomId: room.id, reports: room.reports.size, reportId: report.id, side: report.reported.side });
+    pushReports();
     ack({ ok: true });
   });
 
@@ -830,12 +1104,23 @@ setInterval(() => {
   loginFails.forEach((f, ip) => {
     if (now > f.resetAt) loginFails.delete(ip);
   });
-  banIp.forEach((exp, k) => {
-    if (now > exp) banIp.delete(k);
+  banIp.forEach((b, k) => {
+    if (now > b.exp) banIp.delete(k);
   });
-  banSid.forEach((exp, k) => {
-    if (now > exp) banSid.delete(k);
+  banSid.forEach((b, k) => {
+    if (now > b.exp) banSid.delete(k);
   });
+  muteSid.forEach((until, k) => {
+    if (now > until) muteSid.delete(k);
+  });
+  let dropped = false;
+  reports.forEach((rp, id) => {
+    if (now - rp.at > REPORT_TTL_MS) {
+      reports.delete(id);
+      dropped = true;
+    }
+  });
+  if (dropped) pushReports();
   if (broadcast && now - broadcast.at > BROADCAST_TTL_MS) {
     broadcast = null;
     io.emit('announcement-clear');

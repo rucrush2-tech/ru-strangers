@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="RU Strangers">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <title>RU Strangers</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -192,6 +194,18 @@
   .sys { align-self:center; text-align:center; color:var(--label2); font-size:13px; padding:8px 20px; max-width:90%; animation:sysIn .5s var(--ease-ios) both; }
   @keyframes sysIn { from { transform:translateY(8px); opacity:0; } to { transform:none; opacity:1; } }
 
+  /* Seen receipt (under the last message the stranger has read) */
+  .seen { display:flex; justify-content:flex-end; align-items:center; gap:3px; padding:2px 6px 0; font-size:11.5px; font-weight:500; color:var(--label2);
+    animation:seenIn .45s var(--spring) both; }
+  .seen svg { width:13px; height:13px; color:var(--blue); }
+  @keyframes seenIn { from { opacity:0; transform:translateY(-5px) scale(.85); } to { opacity:1; transform:none; } }
+
+  /* Double-tap heart burst */
+  .burst { position:absolute; left:50%; top:50%; width:64px; height:64px; margin:-32px 0 0 -32px; z-index:3; pointer-events:none; color:#ff375f;
+    filter:drop-shadow(0 6px 14px rgba(255,55,95,.55)); animation:burst .8s var(--spring) both; }
+  .burst svg { width:100%; height:100%; }
+  @keyframes burst { 0% { transform:scale(.2) rotate(-18deg); opacity:0; } 30% { transform:scale(1.25) rotate(6deg); opacity:1; } 55% { transform:scale(1) rotate(0); opacity:1; } 100% { transform:scale(1.15) translateY(-22px); opacity:0; } }
+
   /* Typing indicator */
   .typing-row { display:none; margin-top:2px; }
   .typing-row.show { display:flex; }
@@ -304,6 +318,45 @@
   .ann .icon-btn { width:30px; height:30px; flex:none; color:var(--label2); }
   .ann .icon-btn svg { width:16px; height:16px; }
 
+  /* Install (Add to Home Screen) card */
+  .install { margin:14px 16px 0; padding:12px 12px 12px 14px; border-radius:20px; display:flex; align-items:center; gap:12px;
+    background:var(--glass-card); border:.5px solid var(--glass-border); -webkit-backdrop-filter:blur(24px) saturate(180%); backdrop-filter:blur(24px) saturate(180%);
+    animation:chipIn .6s var(--spring) both; }
+  .install .ai { width:44px; height:44px; border-radius:12px; flex:none; box-shadow:0 4px 14px rgba(10,132,255,.35); }
+  .install .tx { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.3; }
+  .install .tx b { font-size:15.5px; font-weight:600; }
+  .install .tx span { font-size:13px; color:var(--label2); }
+  .install .go { border:0; border-radius:999px; padding:7px 15px; font-weight:600; font-size:14.5px; background:var(--blue); color:#fff; flex:none;
+    transition:transform .4s var(--spring); }
+  .install .go:active { transform:scale(.92); transition-duration:.1s; }
+  .install .icon-btn { width:28px; height:28px; flex:none; color:var(--label2); }
+  .install .icon-btn svg { width:14px; height:14px; }
+
+  /* Bottom sheets (share card, iOS install guide) */
+  .sheet-bg { position:absolute; inset:0; z-index:70; background:rgba(0,0,0,.5); opacity:0; transition:opacity .3s; display:flex; align-items:flex-end; }
+  .sheet-bg.in { opacity:1; }
+  .sheet { width:100%; max-height:92%; overflow-y:auto; border-radius:26px 26px 0 0; padding:10px 16px calc(16px + env(safe-area-inset-bottom));
+    background:var(--glass); border-top:.5px solid var(--glass-border); box-shadow:0 -12px 40px rgba(0,0,0,.45);
+    -webkit-backdrop-filter:blur(30px) saturate(190%); backdrop-filter:blur(30px) saturate(190%);
+    transform:translateY(100%); transition:transform .55s var(--spring); }
+  .sheet-bg.in .sheet { transform:none; }
+  .sheet .grab { width:38px; height:5px; border-radius:3px; background:var(--label3); margin:0 auto 12px; }
+  .sheet h3 { margin:0 0 2px; font-size:19px; text-align:center; }
+  .sheet .sub { margin:0 0 12px; font-size:13.5px; color:var(--label2); text-align:center; }
+  .sheet .prev { display:block; max-width:100%; max-height:38vh; margin:0 auto 14px; border-radius:16px; border:.5px solid var(--glass-border); box-shadow:var(--shadow); }
+  .sheet .acts { display:flex; flex-direction:column; gap:8px; }
+  .sbtn { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; border:0; border-radius:15px; padding:13px; font-weight:600; font-size:16px;
+    background:var(--fill); color:var(--label); transition:transform .4s var(--spring), opacity .2s; }
+  .sbtn:active { transform:scale(.96); transition-duration:.1s; }
+  .sbtn svg { width:20px; height:20px; flex:none; }
+  .sbtn.fb { background:#1877f2; color:#fff; box-shadow:0 8px 22px -8px rgba(24,119,242,.7); }
+  .sbtn.plain { background:transparent; color:var(--blue); padding:9px; }
+  .sheet .two { display:flex; gap:8px; }
+  .steps { list-style:none; margin:0 0 14px; padding:0; display:flex; flex-direction:column; gap:10px; }
+  .steps li { display:flex; align-items:center; gap:12px; padding:11px 14px; border-radius:16px; background:var(--fill); font-size:15.5px; }
+  .steps .n { width:26px; height:26px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; background:var(--blue); color:#fff; }
+  .steps svg { width:20px; height:20px; vertical-align:-4px; color:var(--blue); }
+
   /* Ban screen */
   .ban { position:absolute; inset:0; z-index:100; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:30px; text-align:center;
     animation:enterIn .7s var(--spring) both; }
@@ -315,6 +368,9 @@
   .ban p { margin:0; color:var(--label2); max-width:320px; }
   .ban .cd { font-size:42px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:1px; margin-top:12px; }
   .ban .btn-primary { max-width:280px; margin-top:16px; }
+  .ban .why { margin-top:10px; max-width:320px; padding:10px 14px; border-radius:16px; background:rgba(255,69,58,.14); border:.5px solid rgba(255,69,58,.35);
+    display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
+  .ban .why small { font-size:12px; font-weight:600; letter-spacing:.3px; color:var(--red); }
 
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
@@ -346,6 +402,15 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.8a4 4 0 018 0v2.7"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>
       </span>
       <span id="privTx" class="ptxt">চ্যাট শেষ হলে মেসেজ চিরতরে মুছে যাবে</span>
+    </div>
+
+    <div id="install" class="install" hidden>
+      <img class="ai" src="/icon-192.png" alt="" width="44" height="44">
+      <div class="tx"><b>অ্যাপ হিসেবে ইনস্টল করুন</b><span>হোম স্ক্রিন থেকে এক ট্যাপে খুলুন</span></div>
+      <button id="installGo" class="go" type="button">Install</button>
+      <button id="installX" class="icon-btn" type="button" aria-label="Dismiss install">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </div>
 
     <div class="sec-h">কমিউনিটি নিয়ম</div>
@@ -454,11 +519,54 @@
     </button>
   </div>
 
+  <!-- Share sheet for the saved chat image -->
+  <div id="shareBg" class="sheet-bg" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shareH">
+      <div class="grab"></div>
+      <h3 id="shareH">চ্যাট ইমেজ তৈরি হয়েছে</h3>
+      <p class="sub">সেভ করুন অথবা ফেসবুকে শেয়ার করুন</p>
+      <img id="sharePrev" class="prev" alt="Chat image preview">
+      <div class="acts">
+        <button id="shareFb" class="sbtn fb" type="button">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12a10 10 0 10-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46H15.2c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0022 12z"/></svg>
+          Share to Facebook
+        </button>
+        <div class="two">
+          <button id="shareSave" class="sbtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14"/></svg>
+            Save Image
+          </button>
+          <button id="shareCopy" class="sbtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>
+            Copy Link
+          </button>
+        </div>
+        <button id="shareClose" class="sbtn plain" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS "Add to Home Screen" guide -->
+  <div id="iosBg" class="sheet-bg" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="iosH">
+      <div class="grab"></div>
+      <h3 id="iosH">হোম স্ক্রিনে যুক্ত করুন</h3>
+      <p id="iosSub" class="sub">iPhone / iPad-এ মাত্র ৩ ধাপ</p>
+      <ol id="iosSteps" class="steps">
+        <li><span class="n">1</span><span>নিচের <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Share"><path d="M12 15V3.5M8 7l4-4 4 4"/><path d="M6.5 11H6a2 2 0 00-2 2v6a2 2 0 002 2h12a2 2 0 002-2v-6a2 2 0 00-2-2h-.5"/></svg> <b>Share</b> বাটনে ট্যাপ করুন</span></li>
+        <li><span class="n">2</span><span><b>Add to Home Screen</b> বেছে নিন</span></li>
+        <li><span class="n">3</span><span>উপরে ডানে <b>Add</b> চাপুন</span></li>
+      </ol>
+      <div class="acts"><button id="iosClose" class="sbtn" type="button">বুঝেছি</button></div>
+    </div>
+  </div>
+
   <!-- Ban notice -->
   <div id="ban" class="ban" hidden>
     <div class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></div>
     <h2>অ্যাক্সেস সাময়িকভাবে বন্ধ</h2>
     <p>কমিউনিটি নিয়ম লঙ্ঘনের কারণে আপনাকে ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।</p>
+    <div id="banWhy" class="why" hidden><small>কারণ</small><span id="banWhyTx"></span></div>
     <div id="banT" class="cd">--:--:--</div>
     <p>বাকি সময়</p>
     <button id="banDone" class="btn-primary" hidden>আবার চেষ্টা করুন</button>
@@ -635,6 +743,7 @@
   function clearMessages() {
     Array.prototype.slice.call(box.children).forEach(function (c) { if (c !== typingRow) c.remove(); });
     msgs.clear(); lastWho = null; lastBubble = null;
+    seenUpTo = 0; seenSent = 0; lastThemId = 0; if (seenEl) { seenEl.remove(); seenEl = null; }
     hideTyping(); closePicker(); clearReply(); hideIce(true);
   }
 
@@ -674,10 +783,71 @@
     box.insertBefore(row, typingRow);
     var rec = { id: id, row: row, wrap: wrap, bubble: b, mine: who === 'me', myR: null, theirR: null, badge: null, text: text, dragged: false };
     msgs.set(id, rec);
-    b.addEventListener('click', function () { if (!rec.dragged) togglePicker(rec); });
+    b.addEventListener('click', function () { if (!rec.dragged) onBubbleTap(rec); });
     attachSwipe(rec);
     trimDom();
+    if (who === 'them') { if (id > lastThemId) lastThemId = id; sendSeen(); }
+    else renderSeen();
     if (stick || who === 'me') scrollDown();
+  }
+
+  /* ---------- Seen / read receipts (live session only, nothing is stored) ---------- */
+  var seenUpTo = 0;     // the stranger has seen my messages up to this id
+  var seenSent = 0;     // last id I reported as seen
+  var lastThemId = 0;   // newest message from the stranger
+  var seenEl = null;
+  function canSee() { return !document.hidden && state === 'chatting' && !chat.hidden; }
+  function sendSeen() {
+    if (!canSee() || lastThemId <= seenSent || !socket.connected) return;
+    seenSent = lastThemId;
+    socket.emit('seen', lastThemId);
+  }
+  document.addEventListener('visibilitychange', sendSeen);
+  window.addEventListener('focus', sendSeen);
+  function renderSeen() {
+    var target = null;
+    msgs.forEach(function (r) { if (r.mine && r.id <= seenUpTo && (!target || r.id > target.id)) target = r; });
+    if (!target) { if (seenEl) { seenEl.remove(); seenEl = null; } return; }
+    if (seenEl && seenEl.parentNode === target.wrap) return;
+    var stick = nearBottom();
+    if (seenEl) seenEl.remove();
+    seenEl = document.createElement('div');
+    seenEl.className = 'seen';
+    seenEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12.5l4 4 8-9"/><path d="M11 16.5l1.5 1.5 9-10.5"/></svg>';
+    seenEl.appendChild(document.createTextNode('Seen'));
+    target.wrap.appendChild(seenEl);
+    if (stick) scrollDown();
+  }
+
+  /* ---------- Tap = reaction menu, double-tap = quick heart ---------- */
+  var tapRec = null, tapAt = 0, tapT = null;
+  function onBubbleTap(rec) {
+    var now = Date.now();
+    if (tapRec === rec && now - tapAt < 320) {
+      clearTimeout(tapT); tapRec = null; tapAt = 0;
+      quickHeart(rec);
+      return;
+    }
+    tapRec = rec; tapAt = now;
+    clearTimeout(tapT);
+    if (picker.classList.contains('show')) { togglePicker(rec); return; } // already open: react instantly
+    tapT = setTimeout(function () { tapRec = null; togglePicker(rec); }, 240);
+  }
+  function quickHeart(rec) {
+    if (state !== 'chatting') return;
+    closePicker();
+    try { var sel = window.getSelection && window.getSelection(); if (sel && sel.removeAllRanges) sel.removeAllRanges(); } catch (e) {}
+    var burst = document.createElement('span');
+    burst.className = 'burst';
+    burst.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+    rec.wrap.appendChild(burst);
+    setTimeout(function () { burst.remove(); }, 850);
+    if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+    if (rec.myR !== '❤️') {
+      rec.myR = '❤️';
+      renderBadge(rec);
+      socket.emit('react', { id: rec.id, emoji: '❤️' });
+    }
   }
 
   function addSys(text) {
@@ -1090,17 +1260,74 @@
       if (!blob) { toast('সেভ করা যায়নি'); return; }
       var name = 'ru-strangers-' + Date.now() + '.png', f = null;
       try { f = new File([blob], name, { type: 'image/png' }); } catch (e) {}
-      if (f && navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
-        navigator.share({ files: [f] }).then(function () { toast('Saved!'); }, function () {});
-        return;
-      }
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(blob); a.download = name;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
-      toast('Saved!');
+      openShare(blob, f, name);
     }, 'image/png');
   }
+
+  /* ---------- Share sheet: Share to Facebook / Save Image / Copy Link ---------- */
+  var shareBlob = null, shareFile = null, shareName = '', shareUrl = '';
+  var SITE_URL = location.origin + '/';
+  var SHARE_TEXT = 'RU Strangers — রাজশাহী বিশ্ববিদ্যালয়ের শিক্ষার্থীদের জন্য অ্যানোনিমাস চ্যাট';
+  function openSheet(bg) { bg.hidden = false; void bg.offsetWidth; bg.classList.add('in'); }
+  function closeSheet(bg) {
+    bg.classList.remove('in');
+    setTimeout(function () { if (!bg.classList.contains('in')) bg.hidden = true; }, 420);
+  }
+  function openShare(blob, file, name) {
+    if (shareUrl) URL.revokeObjectURL(shareUrl);
+    shareBlob = blob; shareFile = file; shareName = name;
+    shareUrl = URL.createObjectURL(blob);
+    $('sharePrev').src = shareUrl;
+    openSheet($('shareBg'));
+  }
+  function closeShare() { closeSheet($('shareBg')); }
+  function canShareFile() {
+    try { return !!(shareFile && navigator.share && navigator.canShare && navigator.canShare({ files: [shareFile] })); } catch (e) { return false; }
+  }
+  function downloadCard() {
+    var a = document.createElement('a');
+    a.href = shareUrl; a.download = shareName;
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  function copyLink(done) {
+    var ok = function () { toast(done || 'লিংক কপি হয়েছে'); };
+    var legacy = function () {
+      try {
+        var t = document.createElement('textarea');
+        t.value = SITE_URL; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
+        document.body.appendChild(t); t.select();
+        var good = document.execCommand('copy');
+        t.remove();
+        if (good) ok(); else toast(SITE_URL);
+      } catch (e) { toast(SITE_URL); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(SITE_URL).then(ok, legacy); else legacy();
+  }
+  $('shareFb').addEventListener('click', function () {
+    if (!shareBlob) return;
+    if (canShareFile()) {
+      // Opens the phone's share menu with the image attached: pick Facebook there to post it.
+      navigator.share({ files: [shareFile], title: 'RU Strangers', text: SHARE_TEXT + ' ' + SITE_URL })
+        .then(function () { toast('Shared!'); closeShare(); }, function () {});
+      return;
+    }
+    // No file sharing here (most desktop browsers): save the image and open Facebook's share box.
+    downloadCard();
+    try { window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(SITE_URL), '_blank', 'noopener'); } catch (e) {}
+    toast('ছবি ডাউনলোড হয়েছে — ফেসবুক পোস্টে যোগ করুন');
+  });
+  $('shareSave').addEventListener('click', function () {
+    if (!shareBlob) return;
+    if (canShareFile() && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
+      navigator.share({ files: [shareFile] }).then(function () { toast('Saved!'); }, function () {});
+      return;
+    }
+    downloadCard();
+    toast('Saved!');
+  });
+  $('shareCopy').addEventListener('click', function () { copyLink(); });
+  $('shareClose').addEventListener('click', closeShare);
+  $('shareBg').addEventListener('click', function (e) { if (e.target === $('shareBg')) closeShare(); });
   $('saveBtn').addEventListener('click', function () {
     var go = function () { try { drawCard(); } catch (e) { toast('সেভ করা যায়নি'); } };
     if (document.fonts && document.fonts.load) document.fonts.load('600 17px "Hind Siliguri"').then(go, go); else go();
@@ -1112,6 +1339,7 @@
     muted: 'স্প্যামের কারণে কিছুক্ষণ মেসেজ পাঠানো বন্ধ আছে।',
     too_long: 'মেসেজ সর্বোচ্চ ১০০০ অক্ষরের হতে পারে।',
     no_partner: 'Stranger এখন আর কানেক্টেড নেই।',
+    dup: 'একই মেসেজ বারবার পাঠানো যাচ্ছে না।',
     invalid: 'মেসেজ পাঠানো যায়নি।'
   };
 
@@ -1131,7 +1359,11 @@
     hideIce();
     socket.timeout(5000).emit('message', { text: f.text, replyTo: rp }, function (err, res) {
       if (err) { addSys('মেসেজ পাঠানো যায়নি। আবার চেষ্টা করুন।'); return; }
-      if (res && res.ok) addMsg(res.id, res.text, 'me', res.reply);
+      if (res && res.ok) {
+        addMsg(res.id, res.text, 'me', res.reply);
+        if (res.warn === 'link') addSys('⚠️ লিংক, ফোন নম্বর বা ইমেইল পাঠানো নিষেধ — তাই সরিয়ে দেওয়া হয়েছে।');
+        else if (res.warn === 'link_muted') addSys('⛔ বারবার লিংক/নম্বর পাঠানোর চেষ্টা করায় ৩০ সেকেন্ড মেসেজ পাঠানো বন্ধ থাকবে।');
+      }
       else addSys(REASONS[res && res.reason] || REASONS.invalid);
     });
     input.focus();
@@ -1165,6 +1397,9 @@
     socket.io.opts.reconnection = false;
     var end = Date.now() + Math.max(0, Number(d && d.ms) || 0);
     $('ban').hidden = false;
+    var why = d && typeof d.reason === 'string' ? d.reason.trim() : '';
+    $('banWhyTx').textContent = why; // XSS-safe
+    $('banWhy').hidden = !why;
     function tick() {
       var s = Math.max(0, Math.ceil((end - Date.now()) / 1000));
       $('banT').textContent = pad2(Math.floor(s / 3600)) + ':' + pad2(Math.floor((s % 3600) / 60)) + ':' + pad2(s % 60);
@@ -1215,6 +1450,14 @@
     if (rec.theirR) beep('msg');
   });
 
+  socket.on('seen', function (d) {
+    if (state !== 'chatting' || !d) return;
+    var id = Number(d.id);
+    if (!(id > seenUpTo)) return;
+    seenUpTo = id;
+    renderSeen();
+  });
+
   socket.on('typing', function (v) {
     if (state !== 'chatting') return;
     if (v) showTyping(); else hideTyping();
@@ -1244,6 +1487,9 @@
       if (!msgs.has(id)) addMsg(id, String(m.text), m.mine ? 'me' : 'them', m.reply);
     });
     if (msgs.size) hideIce(true);
+    if (Number(d.seen) > seenUpTo) seenUpTo = Number(d.seen);
+    renderSeen();
+    seenSent = 0; sendSeen();
     showReconn(!!d.partnerAway, 'স্ট্রেঞ্জার রিকানেক্ট হচ্ছে...');
   });
   socket.on('resume-failed', function () {
@@ -1318,6 +1564,46 @@
     };
     im.src = ic.src;
   }).catch(function () {});
+
+  /* ---------- Add to Home Screen: Android / desktop install prompt + iOS guide ---------- */
+  (function () {
+    var card = $('install'), deferred = null;
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+    var ua = navigator.userAgent;
+    var isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+    var iosSafari = isIOS && !/CriOS|FxiOS|EdgiOS|OPiOS|FBAN|FBAV|FB_IAB|Instagram|Line\//i.test(ua);
+    var snoozed = Number(getStored('ru_install_x') || 0) > Date.now();
+    function show() { if (!standalone && !snoozed) card.hidden = false; }
+    function hide() { card.hidden = true; }
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();          // keep the event so our own button can trigger the prompt
+      deferred = e;
+      show();
+    });
+    window.addEventListener('appinstalled', function () { deferred = null; hide(); toast('ইনস্টল হয়েছে!'); });
+    if (isIOS) show();             // iOS has no install event: show the guide instead
+
+    $('installGo').addEventListener('click', function () {
+      if (deferred) {
+        var d = deferred; deferred = null;
+        d.prompt();
+        if (d.userChoice && d.userChoice.then) d.userChoice.then(function (c) { if (c && c.outcome === 'accepted') hide(); }, function () {});
+        return;
+      }
+      if (isIOS) {
+        if (!iosSafari) {
+          $('iosSub').textContent = 'ইনস্টল করতে প্রথমে এই পেজটি Safari-তে খুলুন, তারপর নিচের ধাপগুলো অনুসরণ করুন';
+        }
+        openSheet($('iosBg'));
+      }
+    });
+    $('installX').addEventListener('click', function () {
+      snoozed = true; setStored('ru_install_x', String(Date.now() + 7 * 24 * 60 * 60 * 1000)); hide();
+    });
+    $('iosClose').addEventListener('click', function () { closeSheet($('iosBg')); });
+    $('iosBg').addEventListener('click', function (e) { if (e.target === $('iosBg')) closeSheet($('iosBg')); });
+  })();
 
   setState('ended');
   state = 'landing';
