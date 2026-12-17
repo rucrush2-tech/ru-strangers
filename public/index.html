@@ -630,15 +630,15 @@
   :root{--chat1:#625ce7;--chat2:#483ac6}html[data-chat=sea]{--chat1:#067c99;--chat2:#1856a9}html[data-chat=rose]{--chat1:#be3269;--chat2:#932c86}
   #messages .row.me .bubble,#dmMsgs .row.me .bubble,.send:not(:disabled){background:linear-gradient(130deg,var(--chat1),var(--chat2))}
   .large-title{display:flex;align-items:center;gap:7px;font-size:clamp(26px,8vw,38px);letter-spacing:-1px;margin-top:22px}.lead{line-height:1.5}
-  .shortcuts{display:grid;grid-template-columns:1.35fr 1fr;gap:9px;margin:10px 16px 0}
+  .shortcuts{display:grid;grid-template-columns:1fr;gap:9px;margin:10px 16px 0}
   .option,.textLink,.face,.rating,#panel select{font:inherit;font-size:14px;font-weight:600;border:1px solid var(--glass-border);border-radius:14px;padding:10px;background:var(--glass-card);color:var(--label);line-height:1.45;min-height:40px}
   .shortcuts .option::after{content:' ↗';color:var(--blue)}#startBtn::after{content:'  →'}#startBtn:not(:disabled),#profSave,.prof-btn.pri{background:linear-gradient(112deg,#4b44d8,#574fcf 53%,#146d97)}
   .textLink{background:none;color:var(--blue);border:none;display:block;margin:5px auto}.foot{margin-top:2px}.rule .n{background:#818cf822;color:var(--blue)}
   #panel{z-index:90}#panel .sheet{max-height:88%;background:var(--card)}#panelContent,#details{display:grid;gap:10px;font-size:15px;line-height:1.55;overflow-wrap:anywhere}#panelContent{margin:10px 0}#panelContent p{margin:4px 0}#panelTitle{margin:0;font-size:21px}#closePanel{font-size:26px}
   .setting{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--sep)}.setting .switch{flex:none}.setting span{overflow-wrap:anywhere}.dangerText{color:var(--red)}#panel select{background:var(--card2)}
   .gallery{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.face,.rating{padding:3px;font-size:24px}.face svg{width:29px;height:29px}.choices{display:flex;gap:6px;flex-wrap:wrap}.choices .option{font-size:13px;padding:6px 10px;min-height:34px}
-  .rule .n{width:30px;height:30px;font-weight:700}#details [aria-pressed=true]{background:#5145ce;color:white;border-color:#938cff}#details small,#panel small{color:var(--label2)}#bio,#panel textarea{font:inherit;font-size:16px;width:100%;margin:8px 0 12px;color:var(--label);border:1px solid var(--sep);padding:12px;background:var(--glass-card);border-radius:13px}
-  #posts article{border-radius:15px;padding:12px;background:var(--glass-card);margin:10px 0;white-space:pre-wrap}#toast{z-index:110;bottom:calc(90px + env(safe-area-inset-bottom))}
+  .rule .n{width:30px;height:30px;font-weight:700}#details [aria-pressed=true]{background:#5145ce;color:white;border-color:#938cff}#details small,#panel small{color:var(--label2)}#bio{font:inherit;font-size:16px;width:100%;margin:8px 0 12px;color:var(--label);border:1px solid var(--sep);padding:12px;background:var(--glass-card);border-radius:13px}
+#toast{z-index:110;bottom:calc(90px + env(safe-area-inset-bottom))}
   .portrait,.orb{font-size:48px}.orb{overflow:hidden}.orb svg{width:100%;height:100%}#profAv{font-size:30px}#miniAv{font-size:19px}#chatHead .title{cursor:pointer}
   #stAvatar[data-face]:not([data-face='']) svg{display:none}#stAvatar::after{content:attr(data-face);font-size:22px}
   #pair{position:absolute;inset:0;z-index:10;pointer-events:none;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--bg);animation:pairFade .72s ease both}#pair span:first-child{animation:meet .48s var(--spring)}#pair span+span{animation:meet .48s var(--spring);--dx:65px}
@@ -692,7 +692,7 @@
       <button id="profOpenBtn" class="prof-btn pri" type="button">সেট করুন</button>
     </div>
 
-    <div class="shortcuts"><button id="campus" class="option"></button><button id="settings" class="option"></button></div>
+    <div class="shortcuts"><button id="settings" class="option"></button></div>
     <div class="sec-h" id="rulesH">কমিউনিটি নিয়ম</div>
     <div class="group">
       <div class="cell rule"><span class="n">১</span><p>কাউকে হয়রানি, গালিগালাজ, হুমকি বা অশালীন আচরণ করা যাবে না।</p></div>
@@ -1026,7 +1026,7 @@
     var node=Array.from(document.querySelector(selector).childNodes).find(function(n){return n.nodeType===3 && n.textContent.trim();});
     if(node) copies.push(function(){ node.textContent=uiText(bn,en); });
   }
-  label('#campus','ক্যাম্পাস কনফেশন','Campus confessions');label('#settings','সেটিংস','Settings');label('#privacyLink','গোপনীয়তা ও শর্তাবলি','Privacy & terms');
+label('#settings','সেটিংস','Settings');label('#privacyLink','গোপনীয়তা ও শর্তাবলি','Privacy & terms');
   label('#language','EN' ,'বাংলা'); label('#language','Switch to English','বাংলায় দেখুন','aria-label');
   fragment('#island > span',' অনলাইন',' Online');
   label('.lead','রাজশাহী বিশ্ববিদ্যালয়ের শিক্ষার্থীদের জন্য পরিচয় গোপন রেখে আড্ডা','Anonymous chat for University of Rajshahi students');
@@ -1552,7 +1552,7 @@
     'মুভি, গান নাকি বই—কোনটায় বেশি সময় কাটে?',
     'শেষ কবে লাইব্রেরিতে গিয়েছিলে?',
     'একটা র‍্যান্ডম মজার ঘটনা শেয়ার করো',
-    'ছোট্ট একটা কনফেশন থাকলে বলো তো!'
+    'এখন কোন গানটা বেশি শুনছো?'
   ];
   }
   var ICE_POOL=icePool(), iceOffset = 0;
@@ -2797,7 +2797,7 @@
     $('iosBg').addEventListener('click', function (e) { if (e.target === $('iosBg')) closeSheet($('iosBg')); });
   })();
 
-  // Compact dialogs for preferences, campus and safety.
+  // Compact dialogs for preferences and safety.
   const tr=uiText, panel=$('panel'), content=$('panelContent');
   const topics={music:['গান','Music'],books:['বই','Books'],film:['সিনেমা','Movies'],sport:['খেলা','Sports'],campus:['ক্যাম্পাস','Campus'],games:['গেম','Gaming']};
   const moods={chat:['আড্ডা','Chat'],friends:['বন্ধুত্ব','Friends'],study:['পড়াশোনা','Study'],listen:['মন খুলে কথা','Heart to heart']};
@@ -2863,14 +2863,14 @@
   }
   $('settings').onclick=settings;
   function erase(){dialog(tr('অ্যাকাউন্ট মুছবেন?','Delete account?'));
-    content.append(node('p',tr('প্রোফাইল, বন্ধুতালিকা, দুই পক্ষের ব্যক্তিগত বার্তা ও নিজের কনফেশন স্থায়ীভাবে মুছে যাবে। মডারেশনের রিপোর্ট, নিষেধাজ্ঞা ও সংরক্ষিত র‍্যান্ডম চ্যাট মুছবে না।','Permanently removes your profile, follows, DMs for both parties and your confessions. Moderation reports, bans and archived random chats are not erased.')),
+    content.append(node('p',tr('প্রোফাইল, বন্ধুতালিকা ও দুই পক্ষের ব্যক্তিগত বার্তা স্থায়ীভাবে মুছে যাবে। মডারেশনের রিপোর্ট, নিষেধাজ্ঞা ও সংরক্ষিত র‍্যান্ডম চ্যাট মুছবে না।','Permanently removes your profile, follows and DMs for both parties. Moderation reports, bans and archived random chats are not erased.')),
     action(tr('ফিরে যান','Cancel'),settings),action(tr('স্থায়ীভাবে মুছুন','Delete permanently'),async e=>{e.target.disabled=true;if(await request('delete-account',{confirm:true}))clearAccount();else e.target.disabled=false;},'option dangerText'));}
   function clearAccount(){socket.disconnect();setRt('');try{localStorage.removeItem('ru_profile');localStorage.removeItem('ru_rules');}catch{}location.reload();}
   socket.on('profile-deleted',clearAccount);
   function policy(){dialog(tr('গোপনীয়তা ও শর্তাবলি','Privacy & terms'));
     content.append(node('p',tr('শুধু ১৮+ শিক্ষার্থীদের জন্য। কাউকে হয়রানি করবেন না। পরিচয়, যোগাযোগের তথ্য বা লিংক দেবেন না। নিয়ম ভাঙলে অ্যাক্সেস বন্ধ হতে পারে।','For students 18+ only. No harassment, personal details, contact information or links. Violations may result in suspension.')),
       node('p',tr('এই ব্রাউজারেই আপনার ছদ্মনাম ও পছন্দ মনে রাখা হয়। ব্রাউজারের ডেটা মুছলে অ্যাকাউন্টে প্রবেশ হারাতে পারেন।','Your alias and preferences are tied to this browser. Clearing browser data may lose account access.')),
-      node('p',tr('মডারেটর লাইভ চ্যাট, রিপোর্ট, আইপি ও সেশন তথ্য দেখতে পারেন। অনুমোদিত কনফেশন সবার কাছে দেখা যায়। অন্যরা চ্যাটের ছবি রাখতে পারেন।','Moderators can view live chats, reports, IP and session information. Approved posts are public. Other users can save chat images.')),
+      node('p',tr('মডারেটর লাইভ চ্যাট, রিপোর্ট, আইপি ও সেশন তথ্য দেখতে পারেন। অন্যরা চ্যাটের ছবি রাখতে পারেন।','Moderators can view live chats, reports, IP and session information. Other users can save chat images.')),
       node('p',appConfig.db||appConfig.archive?tr('চ্যাট সংরক্ষণ চালু। সংরক্ষিত চ্যাট ও ব্যক্তিগত বার্তা অ্যাডমিন পর্যালোচনা করতে পারেন। নির্দিষ্ট মেয়াদ নেই। স্টোরেজের সীমা অনুযায়ী পুরোনো তথ্য সরানো হতে পারে।','Chat storage is on. Admins can review stored chats and DMs. There is no fixed retention period. Older data may be pruned for storage limits.'):tr('বর্তমানে স্থায়ী চ্যাট স্টোরেজ বন্ধ। রিপোর্টে চ্যাটের অংশ রাখা হতে পারে।','Persistent chat storage is currently off. Reports can contain message excerpts.')));
   }
   $('privacyLink').onclick=policy;
@@ -2882,18 +2882,6 @@
   socket.on('block-error',()=>toast(tr('ব্লক স্থায়ীভাবে রাখা যায়নি','Block could not be saved')));
   function notify(){if(getStored('ru_vibe')==='on')navigator.vibrate?.(35);if(document.hidden&&getStored('ru_notify')==='on'&&window.Notification?.permission==='granted')try{new Notification('RU Strangers',{body:tr('নতুন বার্তা এসেছে','New activity'),tag:'ru'})}catch{}}
   socket.on('follow-notice',d=>{notify();toast('@'+d.username+tr(' আপনাকে ফলো করেছেন',' followed you'));});
-  function campus(){
-    dialog(tr('ক্যাম্পাস কনফেশন','Campus confessions'));
-    const field=node('textarea');field.maxLength=420;field.rows=3;field.placeholder=tr('কারও পরিচয় না দিয়ে লিখুন…','Write without identifying anyone…');
-    const list=node('div');list.id='posts';content.append(node('small',tr('৫–৪২০ অক্ষর। অনুমোদনের পর নাম ছাড়া সবার কাছে প্রকাশিত হবে।','5–420 characters. Published anonymously after review.')),field,
-      action(tr('অনুমোদনের জন্য পাঠান','Submit for review'),async e=>{if(!agree.checked||!myProfile)return toast(tr('আগে নিয়মে সম্মতি দিয়ে প্রোফাইল তৈরি করুন','Accept the rules and set up your profile first'));
-        e.target.disabled=true;if(await request('send-post',{text:field.value,agreed:true})){field.value='';toast(tr('পর্যালোচনার জন্য পাঠানো হয়েছে','Sent for review'));}e.target.disabled=false;}),list);feed();
-  }
-  async function feed(){const host=$('posts');if(!host||panel.hidden)return;const data=await request('post-list');if(!data)return;host.replaceChildren();
-    if(!data.items.length)host.append(node('p',tr('এখনো প্রকাশিত কনফেশন নেই।','No published posts yet.')));
-    for(const p of data.items){const post=node('article');post.append(node('small',new Date(p.at).toLocaleDateString(english?'en':'bn-BD')),node('p',p.text));host.append(post);}
-  }
-  socket.on('feed-refresh',feed);$('campus').onclick=campus;
   function matchUI(s){clearInterval(searchTimer);if(s!=='chatting'){closePanel();$('pair').hidden=true;}
     if(s!=='waiting')return;
     started=0;total=0;partnerData={};avatar(document.querySelector('.orb'),myProfile);

@@ -280,7 +280,7 @@
     .sec-head { flex-wrap:wrap; }
   }
   @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
-#safetySeg{grid-template-columns:repeat(4,minmax(0,1fr))}#safetySeg button{font-size:12px;padding:10px 2px}#safetyActions{flex-wrap:wrap}#safetyActions select{color:inherit;background:var(--card);border:1px solid var(--sep);padding:8px;border-radius:12px;font:inherit;font-size:14px}#safetyList article{padding:16px;border-bottom:1px solid var(--sep);overflow-wrap:anywhere}#safetyList article p{white-space:pre-wrap;margin:8px 0}#safetyList article button{margin-right:10px}.reviewSummary{padding:15px;border-radius:16px;background:linear-gradient(105deg,#6466fa29,#14b8a619);font-size:14px;margin:12px 0}.tabbar .on{color:var(--blue)}#pgSafety .itop{flex-wrap:wrap}#pgSafety .bc-row{gap:6px}
+#safetySeg{grid-template-columns:repeat(3,minmax(0,1fr))}#safetySeg button{font-size:12px;padding:10px 2px}#safetyActions{flex-wrap:wrap}#safetyActions select{color:inherit;background:var(--card);border:1px solid var(--sep);padding:8px;border-radius:12px;font:inherit;font-size:14px}.reviewSummary{padding:15px;border-radius:16px;background:linear-gradient(105deg,#6466fa29,#14b8a619);font-size:14px;margin:12px 0}.tabbar .on{color:var(--blue)}#pgSafety .itop{flex-wrap:wrap}#pgSafety .bc-row{gap:6px}
 </style>
 </head>
 <body>
@@ -450,7 +450,6 @@
       </div>
       <div class="reviewSummary" id="summary" aria-live="polite"></div>
       <div class="seg" id="safetySeg">
-        <button type="button" data-s="feed">Posts <span id="postN"></span></button>
         <button type="button" class="on" data-s="reports">Reports <span id="segRpN" class="pill red" hidden>0</span></button>
         <button type="button" data-s="guard">Guard <span id="segGdN" class="pill warn" hidden>0</span></button>
         <button type="button" data-s="bans">Bans <span id="segBnN" class="pill" hidden>0</span></button>
@@ -1179,35 +1178,13 @@
   }
 
   const reasons={abuse:'হয়রানি',sexual:'অশালীন আচরণ',spam:'স্প্যাম',fraud:'প্রতারণা',other:'অন্যান্য'};
-  let feedData=null, category='all',statusFilter='all';
-  function fetchFeed(){
-    if(!socket?.connected)return;
-    socket.timeout(6000).emit('review-feed',{},(err,data)=>{
-      if(err||!data?.ok){$('summary').textContent='পোস্ট লোড করা যায়নি';return;}
-      feedData=data;$('postN').textContent=data.pending.length||'';
-      if(activeTab==='Safety')renderSafety();
-    });
-  }
-  function reviewPosts(host){
-    if(!feedData){host.append(el('div','empty','লোড হচ্ছে…'));return;}
-    for(const [key,name] of [['pending','অনুমোদনের অপেক্ষায়'],['live','প্রকাশিত']]){
-      host.append(el('div','reviewSummary',name+' · '+feedData[key].length));
-      for(const post of feedData[key]){
-        const item=el('article');item.append(el('small','',fmtStamp(post.at)),el('p','',post.text));
-        function add(text,action){const b=el('button','btn xs '+(action==='approve'?'primary':''),text);b.type='button';
-          b.onclick=()=>{if(!confirm(text+'?'))return;b.disabled=true;socket.timeout(6000).emit('review-post',{id:post.id,action},(e,r)=>{b.disabled=false;if(e||!r?.ok)toast('পরিবর্তন হয়নি');fetchFeed();});};item.append(b);}
-        if(key==='pending'){add('প্রকাশ করুন','approve');add('বাতিল করুন','reject');}else add('সরিয়ে দিন','remove');host.append(item);
-      }
-    }
-  }
+  let votes=[0,0,0,0], category='all',statusFilter='all';
   function renderSafety() {
-    const votes=feedData?.ratings||[0,0,0,0];
-    $('summary').textContent='নতুন রিপোর্ট '+reportsData.filter(r=>!r.reviewed).length+' · অপেক্ষমাণ পোস্ট '+(feedData?.pending.length||0)+' · এই সেশনের রেটিং '+votes.map((v,i)=>['😞','😐','😊','😍'][i]+' '+v).join('  ');
+    $('summary').textContent='নতুন রিপোর্ট '+reportsData.filter(r=>!r.reviewed).length+' · এই সেশনের রেটিং '+votes.map((v,i)=>['😞','😐','😊','😍'][i]+' '+v).join('  ');
     updateSafetyBadges();
     var acts = $('safetyActions'); acts.textContent = '';
     var host = $('safetyList'); host.textContent = '';
 
-    if(safetySub==='feed'){reviewPosts(host);return;}
     if (safetySub === 'reports') {
       function filter(options,value,fn){const select=el('select');for(const k in options)select.add(new Option(options[k],k));select.value=value;select.onchange=()=>{fn(select.value);renderSafety()};acts.append(select);}
       filter({all:'সব কারণ',...reasons},category,x=>category=x);
@@ -1344,9 +1321,11 @@
     setConn(false, 'Connecting…');
     socket = io('/admin', { auth: { token: token } });
 
-    socket.on('feed-change',fetchFeed);
+    socket.on('chat-ratings', data=>{
+      votes=data;
+      if(activeTab==='Safety')renderSafety();
+    });
     socket.on('connect', function () {
-      fetchFeed();
       setConn(true, 'Live');
       watchingRoomId = null;
       if (currentChat) openChatDrawer(currentChat.kind, currentChat.id);

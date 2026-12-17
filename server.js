@@ -213,7 +213,6 @@ async function connectDb() {
     const d = mongo.db(MONGODB_DB);
     mongoDb = d;
     const c = {
-      posts: d.collection('campus_posts'),
       users: d.collection('users'),
       follows: d.collection('follows'),
       dms: d.collection('dms'),
@@ -230,7 +229,6 @@ async function connectDb() {
       if (index.key.at && index.expireAfterSeconds != null) await c.dms.dropIndex(index.name);
     }
     await Promise.all([
-      c.posts.createIndex({status:1,at:-1}),
       c.users.createIndex({ sid: 1 }, { unique: true }),
       c.users.createIndex({ unameLower: 1 }, { unique: true }),
       c.follows.createIndex({ from: 1, to: 1 }, { unique: true }),
@@ -1017,7 +1015,7 @@ function enqueue(socket, fallback=false) {
   }
 }
 
-// Community features. Publish only explicitly selected profile fields and approved posts.
+// Community features. Publish only explicitly selected profile fields.
 function profileFields(p = {}) {
   return {
     username:p.username, gender:p.gender,
@@ -1034,7 +1032,6 @@ function affinity(a,b) {
   if(!x || !y) return 0;
   return (x.mood && x.mood===y.mood ? 2 : 0) + (x.interests||[]).filter(k=>y.interests?.includes(k)).length;
 }
-const posts=new Map();
 const ratings=[0,0,0,0];
 const blockNames=new Map();
 const reportTypes=['abuse','sexual','spam','fraud','other'];
@@ -1046,37 +1043,8 @@ function rememberBlock(sid,target,name){
   if(!blockNames.has(sid)) blockNames.set(sid,new Map());
   blockNames.get(sid).set(target,name);
 }
-async function postList(status){
-  const rows=col ? await col.posts.find({status}).sort({at:-1}).limit(100).toArray() : [...posts.values()].reverse().filter(p=>p.status===status).slice(0,100);
-  return rows.map(({_id,text,at})=>({id:_id,text,at}));
-}
-function communityAdmin(socket){
-  socket.on('review-feed',async (_,ack)=>{
-    if(typeof ack!=='function')return;
-    try{ack({ok:true,pending:await postList('pending'),live:await postList('live'),ratings});}catch{ack({ok:false});}
-  });
-  socket.on('review-post',async(p,ack)=>{
-    if(typeof ack!=='function')return;
-    if(typeof p?.id!=='string'|| !['approve','reject','remove'].includes(p.action))return ack({ok:false});
-    const status=p.action==='remove'?'live':'pending';
-    const approve=p.action==='approve';
-    try{
-      if(col){
-        const filter={_id:p.id,status};
-        const result=approve?await col.posts.updateOne(filter,{$set:{status:'live'}}):await col.posts.deleteOne(filter);
-        if(!(result.modifiedCount||result.deletedCount))return ack({ok:false});
-      }else{
-        const row=posts.get(p.id);
-        if(row?.status!==status)return ack({ok:false});
-        if(approve)row.status='live';else posts.delete(p.id);
-      }
-      ack({ok:true});adminNs.emit('feed-change');io.emit('feed-refresh');
-    }catch{ack({ok:false});}
-  });
-}
 function communityUser(socket){
   const sid=socket.data.sid;
-  socket.data.postTimes=[];
   socket.data.communityTimes=[];
   function command(event,fn){
     socket.on(event,async(p,ack)=>{
@@ -1085,16 +1053,6 @@ function communityUser(socket){
       try{ack(await fn(p||{}));}catch{ack({ok:false});}
     });
   }
-  command('post-list',async()=>({ok:true,items:await postList('live')}));
-  command('send-post',async p=>{
-    const text=typeof p.text==='string'?p.text.trim():'';
-    if(!socket.data.profile || !p.agreed || text.length<5 || text.length>420 || inspectText(text) || cleanText(text)!==text)return {ok:false};
-    if(!windowAllowed(socket,'postTimes',3600000,3))return {ok:false,limit:true};
-    const row={_id:crypto.randomUUID(),author:sid,text,at:Date.now(),status:'pending'};
-    if(col)await col.posts.insertOne(row);
-    else {if(posts.size>=500)return {ok:false};posts.set(row._id,row);}
-    adminNs.emit('feed-change');return {ok:true};
-  });
   command('blocked-list',async()=>({ok:true,items:blockRows(sid)}));
   command('unblock-user',async p=>{
     const target=[...(blocks.get(sid)||[])].find(k=>sha(sid+':'+k).toString('hex')===p.id);
@@ -1111,19 +1069,18 @@ function communityUser(socket){
   });
   command('rate-chat',async p=>{
     if(!socket.data.canRate||![1,2,3,4].includes(p.value))return {ok:false};
-    socket.data.canRate=false;ratings[p.value-1]++;adminNs.emit('feed-change');return {ok:true};
+    socket.data.canRate=false;ratings[p.value-1]++;adminNs.emit('chat-ratings',ratings);return {ok:true};
   });
   command('delete-account',async p=>{
     if(!socket.data.profile || p.confirm!==true || [...(sidSockets.get(sid)||[])].some(s=>roomOf.has(s.id)))return {ok:false};
     if(col){
       const pair={$or:[{from:sid},{to:sid}]};
-      await Promise.all([col.follows.deleteMany(pair),col.dms.deleteMany(pair),col.posts.deleteMany({author:sid})]);
+      await Promise.all([col.follows.deleteMany(pair),col.dms.deleteMany(pair)]);
       await col.users.deleteOne({sid});
     }
-    for(const [id,row] of posts)if(row.author===sid)posts.delete(id);
     profileCache.delete(sid);blocks.delete(sid);blockNames.delete(sid);
     for(const s of sidSockets.get(sid)||[]){removeFromQueue(s);s.data.profile=null;if(s!==socket)s.emit('profile-deleted');}
-    adminNs.emit('feed-change');io.emit('feed-refresh');return {ok:true};
+    return {ok:true};
   });
   socket.on('received',id=>{
     const r=roomOf.get(socket.id);
@@ -1323,7 +1280,7 @@ adminNs.use((socket, next) => {
 });
 
 adminNs.on('connection', (socket) => {
-  communityAdmin(socket);
+  socket.emit('chat-ratings', ratings);
   socket.emit('state', snapshot());
   socket.emit('reports', reportList());
   socket.emit('guard-log', guardLog);
