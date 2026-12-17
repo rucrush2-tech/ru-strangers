@@ -15,7 +15,7 @@ try {
 }
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const SELF_URL = (process.env.RENDER_EXTERNAL_URL || 'https://ru-strangers.onrender.com').replace(/\/+$/, '');
 
 /* ------------------------------ Settings ------------------------------ */
@@ -44,7 +44,7 @@ const GUARD_LOG_MAX = 50;             // RAM-only flood / link alert feed size f
 const GUARD_MERGE_MS = 8000;          // repeated alerts of one kind from one user merge inside this window
 const GUARD_SAMPLE_MAX = 80;          // characters of the offending text kept in an alert
 const BAN_REASON_MAX = 140;           // max characters in a ban / warning reason shown to the user
-const REPORTS_MAX = 100;              // RAM-only report inbox size (oldest dropped first)
+const REPORTS_MAX = 100;              // live report window; archived cases remain in MongoDB
 const REPORT_TTL_MS = 24 * 60 * 60 * 1000; // reports auto-expire after this long
 const REPORT_SNAPSHOT_MAX = 30;       // recent messages copied into a report
 const UA_MAX = 300;                   // max characters kept from the User-Agent header
@@ -92,7 +92,7 @@ const DM_HISTORY_MAX = 60;
 const BAN_BY_IP = process.env.BAN_BY_IP !== '0';
 
 if (!process.env.ADMIN_PASSWORD) {
-  console.warn('[WARN] ADMIN_PASSWORD is not set. Using the default password "admin123". Set ADMIN_PASSWORD in your environment before going public!');
+  console.warn('[admin] Set ADMIN_PASSWORD to enable admin sign in.');
 }
 if (SHEET_WEBHOOK_URL) {
   console.log('[archive] Google Sheets chat archive is ENABLED' + (SHEET_ONLY_REPORTED ? ' (reported/banned rooms only)' : ' (all rooms)'));
@@ -122,7 +122,7 @@ app.get('/health', (req, res) => res.type('text').send('ok'));
 // Lets the client show truthful privacy wording and know which features are live.
 app.get('/config', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE });
+  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE });
 });
 
 app.get('/admin', (req, res) => {
@@ -133,7 +133,7 @@ app.get('/admin', (req, res) => {
 
 app.use(
   express.static(path.join(__dirname, 'public'), {
-    maxAge: '1h',
+    maxAge: 0,
     setHeaders: (res, filePath) => {
       if (filePath.endsWith('manifest.json')) {
         res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
@@ -163,7 +163,7 @@ const profileCache = new Map();   // sid -> { username, gender } while the sessi
 const ipCount = new Map();        // ip -> live socket count
 const banIp = new Map();          // ip  -> { exp, reason, grp, name } (24h temp ban)
 const banSid = new Map();         // sid -> { exp, reason, grp, name } (24h temp ban)
-const reports = new Map();        // report id -> report (RAM only, capped, auto-expiring)
+const reports = new Map();        // report id -> cached report
 const muteSid = new Map();        // sid -> mutedUntil (so a reload does not lift a spam mute)
 const warnCount = new Map();      // sid -> number of admin warnings sent
 const pendingWarn = new Map();    // sid -> warning waiting for the user to come back online
@@ -213,6 +213,7 @@ async function connectDb() {
     const d = mongo.db(MONGODB_DB);
     mongoDb = d;
     const c = {
+      cases:d.collection('moderation_cases'),actions:d.collection('admin_actions'),appeals:d.collection('appeals'),metrics:d.collection('daily_metrics'),visits:d.collection('daily_visitors'),
       users: d.collection('users'),
       follows: d.collection('follows'),
       dms: d.collection('dms'),
@@ -247,6 +248,7 @@ async function connectDb() {
     await c.chats.updateMany({ status: 'active', _id: { $nin: Array.from(rooms.values(), r => r.dbId) } },
       { $set: { status: 'ended', endedAt: new Date(), endReason: 'server_restart' } });
     col = c;
+    await initOps(c);
     await loadBansFromDb();
     await loadStatsFromDb();
     pruneStorageIfNeeded().catch(() => {});
@@ -463,7 +465,7 @@ function sidDisconnect(sid, socket) {
   profileCache.delete(sid);
   if (blocks.has(sid)) {
     const t = setTimeout(() => {
-      blocks.delete(sid);
+      blocks.delete(sid);blockNames.delete(sid);
       blockTimers.delete(sid);
     }, BLOCK_TTL_MS);
     if (t.unref) t.unref();
@@ -511,6 +513,7 @@ function canMatch(a, b) {
 }
 
 function removeFromQueue(socket) {
+  clearTimeout(socket.data.preferenceTimer);
   const i = queue.indexOf(socket);
   if (i !== -1) queue.splice(i, 1);
 }
@@ -529,7 +532,8 @@ function partnerView(s) {
   const prof = s && s.data ? s.data.profile : null;
   return {
     gender: prof ? prof.gender : '',
-    username: prof ? prof.username : ''
+    username: prof ? prof.username : '',
+    avatar:prof?.avatar||0, bio:prof?.bio||'', mood:prof?.mood||'', interests:prof?.interests||[]
   };
 }
 
@@ -621,10 +625,10 @@ function pushBans() {
 }
 
 // 24h ban for a session (+ its IP when BAN_BY_IP is on). Ends its live chat and kicks every open tab.
-function applyBan(sid, ip, reason) {
+function applyBan(sid, ip, reason, duration=BAN_MS, permanent=false) {
   const prof = profileCache.get(sid);
   const entry = {
-    exp: Date.now() + BAN_MS,
+    exp: permanent?forever:Date.now()+duration,
     reason,
     grp: crypto.randomBytes(6).toString('hex'),
     name: prof ? prof.username : ''
@@ -638,7 +642,7 @@ function applyBan(sid, ip, reason) {
     removeFromQueue(s);
     const r = roomOf.get(s.id);
     if (r) endRoom(r.room, 'banned', s); // partner gets "partner-left"
-    kickBanned(s, BAN_MS, reason);
+    kickBanned(s, duration, reason);
   });
   // A banned user who is mid-reconnect (grace period) still holds a seat: close that room too.
   rooms.forEach((room) => {
@@ -663,7 +667,7 @@ function removeBan(sid) {
   let touched = false;
   reports.forEach((rp) => {
     if (rp.reported.sid === sid && rp.banned) {
-      rp.banned = false;
+      rp.banned = false;persistCase(rp).catch(failOps);
       touched = true;
     }
   });
@@ -719,7 +723,7 @@ function sessionInfo(s, side) {
   };
 }
 
-function createReport(room, reporterSide) {
+function createReport(room, reporterSide, category) {
   const reportedSide = otherSide(reporterSide);
   const target = reportedSide === 'A' ? room.a : room.b;
   const now = Date.now();
@@ -727,7 +731,7 @@ function createReport(room, reporterSide) {
     id: crypto.randomBytes(5).toString('hex'),
     roomId: room.id,
     at: now,
-    reporterSide,
+    category, reporterSide,
     reported: sessionInfo(target, reportedSide),
     roomStartedAt: room.startedAt,
     msgCount: room.count,
@@ -849,7 +853,7 @@ function createRoom(a, b) {
     away: { A: null, B: null },  // grace timers while a side is disconnected
     tokens
   };
-  rooms.set(id, room);
+  tallyMatch(room);rooms.set(id, room);
   roomOf.set(a.id, { room, side: 'A' });
   roomOf.set(b.id, { room, side: 'B' });
   resumeIndex.set(tokens.A, { room, side: 'A' });
@@ -877,13 +881,15 @@ function createRoom(a, b) {
       })
       .catch((e) => console.warn('[db] chat create failed: ' + (e && e.message ? e.message : e)));
   }
-  a.emit('matched', { rt: tokens.A, partner: partnerView(b) });
-  b.emit('matched', { rt: tokens.B, partner: partnerView(a) });
+  a.data.canRate=b.data.canRate=false;
+  a.emit('matched', { startedAt,rt: tokens.A, partner: partnerView(b) });
+  b.emit('matched', { startedAt,rt: tokens.B, partner: partnerView(a) });
   syncPartners(room);
 }
 
 function endRoom(room, reason, initiator) {
   if (!rooms.has(room.id)) return;
+  metric('ended');metric('duration',Date.now()-room.startedAt);if(room.count>0)metric('started');if(reason==='next'&&Date.now()-room.startedAt<15000)metric('skips');
   rooms.delete(room.id);
   roomOf.delete(room.a.id);
   roomOf.delete(room.b.id);
@@ -918,6 +924,7 @@ function endRoom(room, reason, initiator) {
   });
   [room.a, room.b].forEach((s) => {
     if (s === initiator) return;
+    s.data.canRate=true;
     if (reason === 'admin') s.emit('admin-ended');
     else s.emit('partner-left', { reason }); // reason: left | timeout | banned
   });
@@ -939,9 +946,9 @@ function startGrace(socket, r) {
   room.away[side] = setTimeout(() => {
     room.away[side] = null;
     endRoom(room, 'timeout', null);
-  }, GRACE_MS);
+  }, controls.grace*1000);
   const partner = side === 'A' ? room.b : room.a;
-  partner.emit('partner-away', { ms: GRACE_MS });
+  partner.emit('partner-away', { ms: controls.grace*1000 });
 }
 
 // A returning user takes over their old seat in the room.
@@ -966,6 +973,7 @@ function resumeRoom(socket, ref) {
   socket.data.agreed = true;
 
   socket.emit('resumed', {
+    startedAt:room.startedAt,
     count: room.count,
     seen: room.seen[other],
     partnerAway: !!room.away[other],
@@ -982,17 +990,109 @@ function resumeRoom(socket, ref) {
   syncPartners(room);
 }
 
-function enqueue(socket) {
+function enqueue(socket, fallback=false) {
   if (roomOf.has(socket.id)) return;
+  if(!controls.random||controls.maintenance)return socket.emit('paused');
+  if(!fallback)socket.data.searchAt=Date.now();
   removeFromQueue(socket);
-  const idx = queue.findIndex((q) => q.connected && canMatch(socket, q));
+  // Prefer shared interests among available people, retaining queue order for ties.
+  let idx=-1, best=-1;
+  queue.forEach((q,i)=>{
+    if(!q.connected || !canMatch(socket,q))return;
+    const common=affinity(socket,q);
+    const age=Date.now()-q.data.queuedAt;
+    // Give a preference match a brief chance, then relax it without stranding users.
+    if(!fallback && !common && age<3200 && (hasPreferences(socket)||hasPreferences(q)))return;
+    const score=common+Math.floor(age/15000);
+    if(score>best){idx=i;best=score;}
+  });
   if (idx !== -1) {
     const other = queue.splice(idx, 1)[0];
+    clearTimeout(other.data.preferenceTimer);
     createRoom(socket, other);
   } else {
+    if(!fallback)socket.data.queuedAt=Date.now();
+    if(!fallback)socket.data.preferenceTimer=setTimeout(()=>{
+      if(socket.connected && queue.includes(socket))enqueue(socket,true);
+    },3250);
     queue.push(socket);
     socket.emit('waiting');
   }
+}
+
+// Community features. Publish only explicitly selected profile fields.
+function profileFields(p = {}) {
+  return {
+    username:p.username, gender:p.gender,
+    avatar:Number.isInteger(p.avatar) && p.avatar>=0 && p.avatar<18 ? p.avatar : 0,
+    bio:typeof p.bio==='string' ? p.bio.trim().slice(0,80) : '',
+    mood:['chat','friends','study','listen'].includes(p.mood) ? p.mood : '',
+    interests:Array.isArray(p.interests) ? [...new Set(p.interests.filter(k=>['music','books','film','sport','campus','games'].includes(k)))].slice(0,3) : [],
+    invisible:p.invisible===true
+  };
+}
+function hasPreferences(s){return controls.moods&&s.data.profile?.mood || controls.interests&&s.data.profile?.interests?.length;}
+function affinity(a,b) {
+  const x=a.data.profile, y=b.data.profile;
+  if(!x || !y) return 0;
+  return (controls.moods && x.mood && x.mood===y.mood ? 2 : 0) + (controls.interests&&x.interests||[]).filter(k=>y.interests?.includes(k)).length;
+}
+const ratings=[0,0,0,0];
+const blockNames=new Map();
+const reportTypes=['abuse','sexual','spam','fraud','other'];
+function blockRows(sid){
+  return [...(blocks.get(sid)||[])].map(target=>({id:sha(sid+':'+target).toString('hex'),name:blockNames.get(sid)?.get(target)||''}));
+}
+function rememberBlock(sid,target,name){
+  addBlock(sid,target);
+  if(!blockNames.has(sid)) blockNames.set(sid,new Map());
+  blockNames.get(sid).set(target,name);
+}
+function communityUser(socket){
+  const sid=socket.data.sid;
+  socket.data.communityTimes=[];
+  function command(event,fn){
+    socket.on(event,async(p,ack)=>{
+      if(typeof ack!=='function')return;
+      if(!windowAllowed(socket,'communityTimes',60000,50))return ack({ok:false});
+      try{ack(await fn(p||{}));}catch{ack({ok:false});}
+    });
+  }
+  command('blocked-list',async()=>({ok:true,items:blockRows(sid)}));
+  command('unblock-user',async p=>{
+    const target=[...(blocks.get(sid)||[])].find(k=>sha(sid+':'+k).toString('hex')===p.id);
+    if(!target)return {ok:false};
+    if(col)await col.users.updateOne({sid},{$pull:{blocked:{target}}});
+    blocks.get(sid).delete(target);blockNames.get(sid)?.delete(target);return {ok:true};
+  });
+  command('privacy-mode',async p=>{
+    const profile=socket.data.profile;
+    if(!profile)return {ok:false};
+    const invisible=p.hidden===true;
+    if(col)await col.users.updateOne({sid},{$set:{invisible}});
+    setProfile(socket,{...profile,invisible});return {ok:true};
+  });
+  command('rate-chat',async p=>{
+    if(!socket.data.canRate||![1,2,3,4].includes(p.value))return {ok:false};
+    socket.data.canRate=false;ratings[p.value-1]++;metric('rating'+p.value);adminNs.emit('chat-ratings',ratings);return {ok:true};
+  });
+  command('delete-account',async p=>{
+    if(!socket.data.profile || p.confirm!==true || [...(sidSockets.get(sid)||[])].some(s=>roomOf.has(s.id)))return {ok:false};
+    if(col){
+      const pair={$or:[{from:sid},{to:sid}]};
+      await Promise.all([col.follows.deleteMany(pair),col.dms.deleteMany(pair)]);
+      await col.users.deleteOne({sid});
+    }
+    profileCache.delete(sid);blocks.delete(sid);blockNames.delete(sid);
+    for(const s of sidSockets.get(sid)||[]){removeFromQueue(s);s.data.profile=null;if(s!==socket)s.emit('profile-deleted');}
+    return {ok:true};
+  });
+  socket.on('received',id=>{
+    const r=roomOf.get(socket.id);
+    if(r && r.room.buf.some(m=>m.id===id&&m.from!==r.side) && id>(r.delivered||0)){
+      r.delivered=id;partnerOf(socket)?.emit('delivered',id);
+    }
+  });
 }
 
 // When REQUIRE_PROFILE=1 nobody enters the random queue without a username + gender.
@@ -1098,7 +1198,8 @@ async function loadProfile(socket) {
     if (!col) return;
     const doc = await col.users.findOne({ sid: socket.data.sid });
     if (!doc || !socket.connected) return;
-    setProfile(socket, { username: doc.username, gender: doc.gender });
+    for(const row of doc.blocked||[]) rememberBlock(doc.sid,row.target,row.name);
+    setProfile(socket, profileFields(doc));
   } catch (e) {
     console.warn('[db] profile load failed: ' + (e && e.message ? e.message : e));
   }
@@ -1126,12 +1227,228 @@ function sha(s) {
 function safeEqual(a, b) {
   return crypto.timingSafeEqual(sha(a), sha(b));
 }
+// Operations console: the dashboard uses Dhaka calendar days, never message text.
+const flags={random:true,follow:true,dm:true,reactions:true,images:true,edit:true,moods:true,interests:true,signup:true,maintenance:false};
+const limits={length:[20,1000],grace:[5,60],friends:[1,300],rename:[0,365]};
+const copyKeys=['description','rules','privacy','terms','search','questions'];
+const defaults={...flags,length:1000,grace:12,friends:300,rename:0,theme:'dark',lang:'bn',brand:'',logo:'',color:'',credit:'',facebook:'',revision:0};
+for(const key of copyKeys)for(const lang of ['bn','en'])defaults[key+lang]='';
+let controls={...defaults}, scheduled=null, shown='', staff={}, opsErrors=0;
+const dayMs=86400000, localDay=t=>new Date(t+21600000).toISOString().slice(0,10);
+const days=new Map(), activity=[], appeals=new Map(), identities=new Map(), renameTime=new Map();
+const forever=253402300799000;
+function failOps(){opsErrors++;}
+function metric(key,n=1){
+  const date=localDay(Date.now());let d=days.get(date);
+  if(!d){d={date};days.set(date,d);while(days.size>32)days.delete(days.keys().next().value);}
+  d[key]=(d[key]||0)+n;
+  if(col)col.metrics.updateOne({_id:date},{$inc:{[key]:n}},{upsert:true}).catch(failOps);
+}
+const dailyVisitors=new Map();
+function visit(sid){
+  const day=localDay(Date.now()), id=sha(sid).toString('hex');
+  if(dailyVisitors.get(id)===day)return;
+  const known=dailyVisitors.has(id);dailyVisitors.set(id,day);
+  if(dailyVisitors.size>50000)dailyVisitors.delete(dailyVisitors.keys().next().value);
+  if(col)col.visits.updateOne({_id:id},{$setOnInsert:{first:day},$addToSet:{dates:day}},{upsert:true}).catch(failOps);
+  else metric(known?'returning':'newUsers');
+}
+function tallyMatch(room){
+  metric('matches');metric('hour'+new Date(Date.now()+21600000).getUTCHours());
+  for(const s of [room.a,room.b]){
+    metric('wait',Math.max(0,Date.now()-(s.data.searchAt||Date.now())));visit(s.data.sid);
+    const p=s.data.profile;if(p?.mood)metric('mood_'+p.mood);
+    for(const k of p?.interests||[])metric('topic_'+k);
+  }
+}
+async function analytics(period){
+  const now=Date.now(),end=localDay(now-(period==='yesterday'?dayMs:0));
+  const start=localDay(now-({yesterday:1,week:6,month:29}[period]||0)*dayMs);
+  const range={$gte:start,$lte:end};
+  const rows=col?await col.metrics.find({_id:range}).toArray():[...days.values()].filter(d=>d.date>=start&&d.date<=end);
+  const sums={};for(const d of rows)for(const [k,n] of Object.entries(d))if(typeof n==='number')sums[k]=(sums[k]||0)+n;
+  if(col){const query={dates:{$elemMatch:range}};
+    const [users,fresh]=await Promise.all([col.visits.countDocuments(query),col.visits.countDocuments({...query,first:range})]);
+    if(users||rows.length){sums.newUsers=fresh;sums.returning=users-fresh;}
+  }
+  return {start,end,sums,persistent:!!col};
+}
+function audit(socket,action,target='',detail=''){
+  const entry={at:Date.now(),actor:socket.data.actor,role:socket.data.role,action,target,detail};
+  activity.unshift(entry);if(activity.length>500)activity.pop();
+  if(col)col.actions.insertOne({...entry}).catch(failOps);
+}
+function persistCase(r){
+  if(!col)return Promise.resolve();
+  const {_id,...data}=r;
+  return col.cases.replaceOne({_id:r.id},data,{upsert:true});
+}
+async function initOps(db){
+  await Promise.all([db.actions.createIndex({at:-1}),db.actions.createIndex({target:1,at:-1}),db.cases.createIndex({at:-1}),db.visits.createIndex({dates:1})]);
+  const [cfg,roster,notice,items,review]=await Promise.all([db.stats.findOne({_id:'site'}),db.stats.findOne({_id:'staff'}),db.stats.findOne({_id:'notice'}),db.cases.find().sort({at:-1}).limit(100).toArray(),db.appeals.find({status:'pending'}).toArray()]);
+  controls={...defaults,...cfg?.value};staff=roster?.value||{};scheduled=notice?.value||null;
+  for(const r of items.reverse())reports.set(r.id,r);
+  for(const a of review)appeals.set(a.id,a);
+  for(const r of reports.values())if(!r._id)await persistCase(r);
+  io.emit('site',controls);noticeTick();
+}
+async function saveOps(key,value){if(col)await col.stats.updateOne({_id:key},{$set:{value}},{upsert:true});}
+function sanitizeSite(p){
+  const c={...controls};
+  for(const key of Object.keys(defaults)){
+    if(!Object.hasOwn(p,key)||key==='revision')continue;
+    const v=p[key];
+    if(Object.hasOwn(flags,key)){if(typeof v!=='boolean')throw Error();}
+    else if(Object.hasOwn(limits,key)){const [min,max]=limits[key];if(!Number.isInteger(v)||v<min||v>max)throw Error();}
+    else if(typeof v!=='string'||v.length>1600)throw Error();
+    c[key]=typeof v==='string'?v.trim():v;
+  }
+  if(!['bn','en'].includes(c.lang)||!['light','dark','system'].includes(c.theme)||c.brand.length>42||c.credit.length>80)throw Error();
+  if(c.color&&!/^#[a-f0-9]{6}$/i.test(c.color))throw Error();
+  if(c.logo&&!/^https:\/\//i.test(c.logo))throw Error();
+  if(c.facebook&&!/^https:\/\/(?:www\.|m\.)?facebook\.com\//i.test(c.facebook))throw Error();
+  if(c.rulesbn!==controls.rulesbn||c.rulesen!==controls.rulesen)c.revision=Date.now();
+  return c;
+}
+function noticeTick(){
+  const now=Date.now(),active=scheduled&&scheduled.start<=now&&now<scheduled.end?scheduled:null;
+  if((active?.id||'')===shown)return;
+  shown=active?.id||'';io.emit('site-notice',active);
+}
+setInterval(noticeTick,1000).unref();
+function roleFor(name,pw){
+  if(typeof pw!=='string')return null;
+  if(name==='owner')return ADMIN_PASSWORD&&safeEqual(pw,ADMIN_PASSWORD)?'owner':null;
+  const seat=staff[name];if(!seat||!seat.enabled||!/^staff[1-9]$/.test(name))return null;
+  const secret=process.env['ADMIN_'+name.toUpperCase()+'_PASSWORD'];
+  return secret&&safeEqual(secret,pw)?seat.role:null;
+}
+function guardAdmin(socket){
+  const {actor,role}=socket.data;
+  socket.emit('identity',{actor,role});
+  socket.use(([event,...args],next)=>{
+    const ownerOnly=['guard-clear','clear-bans','report-clear'];
+    const moderatorEvents=['warn-user','report-review','ops','unwatch'];
+    if(!tokenValid(socket.data.token)||(role!=='owner'&&ownerOnly.includes(event))||(role==='moderator'&&!moderatorEvents.includes(event))){
+      const ack=args.at(-1);if(typeof ack==='function')ack({ok:false,reason:'denied'});return;
+    }
+    if(['warn-user','unban','guard-clear','clear-bans','report-clear','report-review','broadcast','clear-broadcast','end-room'].includes(event)){
+      const p=args[0];const sid=p?.sid||reports.get(p?.reportId||p?.id)?.reported?.sid||'';
+      audit(socket,event,typeof sid==='string'?sid.slice(0,64):'',cleanReason(p?.text||p?.reason));
+    }
+    next();
+  });
+  socket.on('ops',async(p,cb)=>{
+    if(typeof cb!=='function')return;
+    try{const result=await operate(socket,p||{});cb(result?{ok:true,...result}:{ok:false});}catch{failOps();cb({ok:false});}
+  });
+}
+async function operate(socket,p){
+  const role=socket.data.role, owner=role==='owner',mod=role==='moderator';
+  const sid=typeof p.sid==='string'&&SID_RE.test(p.sid)?p.sid:'';
+  if(p.op==='analytics')return analytics(p.period);
+  if(p.op==='cases'){
+    const list=col?await col.cases.find({}).sort({at:-1}).skip(Math.min(100000,Math.max(0,Number(p.skip)||0))).limit(100).toArray():reportList();
+    return {list};
+  }
+  if(p.op==='case'&&typeof p.id==='string'&&['pending','reviewing','resolved','dismissed'].includes(p.status)){
+    const r=reports.get(p.id)||await col?.cases.findOne({_id:p.id});if(!r)return;
+    const item={...r,status:p.status,note:String(p.note||'').slice(0,800),by:socket.data.actor,reviewed:['dismissed','resolved'].includes(p.status)};
+    await persistCase(item);if(reports.has(r.id))reports.set(r.id,item);pushReports();audit(socket,'case:'+p.status,r.reported.sid);return {};
+  }
+  if(p.op==='appeals')return {items:[...appeals.values()]};
+  if(p.op==='decision'&&!mod){const a=appeals.get(p.id);if(!a)return;
+    if(p.accept && banSid.get(a.sid)?.grp===a.id){removeBan(a.sid);}
+    if(col)await col.appeals.updateOne({_id:a.id},{$set:{status:p.accept?'accepted':'declined'}});
+    appeals.delete(a.id);audit(socket,p.accept?'appeal accepted':'appeal declined',a.sid);return {};
+  }
+  if(p.op==='sanction'&&sid){
+    const reason=cleanReason(p.reason);if(!reason)return;
+    const minutes=Number(p.minutes);if(!Number.isInteger(minutes))return;
+    if(minutes===-1){if(banSid.has(sid))return;muteSid.set(sid,Date.now()+300000);emitToSid(sid,'warning',{text:reason+' · 5 min mute',n:warnCount.get(sid)||0});}
+    else if(minutes===-2){muteSid.delete(sid);for(const s of sidSockets.get(sid)||[])s.data.mutedUntil=0;}
+    else {
+      if((minutes===0&&mod)||minutes<0||minutes>(mod?10080:525600)||banSid.has(sid))return;
+      applyBan(sid,'',reason,minutes===0?forever-Date.now():minutes*60000,minutes===0);
+      for(const r of reports.values())if(r.reported.sid===sid){r.banned=true;r.banReason=reason;persistCase(r).catch(failOps);}pushReports();
+    }
+    audit(socket,minutes===-2?'unmute':minutes===-1?'mute 5m':minutes?'ban '+minutes+'m':'permanent ban',sid,reason);return {};
+  }
+  if(mod)return;
+  if(p.op==='site')return {site:controls,notice:scheduled};
+  if(p.op==='save-site'){
+    const c=sanitizeSite(p.changes);await saveOps('site',c);controls=c;io.emit('site',controls);
+    if(!c.random||c.maintenance)for(const s of [...queue]){removeFromQueue(s);s.emit('paused');}
+    audit(socket,'site', '',Object.keys(p.changes).join(', '));return {site:c};
+  }
+  if(p.op==='publish'){
+    let n=null;
+    if(!p.cancel){n={id:crypto.randomUUID(),start:Number(p.start),end:Number(p.end),online:!!p.online,place:p.place};
+      if(!Number.isFinite(n.start)||!Number.isFinite(n.end)||n.end<=Math.max(Date.now(),n.start)||!['landing','chat','both'].includes(n.place))return;
+      for(const k of ['titlebn','titleen','bn','en'])n[k]=String(p[k]||'').trim().slice(0,500);
+      if(!n.bn&&!n.en)return;}
+    await saveOps('notice',n);scheduled=n;noticeTick();audit(socket,n?'schedule notice':'cancel notice');return {};
+  }
+  if(p.op==='health'){
+    let db=false;if(col)try{await mongoDb.command({ping:1});db=true;}catch{failOps();}
+    return {db,mb:dbStorage.usedMb,limit:dbStorage.limitMb,threshold:DB_STORAGE_LIMIT_MB,checked:dbStorage.lastCheck,uptime:Math.floor(process.uptime()),memory:Math.round(process.memoryUsage().rss/1048576),connections:io.of('/').sockets.size,errors:opsErrors,backup:process.env.LAST_BACKUP_AT&&Date.parse(process.env.LAST_BACKUP_AT)||null};
+  }
+  if(p.op==='users'){
+    const q=String(p.search||'').normalize('NFC').toLowerCase().slice(0,20);if(q&&!USERNAME_RE.test(q.padEnd(3,'_')))return;
+    const items=col?await col.users.find(q?{unameLower:{$gte:q,$lt:q+'\uffff'}}:{},{projection:{sid:1,username:1}}).sort({createdAt:-1}).limit(50).toArray():[...profileCache].filter(([,v])=>v.username.toLowerCase().startsWith(q)).slice(0,50).map(([sid,v])=>({sid,username:v.username}));return {items};
+  }
+  if(p.op==='person'&&sid){
+    const doc=await col?.users.findOne({sid})||profileCache.get(sid)||{};
+    const match={$or:[{'userA.sid':sid},{'userB.sid':sid}]};
+    const result=col?await col.chats.aggregate([{$match:match},{$group:{_id:null,count:{$sum:1},duration:{$avg:{$subtract:['$endedAt','$startedAt']}}}}]).toArray():[];
+    const history=col?await col.actions.find({target:sid}).sort({at:-1}).limit(25).toArray():activity.filter(a=>a.target===sid).slice(0,25);
+    return {user:profileFields(doc),created:doc.createdAt,last:doc.lastSeen,online:sidSockets.has(sid),muted:muteSid.get(sid)>Date.now(),banned:banSid.has(sid),chats:result[0]||{},count:col?await col.cases.countDocuments({'reported.sid':sid}):reportList().filter(r=>r.reported.sid===sid).length,history};
+  }
+  if(p.op==='reset'&&sid&&['bio','username'].includes(p.field)){
+    const doc=await col?.users.findOne({sid})||profileCache.get(sid);if(!doc)return;
+    const changes=p.field==='bio'?{bio:''}:{username:'guest_'+crypto.randomBytes(5).toString('hex')};
+    if(changes.username)changes.unameLower=changes.username;
+    if(col){await col.users.updateOne({sid},{$set:changes});if(changes.username)await updateNames(sid,changes.username,doc.gender);}
+    const online=sidSockets.get(sid)?.values().next().value;if(online)setProfile(online,profileFields({...doc,...changes}));audit(socket,'reset '+p.field,sid);return {};
+  }
+  if(p.op==='log')return {items:col?await col.actions.find({}).sort({at:-1}).limit(100).toArray():activity.slice(0,100)};
+  if(!owner)return;
+  if(p.op==='team')return {items:Array.from({length:9},(_,i)=>{const id='staff'+(i+1);return {id,...staff[id],configured:!!process.env['ADMIN_'+id.toUpperCase()+'_PASSWORD']};})};
+  if(p.op==='staff'&&/^staff[1-9]$/.test(p.id)&&['admin','moderator','off'].includes(p.role)){
+    const team={...staff,[p.id]:{role:p.role,enabled:p.role!=='off',label:String(p.label||'').slice(0,40)}};await saveOps('staff',team);staff=team;
+    for(const [token,x]of identities)if(x.actor===p.id){identities.delete(token);adminTokens.delete(token);}
+    for(const s of adminNs.sockets.values())if(s.data.actor===p.id)s.disconnect(true);
+    audit(socket,'role '+p.role,p.id);return {};
+  }
+}
+async function updateNames(sid,username,gender){
+  const key=username.toLowerCase();
+  await Promise.all([col.follows.updateMany({from:sid},{$set:{fromName:username,fromKey:key,fromGender:gender}}),col.follows.updateMany({to:sid},{$set:{toName:username,toKey:key,toGender:gender}})]);
+}
+app.post('/appeal', express.json({limit:'4kb'}),async(req,res)=>{
+  const sid=req.body?.sid,ban=banSid.get(sid),text=typeof req.body?.text==='string'?req.body.text.trim().slice(0,600):'';
+  if(!ban||ban.exp<Date.now()||!text||appeals.has(ban.grp))return res.status(400).json({ok:false});
+  const item={id:ban.grp,sid,text,status:'pending',at:Date.now(),reason:ban.reason};appeals.set(item.id,item);
+  try{if(col)await col.appeals.insertOne({_id:item.id,...item});res.json({ok:true});}catch{appeals.delete(item.id);res.status(409).json({ok:false});}
+});
+function featureGuard(socket){
+  socket.emit('site',controls);
+  if(shown&&scheduled&&!scheduled.online)socket.emit('site-notice',scheduled);
+  socket.use(([event,...args],next)=>{
+    const key={follow:'follow','dm-send':'dm','dm-history':'dm','dm-read':'dm',react:'reactions'}[event];
+    if((controls.maintenance&&!['stop','report','block','unfollow','delete-account'].includes(event))||controls[key]===false||(!controls.random&&event==='find')){
+      const cb=args.at(-1);if(typeof cb==='function')cb({ok:false,reason:'disabled'});
+      if(['find','next'].includes(event))socket.emit('paused');return;
+    }next();
+  });
+}
+
 function tokenValid(t) {
-  if (typeof t !== 'string') return false;
+  if (typeof t !== 'string'||!identities.has(t)) return false;
   const exp = adminTokens.get(t);
   if (!exp) return false;
   if (Date.now() > exp) {
-    adminTokens.delete(t);
+    adminTokens.delete(t);identities.delete(t);
     return false;
   }
   return true;
@@ -1149,9 +1466,11 @@ app.post('/admin/login', express.json({ limit: '1kb' }), (req, res) => {
   if (f && f.count >= LOGIN_MAX_FAILS) return res.status(429).json({ ok: false, error: 'too_many' });
 
   const pw = req.body && req.body.password;
-  if (typeof pw === 'string' && safeEqual(pw, ADMIN_PASSWORD)) {
+  const actor=String(req.body?.actor||'owner');const role=roleFor(actor,pw);
+  if(role){
     loginFails.delete(ip);
     const token = crypto.randomBytes(24).toString('hex');
+    identities.set(token,{actor,role});
     adminTokens.set(token, now + ADMIN_TOKEN_TTL_MS);
     return res.json({ ok: true, token });
   }
@@ -1166,7 +1485,7 @@ app.post('/admin/login', express.json({ limit: '1kb' }), (req, res) => {
 app.post('/admin/logout', express.json({ limit: '1kb' }), (req, res) => {
   const token = req.body && req.body.token;
   if (typeof token === 'string') {
-    adminTokens.delete(token);
+    adminTokens.delete(token); identities.delete(token);
     adminNs.sockets.forEach((s) => {
       if (s.data.token === token) s.disconnect(true);
     });
@@ -1177,13 +1496,15 @@ app.post('/admin/logout', express.json({ limit: '1kb' }), (req, res) => {
 adminNs.use((socket, next) => {
   const t = socket.handshake.auth && socket.handshake.auth.token;
   if (tokenValid(t)) {
-    socket.data.token = t;
+    socket.data.token = t; Object.assign(socket.data,identities.get(t));
     return next();
   }
   next(new Error('unauthorized'));
 });
 
 adminNs.on('connection', (socket) => {
+  guardAdmin(socket);
+  socket.emit('chat-ratings', ratings);
   socket.emit('state', snapshot());
   socket.emit('reports', reportList());
   socket.emit('guard-log', guardLog);
@@ -1257,7 +1578,7 @@ adminNs.on('connection', (socket) => {
       pendingWarn.set(sid, msg);
     }
     reports.forEach((x) => {
-      if (x.reported.sid === sid) x.warned = n;
+      if (x.reported.sid === sid){x.warned=n;persistCase(x).catch(failOps);}
     });
     pushReports();
     console.log('[admin] warned a user (warning #' + n + ')' + (delivered ? '' : ' (offline, queued)'));
@@ -1286,7 +1607,7 @@ adminNs.on('connection', (socket) => {
       if (rp.reported.sid === sid && !rp.banned) {
         rp.banned = true;
         rp.banReason = reason;
-        rp.reviewed = true;
+        rp.reviewed = true;rp.status='resolved';persistCase(rp).catch(failOps);
         touched = true;
       }
     });
@@ -1668,7 +1989,7 @@ adminNs.on('connection', (socket) => {
       if (rp.reported.sid === sid && !rp.banned) {
         rp.banned = true;
         rp.banReason = reason;
-        rp.reviewed = true;
+        rp.reviewed = true;rp.status='resolved';persistCase(rp).catch(failOps);
         touched = true;
       }
     });
@@ -1690,7 +2011,7 @@ adminNs.on('connection', (socket) => {
       if (x.reported.sid === sid) {
         x.banned = true;
         x.banReason = reason;
-        x.reviewed = true;
+        x.reviewed = true;x.status='resolved';persistCase(x).catch(failOps);
       }
     });
     pushReports();
@@ -1701,6 +2022,7 @@ adminNs.on('connection', (socket) => {
   socket.on('unban', (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     if (!p || typeof p.sid !== 'string') return ack({ ok: false });
+    if(banSid.get(p.sid)?.exp===forever && socket.data.role!=='owner')return ack({ok:false});
     const ok = removeBan(p.sid);
     if (ok) console.log('[admin] lifted a ban');
     ack({ ok });
@@ -1710,7 +2032,7 @@ adminNs.on('connection', (socket) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     const rp = p && typeof p.id === 'string' ? reports.get(p.id) : null;
     if (!rp) return ack({ ok: false });
-    rp.reviewed = p.reviewed !== false;
+    rp.reviewed = p.reviewed !== false;rp.status=rp.reviewed?'resolved':'pending';persistCase(rp).catch(failOps);
     pushReports();
     ack({ ok: true, reviewed: rp.reviewed });
   });
@@ -1735,6 +2057,7 @@ adminNs.on('connection', (socket) => {
       return ack({ ok: false });
     }
     pushReports();
+    if(col)col.cases.deleteMany(p.id?{_id:p.id}:p.scope==='all'?{}:{reviewed:true}).catch(failOps);
     ack({ ok: true, cleared: n });
   });
 
@@ -1746,7 +2069,7 @@ adminNs.on('connection', (socket) => {
     muteSid.clear();
     if (col) col.bans.deleteMany({}).catch(() => {});
     reports.forEach((rp) => {
-      rp.banned = false;
+      rp.banned = false;persistCase(rp).catch(failOps);
     });
     pushReports();
     pushBans();
@@ -1829,12 +2152,15 @@ io.on('connection', (socket) => {
   socket.on('error', () => {});
 
   // Reuse the profile of another open tab of the same session, otherwise load it from the database.
+  featureGuard(socket);visit(socket.data.sid);
+  communityUser(socket);
   const cached = profileCache.get(socket.data.sid);
   if (cached) {
     socket.data.profile = cached;
     socket.emit('profile', cached);
   } else {
-    loadProfile(socket);
+    const ready=loadProfile(socket);
+    socket.use((_,next)=>ready.then(()=>next(),next));
   }
 
   socket.emit('online', io.of('/').sockets.size);
@@ -1859,7 +2185,7 @@ io.on('connection', (socket) => {
 
   socket.on('next', () => {
     if (!socket.data.agreed) return;
-    endChat(socket);
+    const live=roomOf.get(socket.id);if(live)endRoom(live.room,'next',socket);else removeFromQueue(socket);
     if (!windowAllowed(socket, 'actTimes', ACTION_WINDOW_MS, ACTION_MAX_IN_WINDOW)) {
       return socket.emit('notice', { code: 'slow' });
     }
@@ -1871,7 +2197,9 @@ io.on('connection', (socket) => {
     if (!socket.data.agreed) return;
     const p = partnerOf(socket);
     if (p) {
-      addBlock(socket.data.sid, p.data.sid);
+      const target=p.data.sid, name=p.data.profile?.username||'';
+      rememberBlock(socket.data.sid,target,name);
+      if(col)col.users.updateOne({sid:socket.data.sid},{$addToSet:{blocked:{target,name}}}).catch(()=>socket.emit('block-error'));
       // Blocking also removes any follow between the two.
       if (col) {
         const a = socket.data.sid;
@@ -1910,7 +2238,7 @@ io.on('connection', (socket) => {
     if (typeof text !== 'string') return ack({ ok: false, reason: 'invalid' });
     text = text.trim();
     if (!text) return ack({ ok: false, reason: 'empty' });
-    if (text.length > MAX_LEN) return ack({ ok: false, reason: 'too_long' });
+    if (text.length > controls.length) return ack({ ok: false, reason: 'too_long' });
 
     const clean = cleanText(text);
     const room = r.room;
@@ -1950,7 +2278,7 @@ io.on('connection', (socket) => {
       if (target) replyRef = { id: target.id, text: snippet(target.text), from: target.from };
     }
 
-    room.count += 1;
+    metric('messages');visit(socket.data.sid);room.count += 1;
     const id = room.count;
     const msgTime = Date.now();
     const senderName = socket.data.profile ? socket.data.profile.username : '';
@@ -1979,9 +2307,9 @@ io.on('connection', (socket) => {
       replyRef ? { id: replyRef.id, text: replyRef.text, mine: replyRef.from === viewerSide } : null;
 
     // If the partner is mid-reconnect this emit is dropped; they get it from room.buf on resume.
-    partner.emit('message', { id, text: clean, reply: view(otherSide(r.side)) });
+    partner.emit('message', { id, t:msgTime, text: clean, reply: view(otherSide(r.side)) });
     adminNs.to('watch:' + room.id).emit('room-msg', { roomId: room.id, msg: entry });
-    ack({ ok: true, id, text: clean, reply: view(r.side), warn });
+    ack({ ok: true, id, t:msgTime, text: clean, reply: view(r.side), warn });
   });
 
   // Read receipt: this side has seen the partner's messages up to `id` (kept in RAM with the room only).
@@ -2017,7 +2345,7 @@ io.on('connection', (socket) => {
 
   // Report the current chat: files a report about the partner in /admin's Reports inbox
   // and highlights the room (chat is not ended automatically).
-  socket.on('report', (a, b) => {
+  socket.on('report', async (a, b) => {
     const ack = typeof a === 'function' ? a : typeof b === 'function' ? b : () => {};
     const r = roomOf.get(socket.id);
     if (!r) return ack({ ok: false, reason: 'no_room' });
@@ -2030,18 +2358,20 @@ io.on('connection', (socket) => {
     if (col && room.dbId) {
       chatStore(room).updateOne({ _id: room.dbId }, { $set: { reported: true, updatedAt: new Date() } }).catch(() => {});
     }
-    const report = createReport(room, r.side);
+    const report = createReport(room, r.side,reportTypes.includes(a?.category)?a.category:'other');
+    try{await persistCase(report);}catch{failOps();reports.delete(report.id);room.reports.delete(r.side);return ack({ok:false});}
     adminNs.emit('reported', { roomId: room.id, reports: room.reports.size, reportId: report.id, side: report.reported.side });
     pushReports();
     ack({ ok: true });
   });
 
   /* ---- Anonymous profile (username + gender, no login / password) ---- */
-  // Set once per browser session id. Username is unique and cannot be changed afterwards.
+  // Only explicit edits may replace an existing profile; reconnects never overwrite it.
   socket.on('profile-set', async (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     try {
-      if (socket.data.profile) return ack({ ok: true, exists: true, profile: socket.data.profile, persist: dbReady() });
+      const editing = p?.edit === true;
+      if (!editing && socket.data.profile) return ack({ ok: true, exists: true, profile: socket.data.profile, persist: dbReady() });
       if (!windowAllowed(socket, 'socialTimes', SOCIAL_WINDOW_MS, SOCIAL_MAX)) return ack({ ok: false, reason: 'slow' });
       const username = validUsername(p && p.username);
       const gender = p && (p.gender === 'Male' || p.gender === 'Female') ? p.gender : '';
@@ -2051,29 +2381,49 @@ io.on('connection', (socket) => {
       if (RESERVED_NAMES.has(key) || cleanText(username) !== username) return ack({ ok: false, reason: 'bad_username' });
 
       const sid = socket.data.sid;
-      const prof = { username, gender };
+      const old=socket.data.profile;
+      if((!old&&!controls.signup)||(old&&editing&&!controls.edit))return ack({ok:false,reason:'disabled'});
+      const renamed=editing&&old&&old.username!==username;
+      if(renamed&&controls.rename){const previous=col?await col.users.findOne({sid},{projection:{renamed:1}}):null;
+        if(Date.now()-(previous?.renamed||renameTime.get(sid)||0)<controls.rename*dayMs)return ack({ok:false,reason:'cooldown'});}
+      const prof = profileFields({...p,username,gender});
+      if(inspectText(prof.bio)||cleanText(prof.bio)!==prof.bio)return ack({ok:false,reason:'bad_bio'});
       if (!col) {
         // Database is off: the profile lives only while this session stays online.
         if (usernameTakenLive(key, sid)) return ack({ ok: false, reason: 'taken' });
+        if(renamed)renameTime.set(sid,Date.now());
         setProfile(socket, prof);
         return ack({ ok: true, profile: prof, persist: false });
+      }
+      if (editing) {
+        try {
+          const result = await col.users.updateOne({ sid }, { $set: { ...prof, unameLower: key,...(renamed?{renamed:Date.now()}:{}) } });
+          if (result.matchedCount) {
+            await updateNames(sid,username,gender);
+            setProfile(socket, prof);
+            return ack({ ok: true, profile: prof, persist: true });
+          }
+        } catch (err) {
+          if (err.code === 11000) return ack({ ok: false, reason: 'taken' });
+          throw err;
+        }
       }
       const existing = await col.users.findOne({ $or: [{ unameLower: key }, { sid }] });
       if (existing) {
         if (existing.sid === sid) {
-          const own = { username: existing.username, gender: existing.gender };
+          const own = profileFields(existing);
           setProfile(socket, own);
           return ack({ ok: true, exists: true, profile: own, persist: true });
         }
         return ack({ ok: false, reason: 'taken' });
       }
       try {
-        await col.users.insertOne({ sid, username, unameLower: key, gender, createdAt: new Date() });
+        await col.users.insertOne({ sid, ...prof, unameLower: key, createdAt: new Date() });metric('profiles');
       } catch (e) {
         if (e && e.code === 11000) {
           const again = await col.users.findOne({ sid });
           if (again) {
-            const own = { username: again.username, gender: again.gender };
+            const own = profileFields(again);
             setProfile(socket, own);
             return ack({ ok: true, exists: true, profile: own, persist: true });
           }
@@ -2117,7 +2467,7 @@ io.on('connection', (socket) => {
       const had = await col.follows.findOne({ from: mySid, to: target.sid }, { projection: { _id: 1 } });
       if (!had) {
         const n = await col.follows.countDocuments({ from: mySid });
-        if (n >= MAX_FOLLOWS) return ack({ ok: false, reason: 'limit' });
+        if (n >= controls.friends) return ack({ ok: false, reason: 'limit' });
         await col.follows.updateOne(
           { from: mySid, to: target.sid },
           {
@@ -2134,17 +2484,18 @@ io.on('connection', (socket) => {
           { upsert: true }
         );
       }
+      if(!had)metric('follows');
       const back = await col.follows.findOne({ from: target.sid, to: mySid }, { projection: { _id: 1 } });
       refreshPair(mySid, target.sid);
       if (back) {
-        emitToSid(mySid, 'mutual', { username: target.username, gender: target.gender });
+        if(!had)metric('mutual');emitToSid(mySid, 'mutual', { username: target.username, gender: target.gender });
         emitToSid(target.sid, 'mutual', { username: me.username, gender: me.gender });
         emitToSid(mySid, 'social-changed', {});
         emitToSid(target.sid, 'social-changed', {});
         return ack({ ok: true, mutual: true, username: target.username, gender: target.gender });
       }
       emitToSid(mySid, 'social-changed', {});
-      if (!had) emitToSid(target.sid, 'social-changed', {});
+      if (!had) { emitToSid(target.sid, 'social-changed', {});emitToSid(target.sid,'follow-notice',{username:me.username}); }
       ack({ ok: true, mutual: false, pending: true });
     } catch (e) {
       console.warn('[db] follow failed: ' + (e && e.message ? e.message : e));
@@ -2187,24 +2538,25 @@ io.on('connection', (socket) => {
       const sid = socket.data.sid;
       const [mine, incoming, unread] = await Promise.all([
         col.follows.find({ from: sid }).limit(MAX_FOLLOWS).toArray(),
-        col.follows.find({ to: sid }, { projection: { from: 1 } }).limit(MAX_FOLLOWS * 2).toArray(),
+        col.follows.find({ to: sid }, { projection: { from: 1,fromName:1 } }).limit(MAX_FOLLOWS * 2).toArray(),
         col.dms.aggregate([{ $match: { to: sid, seen: false } }, { $group: { _id: '$from', n: { $sum: 1 } } }]).toArray()
       ]);
       const inSet = new Set(incoming.map((x) => x.from));
       const unreadMap = new Map(unread.map((u) => [u._id, u.n]));
       const friends = mine
-        .filter((f) => inSet.has(f.to))
+        .filter((f) => inSet.has(f.to) && !blockedSids(sid,f.to))
         .slice(0, FRIENDS_LIST_MAX)
         .map((f) => ({
           username: f.toName,
           gender: f.toGender,
-          online: !!sidSockets.get(f.to),
+          online: !!sidSockets.get(f.to) && !profileCache.get(f.to)?.invisible,
           unread: unreadMap.get(f.to) || 0
         }));
       ack({
         ok: true,
         me,
         friends,
+        requests:incoming.filter(i=>!mine.some(m=>m.to===i.from)&&!blockedSids(sid,i.from)).map(i=>i.fromName).filter(Boolean),
         pending: Math.max(0, mine.length - friends.length),
         followers: Math.max(0, incoming.length - friends.length)
       });
@@ -2235,7 +2587,7 @@ io.on('connection', (socket) => {
       }
       const text = p.text.trim();
       if (!text) return ack({ ok: false, reason: 'empty' });
-      if (text.length > MAX_LEN) return ack({ ok: false, reason: 'too_long' });
+      if (text.length > controls.length) return ack({ ok: false, reason: 'too_long' });
 
       const mySid = socket.data.sid;
       const friend = await resolveFriend(mySid, p.username);
@@ -2268,7 +2620,7 @@ io.on('connection', (socket) => {
         at,
         seen: false
       });
-      const id = String(r.insertedId);
+      metric('dm');visit(mySid);const id = String(r.insertedId);
       emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: clean, at: at.getTime() });
       emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: clean, at: at.getTime() }, socket);
       ack({ ok: true, id, text: clean, at: at.getTime(), warn });
@@ -2324,6 +2676,7 @@ io.on('connection', (socket) => {
       if (GRACE_REASONS.has(reason)) startGrace(socket, r); // network drop / screen lock: 12s grace
       else endChat(socket);                                  // deliberate leave: end now
     }
+    if(col&&socket.data.profile)col.users.updateOne({sid:socket.data.sid},{$set:{lastSeen:new Date()}}).catch(failOps);
     sidDisconnect(socket.data.sid, socket);
     const c = (ipCount.get(ip) || 1) - 1;
     if (c <= 0) ipCount.delete(ip);
@@ -2378,7 +2731,7 @@ setInterval(() => {
 setInterval(() => {
   const now = Date.now();
   adminTokens.forEach((exp, t) => {
-    if (now > exp) adminTokens.delete(t);
+    if (now > exp) { adminTokens.delete(t);identities.delete(t); }
   });
   loginFails.forEach((f, ip) => {
     if (now > f.resetAt) loginFails.delete(ip);
@@ -2400,7 +2753,7 @@ setInterval(() => {
   if (warnCount.size > 5000) warnCount.clear();
   let dropped = false;
   reports.forEach((rp, id) => {
-    if (now - rp.at > REPORT_TTL_MS) {
+    if (!col && rp.reviewed && now - rp.at > REPORT_TTL_MS) {
       reports.delete(id);
       dropped = true;
     }
