@@ -564,6 +564,43 @@
   @media (prefers-reduced-motion: reduce) {
     * { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
   }
+  #messages > .row, #messages > .sys { flex:none; }
+  #messages .row.me .bubble { background:linear-gradient(135deg,#126eda,#4357d9); }
+  #messages .row.them .bubble { box-shadow:inset 0 0 0 1px var(--glass-border); }
+  #messages .bubble { line-height:1.45; animation-duration:.28s; }
+  #messages .row + .sys { margin-top:5px; }
+  #composer:focus-within { border-color:var(--blue); box-shadow:0 0 0 3px rgba(10,132,255,.11); }
+  #stAvatar { width:42px; height:42px; overflow:hidden; flex:none; }
+  #stAvatar svg { width:100%; height:100%; display:block; }
+  #stAvatar:not(.male,.female) svg, #stAvatar:is(.male,.female) span,
+  #stAvatar.male .girl, #stAvatar.female .boy { display:none; }
+  #chatHead { grid-template-columns:1fr minmax(0,auto) 1fr; }
+  #chatHead .nm { max-width:100%; }
+  @media(max-width:375px) { #chatHead { padding-inline:6px; } #chatHead > div { gap:2px; } }
+  .follow-invite { flex:none; text-align:center; align-self:center; max-width:94%; padding:13px 16px; margin:10px auto;
+    border:1px solid color-mix(in srgb,var(--cyan) 26%,transparent); border-radius:20px;
+    background:linear-gradient(120deg,rgba(10,132,255,.14),rgba(48,217,160,.09)); font-size:15px; overflow-wrap:anywhere; }
+  .follow-invite strong { display:block; font-weight:600; }
+  .follow-invite button { display:block; margin:9px auto 0; border:0; border-radius:20px; padding:9px 20px; color:white; background:#0668d9; font-weight:600; }
+  #followBtn.incoming { background:#0668d9; color:#fff; }
+  @media(prefers-reduced-motion:no-preference) { .follow-invite { animation:sysIn .32s var(--ease-ios); } }
+  #stAvatar { outline:2px solid var(--glass-border); outline-offset:2px; margin:3px 0 6px; }
+  #stAvatar:is(.male,.female) { animation:partnerIn .38s var(--spring); }
+  @keyframes partnerIn { from { opacity:0; transform:translateY(3px) scale(.82); } }
+  #stTitle { max-width:min(42vw,190px); font-size:15px; line-height:1.3; }
+  #stSub { line-height:1.35; }
+  .actions .chip { min-height:42px; padding-inline:6px; white-space:nowrap; }
+  .actions .danger { flex:1.45; }
+  .actions .armed::before { content:""; position:absolute; inset:auto 8% 0; height:3px; border-radius:8px; background:#fff9; transform-origin:left; animation:confirmTime 3s linear forwards; }
+  @keyframes confirmTime { to { transform:scaleX(0); } }
+  @media(max-width:390px) {
+    .actions { gap:4px; padding:4px; }
+    .actions .chip { font-size:13px; gap:3px; padding-inline:4px; }
+    .actions .c-ico { width:14px; }
+    #stTitle { max-width:36vw; }
+  }
+  @media(max-width:350px) { .actions .c-ico { display:none; } }
+  @media(prefers-reduced-motion:reduce) { .actions,.actions *, .actions *::before, .actions *::after, #stAvatar, #messages *, .screen.enter { animation:none!important; transition:none!important; } }
 </style>
 </head>
 <body>
@@ -655,7 +692,22 @@
         </button>
       </div>
       <div class="title">
-        <div id="stAvatar" class="avatar">?</div>
+        <div id="stAvatar" class="avatar" role="img" aria-label="Stranger">
+          <span aria-hidden="true">?</span>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path class="girl" fill="#352038" d="M5 40Q8 36 7 22C6-3 42-3 41 22Q40 36 44 40Z"/>
+            <path fill="#f4f8ff" d="M7 49Q9 38 24 37Q39 38 41 49Z"/>
+            <path fill="#df875e" d="M19 33v6q5 8 10 0v-6Z"/>
+            <circle cx="10" cy="24" r="4" fill="#ffb787"/><circle cx="38" cy="24" r="4" fill="#ffb787"/>
+            <rect x="10" y="8" width="28" height="30" rx="14" fill="#ffca95"/>
+            <path class="boy" fill="#20203b" d="M9 24Q4 14 12 9L10 5L18 6Q29-1 38 9Q43 13 39 24L34 15Q27 19 19 14L21 18L14 16Z"/>
+            <path class="girl" fill="#352038" d="M9 22Q6 4 24 4Q42 4 39 24Q30 20 26 11Q21 19 9 22Z"/>
+            <path class="girl" d="M11 9l8 3-6 6zM24 8l-5 4 6 3Z" fill="#ff6798"/>
+            <g fill="#29213a"><ellipse cx="18" cy="24" rx="1.8" ry="2.5"/><ellipse cx="30" cy="24" rx="1.8" ry="2.5"/></g>
+            <g fill="#f58f80"><ellipse cx="15" cy="28" rx="3" ry="1.5"/><ellipse cx="33" cy="28" rx="3" ry="1.5"/></g>
+            <path d="M21 30q3 3 6 0" stroke="#983f42" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
         <span class="nm" id="stTitle">Stranger</span>
         <span class="sub" id="stSub"></span>
       </div>
@@ -1493,6 +1545,7 @@
 
   function setStatus(title, sub, on) {
     $('stTitle').textContent = title;
+    $('stTitle').title = title;
     var s = $('stSub');
     s.textContent = sub;
     s.classList.toggle('on', !!on);
@@ -1500,16 +1553,9 @@
 
   function renderPartnerAvatar(gender) {
     var av = $('stAvatar');
-    av.classList.remove('male', 'female');
-    if (gender === 'Female') {
-      av.textContent = '👧';
-      av.classList.add('female');
-    } else if (gender === 'Male') {
-      av.textContent = '👦';
-      av.classList.add('male');
-    } else {
-      av.textContent = '?';
-    }
+    av.classList.toggle('male', gender === 'Male');
+    av.classList.toggle('female', gender === 'Female');
+    av.setAttribute('aria-label', gender === 'Male' ? 'ছেলে' : gender === 'Female' ? 'মেয়ে' : 'Stranger');
   }
 
   function renderPartnerHeader() {
@@ -1524,7 +1570,26 @@
     var show = state === 'chatting' && appConfig.db;
     followBtn.hidden = !show;
     followBtn.disabled = !show;
-    followBtn.classList.remove('following', 'mutual');
+    followBtn.classList.remove('following', 'mutual', 'incoming');
+    var invite = box.querySelector('.follow-invite');
+    if (invite && (!show || partnerFollowState !== 'incoming')) invite.remove();
+    if (show && partnerFollowState === 'incoming') {
+      followBtn.classList.add('incoming');
+      followBtn.textContent = 'Follow back';
+      if (!invite) {
+        hideIce(true); layout();
+        var card = document.createElement('div'), title = document.createElement('strong'), back = document.createElement('button');
+        card.className = 'follow-invite'; card.setAttribute('role', 'status');
+        title.textContent = '@' + partnerUsername + ' আপনাকে ফলো করেছেন';
+        back.type = 'button'; back.textContent = 'Follow back';
+        back.onclick = function () { if (partnerFollowState === 'incoming') followBtn.click(); };
+        card.append(title, 'বন্ধু হতে চাইলে আপনিও ফলো করুন।', back);
+        var stick = nearBottom();
+        box.insertBefore(card, typingRow);
+        if (stick) scrollDown(true); else toast(title.textContent);
+      }
+      return;
+    }
     if (partnerFollowState === 'mutual') {
       followBtn.classList.add('mutual');
       followBtn.textContent = 'DM';
@@ -1869,6 +1934,18 @@
     everConnected = true;
   });
 
+  socket.on('partner-profile', function (p) {
+    if (state !== 'chatting' || !p || !p.username) return;
+    partnerUsername = p.username;
+    partnerGender = p.gender;
+    renderPartnerHeader();
+  });
+  socket.on('partner-follow', function (p) {
+    if (state !== 'chatting' || !p || p.username !== partnerUsername) return;
+    partnerFollowState = p.state;
+    renderFollowBtn();
+  });
+
   socket.on('matched', function (d) {
     if (state !== 'waiting') return;
     clearMessages();
@@ -1880,7 +1957,7 @@
     addSys('✅ একজন Stranger এর সাথে কানেক্ট হয়েছেন। হ্যালো বলুন! 👋 মেসেজে ট্যাপ করে রিঅ্যাক্ট/রিপ্লাই দিন, অথবা ডানে সোয়াইপ করুন।');
     showIce();
     beep('match');
-    input.focus();
+    if (matchMedia('(pointer:fine)').matches) input.focus({ preventScroll: true });
   });
 
   socket.on('message', function (d) {
@@ -2303,19 +2380,24 @@
   });
 
   // Follow / Unfollow button inside active random chat
-  followBtn.addEventListener('click', function () {
-    if (state !== 'chatting') return;
+  followBtn.addEventListener('click', function (event) {
+    event.preventDefault(); event.stopPropagation();
+    if (state !== 'chatting' || !socket.connected || selfReconnecting) return;
+    resetters.forEach(function (reset) { reset(); });
+    var originalRoom = getRt();
+    function sameChat() { return state === 'chatting' && originalRoom === getRt(); }
     if (partnerFollowState === 'mutual' && partnerUsername) {
       openDm(partnerUsername, true);
       return;
     }
     if (!myProfile) {
-      openProfileSheet(function () { followBtn.click(); });
+      openProfileSheet(function () { if (sameChat()) followBtn.click(); });
       return;
     }
     if (partnerFollowState === 'pending') {
       followBtn.disabled = true;
       socket.timeout(5000).emit('unfollow', {}, function (err, res) {
+        if (!sameChat()) return;
         followBtn.disabled = false;
         if (err || !res || !res.ok) { toast('আনফলো করা যায়নি'); return; }
         partnerFollowState = 'none';
@@ -2327,6 +2409,7 @@
     }
     followBtn.disabled = true;
     socket.timeout(5000).emit('follow', {}, function (err, res) {
+      if (!sameChat()) return;
       followBtn.disabled = false;
       if (err || !res) { toast('ফলো করা যায়নি'); return; }
       if (!res.ok) {
@@ -2340,17 +2423,10 @@
         toast(m[res.reason] || 'ফলো করা যায়নি');
         return;
       }
-      if (res.mutual) {
-        partnerFollowState = 'mutual';
-        partnerUsername = res.username || '';
-        renderPartnerHeader();
-        renderFollowBtn();
-        addSys('🎉 মিউচুয়াল ফলো! এখন @' + partnerUsername + ' এর সাথে সরাসরি DM করতে পারবেন।');
-        toast('🎉 মিউচুয়াল ফলো: @' + partnerUsername);
-      } else {
+      if (!res.mutual && partnerFollowState !== 'mutual') {
         partnerFollowState = 'pending';
         renderFollowBtn();
-        toast('ফলো করা হয়েছে! দুজন ফলো করলে ইউজারনেম দেখা যাবে');
+        toast('ফলো করেছেন। উনিও ফলো করলে আপনারা বন্ধু হবেন।');
       }
       refreshSocial(true);
     });
@@ -2358,12 +2434,12 @@
 
   socket.on('mutual', function (d) {
     if (!d || !d.username) return;
-    if (state === 'chatting' && partnerFollowState !== 'mutual') {
+    if (state === 'chatting' && d.username === partnerUsername) {
       partnerFollowState = 'mutual';
       partnerUsername = String(d.username);
       renderPartnerHeader();
       renderFollowBtn();
-      addSys('🎉 মিউচুয়াল ফলো! এখন @' + partnerUsername + ' এর সাথে সরাসরি DM করতে পারবেন।');
+      addSys('🎉 এখন আপনারা বন্ধু! এখানেই কথা চালিয়ে যান অথবা পরে DM করুন।');
     }
     toast('🎉 @' + d.username + ' এর সাথে মিউচুয়াল ফলো হয়েছে!');
     beep('match');
@@ -2481,7 +2557,7 @@
     socket.timeout(5000).emit('unfollow', { username: target }, function (err, res) {
       if (err || !res || !res.ok) { toast('আনফলো করা যায়নি'); return; }
       toast('@' + target + ' কে আনফলো করা হয়েছে');
-      if (partnerUsername === target) { partnerFollowState = 'none'; partnerUsername = ''; renderPartnerHeader(); renderFollowBtn(); }
+      if (partnerUsername === target) { partnerFollowState = 'none'; renderPartnerHeader(); renderFollowBtn(); }
       closeDm();
       refreshSocial(true);
     });

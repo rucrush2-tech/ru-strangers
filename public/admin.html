@@ -2,7 +2,7 @@
 <html lang="bn" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex, nofollow">
 <title>RU Strangers · Admin</title>
@@ -80,7 +80,7 @@
   .err { color:var(--red); font-size:14px; min-height:20px; text-align:center; }
 
   /* Native App Shell */
-  #dash { position:relative; z-index:2; height:100dvh; max-width:820px; margin:0 auto; display:flex; flex-direction:column; overflow:hidden; background:transparent; }
+  #dash { position:relative; z-index:2; height:100%; height:100dvh; max-width:820px; margin:0 auto; display:flex; flex-direction:column; overflow:hidden; background:transparent; }
   .topbar { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px;
     padding:calc(10px + env(safe-area-inset-top)) 14px 10px; border-bottom:.5px solid var(--glass-border); z-index:10; }
   .brand { display:flex; align-items:center; gap:9px; min-width:0; }
@@ -100,6 +100,20 @@
   .page { position:absolute; inset:0; overflow-y:auto; overscroll-behavior:contain; padding:14px 14px calc(22px + env(safe-area-inset-bottom));
     display:none; flex-direction:column; gap:14px; animation:fadeUp .35s var(--ease-ios) both; }
   .page.active { display:flex; }
+  /* Only the viewport shrinks. Cards and lists keep their natural height. */
+  .pages, .dbody { min-height:0; min-width:0; }
+  .page, .dbody, #login, .modal, .dfoot {
+    overflow-y:auto; overflow-x:hidden; overscroll-behavior-y:contain;
+    -webkit-overflow-scrolling:touch; scroll-padding-block:16px; scrollbar-width:thin;
+  }
+  .page > *, .dbody > *, .modal > *, #login > * { flex:none; min-width:0; }
+  #login .login { margin-block:auto; }
+  .modal-bg .modal { max-height:100%; }
+  .drawer .dfoot { max-height:36%; }
+  .drawer .dfoot button { min-width:0; overflow-wrap:anywhere; }
+  #cdFoot { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #cdFoot > :last-child:nth-child(odd) { grid-column:1/-1; }
+  #cdFoot:empty { display:none; }
   @keyframes fadeUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
 
   .sec-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
@@ -235,6 +249,37 @@
   .toast.show { opacity:1; transform:translate(-50%,0) scale(1); pointer-events:auto; }
   .toast.alert { background:rgba(255,69,58,.92); color:#fff; border-color:transparent; cursor:pointer; }
   .toast.amber { background:rgba(255,159,10,.94); color:#1a1000; border-color:transparent; cursor:pointer; }
+  /* Quiet surfaces, brighter selected navigation, and compact phone layouts. */
+  .tbtn { border-radius:15px; transition:background .24s, color .2s, transform .24s; }
+  .tbtn.on { color:var(--cyan); background:color-mix(in srgb,var(--blue) 14%,transparent); }
+  [data-theme="light"] .tbtn.on { color:#035cbc; }
+  .tbtn.on svg { transform:translateY(-1px); }
+  .tbtn svg { transition:transform .25s var(--ease-ios); }
+  .tabbar { gap:4px; }
+  .stat, .card { box-shadow:inset 0 1px rgba(255,255,255,.06),0 5px 22px rgba(0,0,0,.05); }
+  .stat { background:linear-gradient(125deg,color-mix(in srgb,var(--accent) 9%,transparent),transparent 72%),var(--glass-card); }
+  .item .itop b, .imain > b, .card-h { overflow-wrap:anywhere; white-space:normal; }
+  .card-h, .bc-row { flex-wrap:wrap; }
+  .list-card { backdrop-filter:none; -webkit-backdrop-filter:none; }
+  .chat-stream .m { animation:none; }
+  .chat-stream .m:last-child { animation:fadeUp .22s var(--ease-ios); }
+  .drawer:not(.in) { pointer-events:none; }
+  #cdBody { overflow-anchor:none; }
+  .page:focus-visible, .dbody:focus-visible { outline:2px solid var(--blue); outline-offset:-2px; }
+  .seg { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .seg button { min-width:0; }
+  .stat, .tbtn, .item, .btn { touch-action:manipulation; }
+  @media(min-width:720px) { .stats { grid-template-columns:repeat(3,minmax(0,1fr)); } .page,.dbody { padding:22px; gap:18px; } }
+  @media(max-width:420px) {
+    .topbar, .page, .dbody { padding-inline:10px; }
+    .brand .mark { display:none; }
+    .item { gap:8px; padding:12px 10px; }
+    .item .av { width:34px; height:34px; font-size:16px; }
+    .stat { padding:11px; }
+    .chips { display:grid; grid-template-columns:repeat(2,1fr); }
+    .sec-head { flex-wrap:wrap; }
+  }
+  @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
 </style>
 </head>
 <body>
@@ -347,11 +392,11 @@
       <!-- MongoDB 500MB Storage Monitor -->
       <div class="card">
         <div class="card-h">
-          <span>💾 MongoDB স্টোরেজ (অটো-ক্লিনআপ চালু)</span>
+          <span>MongoDB স্টোরেজ</span>
           <span id="dbMemTxt" class="pill blue">0 / 500 MB</span>
         </div>
         <div class="bar-track"><div id="dbMemBar" class="bar-fill"></div></div>
-        <div style="font-size:12.5px;color:var(--label2)">সব চ্যাট ও DM হিস্ট্রি সেভ থাকে। ৫০০ MB সীমার কাছাকাছি গেলে সবচেয়ে পুরনো চ্যাট অটো-ডিলিট হবে।</div>
+        <div id="dbHint" style="font-size:13px;color:var(--label2)"></div>
       </div>
 
       <!-- Live Broadcast -->
@@ -393,6 +438,7 @@
         <button type="button" class="chip" data-f="dm">1-on-1 DM</button>
       </div>
       <div id="chatsList" class="list-card"></div>
+      <button class="btn" type="button" id="moreChats" hidden>আরও চ্যাট দেখুন</button>
     </section>
 
     <!-- TAB 4: Safety (Reports, Guard Alerts, Bans) -->
@@ -612,7 +658,9 @@
   /* ---------- Drawer Navigation ---------- */
   function openDrawer(id) {
     var d = $(id);
-    d.hidden = false; void d.offsetWidth; d.classList.add('in');
+    d.style.zIndex = String(31 + document.querySelectorAll('.drawer.in').length);
+    d.hidden = false;
+    d.querySelector('.dbody').scrollTop = 0; void d.offsetWidth; d.classList.add('in');
   }
   function closeDrawer(id) {
     var d = $(id);
@@ -627,7 +675,9 @@
   $('cdBack').addEventListener('click', function () {
     currentChat = null;
     stopWatching();
+    detailRequest++;
     closeDrawer('chatDrawer');
+    if (currentUserSid) loadUserActivity(currentUserSid);
   });
   $('rdBack').addEventListener('click', function () {
     currentReportId = null;
@@ -710,15 +760,15 @@
     } else {
       if (act.reportId) {
         socket.emit('report-ban', { id: act.reportId, reason: reason }, function (res) {
-          done(res && res.ok, '🚫 ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।');
+          done(res && res.ok, res && res.ok ? '🚫 ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।' : 'ব্যান করা যায়নি।');
         });
       } else if (act.sid) {
         socket.emit('ban-sid', { sid: act.sid, ip: act.ip || '', reason: reason }, function (res) {
-          done(res && res.ok, '🚫 ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।');
+          done(res && res.ok, res && res.ok ? '🚫 ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।' : 'ব্যান করা যায়নি।');
         });
       } else {
         socket.emit('ban-user', { roomId: act.roomId, side: act.side, reason: reason }, function (res) {
-          done(res && res.ok, '🚫 ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।');
+          done(res && res.ok, res && res.ok ? '🚫 ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।' : 'ব্যান করা যায়নি।');
         });
       }
     }
@@ -789,7 +839,9 @@
 
     var used = Number(s.dbUsageMb) || 0, lim = Number(s.dbLimitMb) || 500;
     var pct = Math.min(100, Math.round((used / lim) * 100));
-    $('dbMemTxt').textContent = used.toFixed(1) + ' / ' + lim + ' MB';
+    $('dbMemTxt').textContent = s.db && s.dbUsageMb != null ? used.toFixed(1) + ' / ' + lim + ' MB' : '—';
+    $('dbHint').textContent = !s.db ? 'ডাটাবেজ সংযুক্ত নেই।' : s.dbUsageMb == null ? 'স্টোরেজের তথ্য পাওয়া যায়নি।' :
+      s.dbTriggerMb + ' MB হলে সবচেয়ে পুরোনো শেষ হওয়া চ্যাট ও DM মুছে প্রায় ' + s.dbTargetMb + ' MB রাখা হয়।';
     $('dbMemBar').style.width = pct + '%';
     $('dbMemBar').classList.toggle('warn', pct >= 80);
 
@@ -856,7 +908,7 @@
   function loadUserActivity(sid) {
     if (!socket) return;
     socket.emit('user-activity', { sid: sid }, function (res) {
-      if (currentUserSid !== sid) return;
+      if (currentUserSid !== sid || currentChat) return;
       var body = $('udBody'); body.textContent = '';
       var foot = $('udFoot'); foot.textContent = '';
       if (!res || !res.ok) { body.appendChild(el('div', 'empty', 'তথ্য লোড করা যায়নি।')); return; }
@@ -879,6 +931,7 @@
         card.appendChild(el('div', 'isub', 'পার্টনার: ' + unameOf(pSide, 'Stranger') + (pSide && pSide.gender ? ' (' + pSide.gender + ')' : '')));
         var stream = el('div', 'chat-stream');
         stream.id = 'udLiveStream';
+        stream.dataset.room = lr.id;
         if (!lr.messages || !lr.messages.length) stream.appendChild(el('div', 'empty', 'এখনো কোনো মেসেজ নেই…'));
         else lr.messages.slice(-25).forEach(function (m) { stream.appendChild(buildBubble(m, lr.userA, lr.userB)); });
         card.appendChild(stream);
@@ -959,11 +1012,18 @@
   });
   $('refreshChats').addEventListener('click', loadAllChats);
 
-  function loadAllChats() {
+  var listRequest = 0, detailRequest = 0;
+  $('moreChats').onclick = function () { loadAllChats(true); };
+  function loadAllChats(append) {
     if (!socket) return;
-    socket.emit('all-chats', { filter: chatFilter, q: $('chatSearch').value.trim(), limit: 80 }, function (res) {
-      if (!res || !res.ok) return;
-      chatsData = res.chats || [];
+    var req = ++listRequest, offset = append === true ? chatsData.length : 0;
+    $('moreChats').disabled = true;
+    socket.emit('all-chats', { filter: chatFilter, q: $('chatSearch').value.trim(), offset: offset, limit: 60 }, function (res) {
+      if (req !== listRequest) return;
+      $('moreChats').disabled = false;
+      if (!res || !res.ok) return toast('চ্যাট লোড হয়নি। আবার চেষ্টা করুন।');
+      $('moreChats').hidden = !res.more;
+      chatsData = (offset ? chatsData : []).concat(res.chats || []);
       renderAllChats();
     });
   }
@@ -1024,7 +1084,9 @@
     $('cdFoot').textContent = '';
     openDrawer('chatDrawer');
 
+    var req = ++detailRequest;
     socket.emit('chat-detail', { kind: kind, id: id }, function (res) {
+      if (req !== detailRequest) return;
       var body = $('cdBody'); body.textContent = '';
       var foot = $('cdFoot'); foot.textContent = '';
       if (!res || !res.ok || !res.chat) {
@@ -1045,7 +1107,26 @@
       if (!c.messages || !c.messages.length) stream.appendChild(el('div', 'empty', 'এই চ্যাটে এখনো কোনো মেসেজ নেই।'));
       else c.messages.forEach(function (m) { stream.appendChild(buildBubble(m, c.userA, c.userB)); });
       body.appendChild(stream);
-      setTimeout(function () { body.scrollTop = body.scrollHeight; }, 40);
+      if (c.older) {
+        var more = el('button', 'btn', 'আগের মেসেজ দেখুন');
+        body.insertBefore(more, stream);
+        more.onclick = function () {
+          more.disabled = true;
+          socket.emit('chat-detail', { kind: kind, id: c.id, before: c.older }, function (page) {
+            if (req !== detailRequest) return;
+            more.disabled = false;
+            if (!page || !page.ok) return toast('মেসেজ লোড হয়নি।');
+            var first = stream.firstElementChild, top = first.getBoundingClientRect().top;
+            var frag = document.createDocumentFragment();
+            page.chat.messages.forEach(function (m) { frag.appendChild(buildBubble(m, c.userA, c.userB)); });
+            stream.prepend(frag);
+            c.older = page.chat.older;
+            if (!c.older) more.remove();
+            body.scrollTop += first.getBoundingClientRect().top - top;
+          });
+        };
+      }
+      body.scrollTop = body.scrollHeight;
 
       if (c.status === 'active' && c.roomId) startWatching(c.roomId);
 
@@ -1230,6 +1311,9 @@
 
     socket.on('connect', function () {
       setConn(true, 'Live');
+      watchingRoomId = null;
+      if (currentChat) openChatDrawer(currentChat.kind, currentChat.id);
+      else if (currentUserSid) loadUserActivity(currentUserSid);
       if (activeTab === 'Online') loadOnlineUsers();
       if (activeTab === 'Chats') loadAllChats();
     });
@@ -1286,19 +1370,23 @@
     socket.on('room-msg', function (d) {
       if (!d || d.roomId !== watchingRoomId) return;
       if (currentChat && currentChat.roomId === d.roomId && $('cdStream')) {
+        var pane = $('cdBody'), atEnd = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 65;
         var emp = $('cdStream').querySelector('.empty'); if (emp) emp.remove();
         $('cdStream').appendChild(buildBubble(d.msg, currentChat.userA, currentChat.userB));
-        $('cdBody').scrollTop = $('cdBody').scrollHeight;
+        if (atEnd) pane.scrollTop = pane.scrollHeight;
+        $('cdSub').textContent = 'Room #' + d.roomId + ' · ' + d.msg.id + ' মেসেজ';
       }
-      if ($('udLiveStream')) {
+      if (currentUserSid && $('udLiveStream') && $('udLiveStream').dataset.room === d.roomId) {
         var emp2 = $('udLiveStream').querySelector('.empty'); if (emp2) emp2.remove();
         $('udLiveStream').appendChild(buildBubble(d.msg, null, null));
       }
     });
     socket.on('room-ended', function (d) {
       if (!d || d.roomId !== watchingRoomId) return;
+      if (currentUserSid && !currentChat) loadUserActivity(currentUserSid);
       if (currentChat && currentChat.roomId === d.roomId) {
         currentChat.status = 'ended';
+        var force = $('cdFoot').querySelector('.danger'); if (force) force.disabled = true;
         $('cdBadge').textContent = 'Ended';
         $('cdBadge').className = 'pill';
       }

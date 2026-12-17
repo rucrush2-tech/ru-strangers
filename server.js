@@ -85,7 +85,7 @@ const FRIENDS_LIST_MAX = 200;
 const DM_WINDOW_MS = 3000;
 const DM_MAX = 5;
 const DM_HISTORY_MAX = 60;
-const DM_TTL_DAYS = Math.max(1, Number(process.env.DM_TTL_DAYS) || 30); // old DMs are deleted automatically
+
 
 /* ---- Bans ---- */
 // IP bans can hit unrelated users on shared mobile-carrier / campus IPs. Set BAN_BY_IP=0 to ban by session only.
@@ -178,9 +178,9 @@ const stats = { peak: 0, totalRooms: 0, sessionRooms: 0, pendingRooms: 0, peakDi
 const DM_PSEUDO = { id: 'DM', dm: true, flags: { flood: 0, link: 0 }, buf: [], startedAt: 0, count: 0 };
 
 /* ------------------------------ MongoDB (optional) ------------------------------ */
-const DB_STORAGE_LIMIT_MB = Math.max(50, Number(process.env.DB_MAX_MB) || 440);   // trigger prune before Atlas 500MB cap
+const DB_STORAGE_LIMIT_MB = Math.min(440, Math.max(50, Number(process.env.DB_MAX_MB) || 440));   // trigger prune before Atlas 500MB cap
 const DB_STORAGE_TARGET_MB = Math.max(30, DB_STORAGE_LIMIT_MB - 50);              // prune down to ~390MB
-const DB_PRUNE_INTERVAL_MS = 5 * 60 * 1000;
+const DB_PRUNE_INTERVAL_MS = 60 * 1000;
 let mongo = null;
 let mongoDb = null;
 let col = null; // { users, follows, dms, chats, bans, stats } once connected
@@ -221,7 +221,13 @@ async function connectDb() {
       stats: d.collection('stats')
     };
     // Drop old TTL index on dms.at if present so messages are retained until the 500MB storage limit is approached.
-    try { await c.dms.dropIndex('at_1'); } catch (e) { /* ignore if absent */ }
+    const indexes = await c.dms.listIndexes().toArray().catch(e => {
+      if (e.code === 26) return []; // collection not created yet
+      throw e;
+    });
+    for (const index of indexes) {
+      if (index.key.at && index.expireAfterSeconds != null) await c.dms.dropIndex(index.name);
+    }
     await Promise.all([
       c.users.createIndex({ sid: 1 }, { unique: true }),
       c.users.createIndex({ unameLower: 1 }, { unique: true }),
@@ -237,6 +243,9 @@ async function connectDb() {
       c.chats.createIndex({ status: 1, updatedAt: 1 }),
       c.bans.createIndex({ expAt: 1 }, { expireAfterSeconds: 0 })
     ]);
+    // Rooms only live in this process; close leftovers from an interrupted restart.
+    await c.chats.updateMany({ status: 'active', _id: { $nin: Array.from(rooms.values(), r => r.dbId) } },
+      { $set: { status: 'ended', endedAt: new Date(), endReason: 'server_restart' } });
     col = c;
     await loadBansFromDb();
     await loadStatsFromDb();
@@ -271,32 +280,34 @@ async function pruneStorageIfNeeded() {
     let used = await readMb();
     dbStorage.usedMb = used;
     dbStorage.lastCheck = Date.now();
-    if (used < DB_STORAGE_LIMIT_MB) return;
-
+    if (used < DB_STORAGE_LIMIT_MB && !dbStorage.cleaning) return;
+    dbStorage.cleaning = true;
     let deletedTotal = 0;
-    for (let round = 0; round < 12 && used > DB_STORAGE_TARGET_MB; round++) {
-      const oldChats = await col.chats
-        .find({ status: { $ne: 'active' } }, { projection: { _id: 1 } })
-        .sort({ updatedAt: 1 })
-        .limit(80)
-        .toArray();
-      if (oldChats.length) {
-        const res = await col.chats.deleteMany({ _id: { $in: oldChats.map((x) => x._id) } });
-        deletedTotal += res.deletedCount || 0;
+    // Merge chronological batches. Never delete a newer DM just because the oldest chat was removed.
+    for (let round = 0; round < 24 && used > DB_STORAGE_TARGET_MB; round++) {
+      const batch = 500;
+      const oldest = (collection, match, field, kind) => collection.aggregate([
+        { $match: match }, { $sort: { [field]: 1 } }, { $limit: batch },
+        { $project: { date: '$' + field, bytes: { $bsonSize: '$$ROOT' }, kind: { $literal: kind } } }
+      ]).toArray();
+      const [chats, dms] = await Promise.all([
+        oldest(col.chats, { status: 'ended' }, 'updatedAt', 'chat'), oldest(col.dms, {}, 'at', 'dm')
+      ]);
+      const rows = chats.concat(dms).sort((a, b) => a.date - b.date).slice(0, batch);
+      if (!rows.length) break;
+      const ids = { chat: [], dm: [] };
+      let remaining = (used - DB_STORAGE_TARGET_MB) * 1024 * 1024;
+      for (const row of rows) {
+        ids[row.kind].push(row._id);
+        remaining -= row.bytes;
+        if (remaining <= 0) break;
       }
-      const oldDms = await col.dms
-        .find({}, { projection: { _id: 1 } })
-        .sort({ at: 1 })
-        .limit(250)
-        .toArray();
-      if (oldDms.length) {
-        const res = await col.dms.deleteMany({ _id: { $in: oldDms.map((x) => x._id) } });
-        deletedTotal += res.deletedCount || 0;
-      }
-      if (!oldChats.length && !oldDms.length) break;
+      if (ids.chat.length) deletedTotal += (await col.chats.deleteMany({ status: 'ended', _id: { $in: ids.chat } })).deletedCount;
+      if (ids.dm.length) deletedTotal += (await col.dms.deleteMany({ _id: { $in: ids.dm } })).deletedCount;
       used = await readMb();
       dbStorage.usedMb = used;
     }
+    dbStorage.cleaning = used > DB_STORAGE_TARGET_MB;
     if (deletedTotal > 0) {
       dbStorage.pruned += deletedTotal;
       console.log('[db] storage auto-prune removed ' + deletedTotal + ' oldest record(s); usage now ~' + used + ' MB');
@@ -520,6 +531,36 @@ function partnerView(s) {
     gender: prof ? prof.gender : '',
     username: prof ? prof.username : ''
   };
+}
+
+// Deliver relationship changes only to the two participants of the same active room.
+async function syncPartners(room) {
+  if (!room || !rooms.has(room.id)) return;
+  const { a, b } = room;
+  const revision = room.revision = (room.revision || 0) + 1;
+  a.emit('partner-profile', partnerView(b));
+  b.emit('partner-profile', partnerView(a));
+  if (!col || !a.data.profile || !b.data.profile) return;
+  try {
+    const left = a.data.sid, right = b.data.sid;
+    const links = await col.follows.find({ $or: [{ from: left, to: right }, { from: right, to: left }] },
+      { projection: { from: 1 } }).toArray();
+    if (room.revision !== revision || rooms.get(room.id) !== room) return;
+    const following = new Set(links.map(link => link.from));
+    for (const [viewer, partner] of [[a, b], [b, a]]) {
+      const mine = following.has(viewer.data.sid), theirs = following.has(partner.data.sid);
+      viewer.emit('partner-follow', {
+        username: partner.data.profile.username,
+        state: mine ? (theirs ? 'mutual' : 'pending') : (theirs ? 'incoming' : 'none')
+      });
+    }
+  } catch (err) { console.warn('[db] follow state unavailable'); }
+}
+
+function refreshPair(sid, other) {
+  sidSockets.get(sid)?.forEach(s => {
+    if (partnerOf(s)?.data.sid === other) syncPartners(roomOf.get(s.id).room);
+  });
 }
 
 function iso(t) {
@@ -769,6 +810,21 @@ function newToken() {
   return crypto.randomBytes(12).toString('hex');
 }
 
+// Preserve insert, message and end order even when the connection pool is busy.
+function chatStore(room) {
+  function enqueueWrite(write) {
+    const task = (room.pendingWrite || Promise.resolve()).then(write);
+    room.pendingWrite = task.catch(() => {});
+    inflight.add(task);
+    room.pendingWrite.then(() => inflight.delete(task));
+    return task;
+  }
+  return {
+    insertOne: doc => enqueueWrite(() => col.chats.insertOne(doc)),
+    updateOne: (filter, change) => enqueueWrite(() => col.chats.updateOne(filter, change))
+  };
+}
+
 function createRoom(a, b) {
   let id;
   do {
@@ -802,7 +858,7 @@ function createRoom(a, b) {
   stats.sessionRooms += 1;
   stats.pendingRooms += 1;
   if (col) {
-    col.chats
+    chatStore(room)
       .insertOne({
         _id: dbId,
         roomId: id,
@@ -823,6 +879,7 @@ function createRoom(a, b) {
   }
   a.emit('matched', { rt: tokens.A, partner: partnerView(b) });
   b.emit('matched', { rt: tokens.B, partner: partnerView(a) });
+  syncPartners(room);
 }
 
 function endRoom(room, reason, initiator) {
@@ -833,7 +890,7 @@ function endRoom(room, reason, initiator) {
   archiveRoom(room, reason); // non-blocking; builds its payload before the buffers are cleared below
   if (col && room.dbId) {
     const now = new Date();
-    col.chats
+    chatStore(room)
       .updateOne(
         { _id: room.dbId },
         {
@@ -922,6 +979,7 @@ function resumeRoom(socket, ref) {
     }))
   });
   partner.emit('partner-back');
+  syncPartners(room);
 }
 
 function enqueue(socket) {
@@ -988,7 +1046,7 @@ function snapshot() {
     }))
     .sort((x, y) => y.age - x.age);
   return {
-    online: io.of('/').sockets.size,
+    online: sidSockets.size,
     identified: profileCache.size,
     rooms: rooms.size,
     waiting: queue.length,
@@ -998,7 +1056,9 @@ function snapshot() {
     banned: banSid.size,
     reportsOpen: Array.from(reports.values()).filter((x) => !x.reviewed).length,
     db: dbReady(),
-    dbUsageMb: dbStorage.usedMb,
+    dbUsageMb: dbStorage.lastCheck ? dbStorage.usedMb : null,
+    dbTriggerMb: DB_STORAGE_LIMIT_MB,
+    dbTargetMb: DB_STORAGE_TARGET_MB,
     dbLimitMb: dbStorage.limitMb,
     broadcast: broadcast ? { text: broadcast.text, at: broadcast.at } : null,
     list
@@ -1030,6 +1090,7 @@ function setProfile(socket, prof) {
   if (set) set.forEach((s) => { s.data.profile = prof; });
   socket.data.profile = prof;
   emitToSid(socket.data.sid, 'profile', prof);
+  if (set) set.forEach(s => syncPartners(roomOf.get(s.id)?.room));
 }
 
 async function loadProfile(socket) {
@@ -1368,6 +1429,10 @@ adminNs.on('connection', (socket) => {
       const filter = p && typeof p.filter === 'string' ? p.filter : 'all'; // all | active | reported | dm
       const q = p && typeof p.q === 'string' ? p.q.trim().toLowerCase() : '';
       const limit = Math.min(100, Math.max(10, Number(p && p.limit) || 60));
+      const offset = Number.isSafeInteger(p?.offset) && p.offset > 0 ? p.offset : 0;
+      const take = offset + limit + 1;
+      const term = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const matches = fields => ({ $or: fields.map(key => ({ [key]: { $regex: term, $options: 'i' } })) });
       const items = [];
       const liveDbIds = new Set();
 
@@ -1398,9 +1463,11 @@ adminNs.on('connection', (socket) => {
         if (filter !== 'dm' && filter !== 'active') {
           const query = filter === 'reported' ? { reported: true } : {};
           const cDocs = await col.chats
-            .find(query, { projection: { messages: { $slice: -1 } } })
-            .sort({ updatedAt: -1 })
-            .limit(limit)
+            .find({ ...query, _id: { $nin: [...liveDbIds] },
+              ...(q ? matches(['roomId', 'userA.username', 'userB.username', 'messages.text']) : {}) },
+              { projection: { messages: { $slice: -1 } } })
+            .sort({ updatedAt: -1, _id: -1 })
+            .limit(take)
             .toArray();
           cDocs.forEach((c) => {
             if (liveDbIds.has(String(c._id))) return;
@@ -1440,8 +1507,9 @@ adminNs.on('connection', (socket) => {
                   toGender: { $first: '$toGender' }
                 }
               },
-              { $sort: { lastAt: -1 } },
-              { $limit: 40 }
+              ...(q ? [{ $match: matches(['fromName', 'toName', 'lastText']) }] : []),
+              { $sort: { lastAt: -1, _id: -1 } },
+              { $limit: take }
             ])
             .toArray();
           dmThreads.forEach((d) => {
@@ -1466,12 +1534,13 @@ adminNs.on('connection', (socket) => {
 
       const filtered = q
         ? items.filter((it) => {
+            if (it.status !== 'active') return true;
             const hay = [it.roomId, it.userA && it.userA.username, it.userB && it.userB.username, it.lastText].join(' ').toLowerCase();
             return hay.includes(q);
           })
         : items;
       filtered.sort((a, b) => (b.status === 'active' ? 1 : 0) - (a.status === 'active' ? 1 : 0) || b.updatedAt - a.updatedAt);
-      ack({ ok: true, chats: filtered.slice(0, limit), db: dbReady() });
+      ack({ ok: true, chats: filtered.slice(offset, offset + limit), more: filtered.length > offset + limit, db: dbReady() });
     } catch (e) {
       console.warn('[admin] all-chats failed: ' + (e && e.message ? e.message : e));
       ack({ ok: false });
@@ -1488,7 +1557,9 @@ adminNs.on('connection', (socket) => {
 
       if (kind === 'dm') {
         if (!col) return ack({ ok: false });
-        const docs = await col.dms.find({ pair: id }).sort({ at: 1 }).limit(300).toArray();
+        const before = Number.isSafeInteger(p.before) ? p.before : await col.dms.countDocuments({ pair: id });
+        const start = Math.max(0, before - 100);
+        const docs = await col.dms.find({ pair: id }).sort({ at: 1, _id: 1 }).skip(start).limit(before - start || 100).toArray();
         const parts = id.split('|');
         const uDocs = await col.users.find({ sid: { $in: parts } }).toArray();
         const uMap = new Map(uDocs.map((u) => [u.sid, u]));
@@ -1503,10 +1574,10 @@ adminNs.on('connection', (socket) => {
             status: 'dm',
             userA: { sid: parts[0] || '', username: uA.username || '', gender: uA.gender || '', ip: '' },
             userB: { sid: parts[1] || '', username: uB.username || '', gender: uB.gender || '', ip: '' },
-            count: docs.length,
+            count: before, older: start,
             reported: false,
             messages: docs.map((m, idx) => ({
-              id: idx + 1,
+              id: start + idx + 1,
               from: m.from === parts[0] ? 'A' : 'B',
               username: m.fromName || (m.from === parts[0] ? uA.username : uB.username) || '',
               text: m.text,
@@ -1524,7 +1595,7 @@ adminNs.on('connection', (socket) => {
           if (r.dbId === id) live = r;
         });
       }
-      if (live) {
+      if (live && !p.before) {
         return ack({
           ok: true,
           chat: {
@@ -1537,6 +1608,7 @@ adminNs.on('connection', (socket) => {
             userB: userMeta(live.b),
             count: live.count,
             reported: live.reports.size > 0,
+            older: col ? Math.max(0, live.count - live.buf.length) : 0,
             messages: live.buf
           }
         });
@@ -1545,9 +1617,12 @@ adminNs.on('connection', (socket) => {
       if (!col) return ack({ ok: false });
       const doc = await col.chats.findOne({ $or: [{ _id: id }, { roomId: id }] }, { sort: { updatedAt: -1 } });
       if (!doc) return ack({ ok: false });
+      const before = Number.isSafeInteger(p.before) ? p.before : doc.messages.length;
+      const start = Math.max(0, before - 100);
       ack({
         ok: true,
         chat: {
+          older: start,
           kind: 'random',
           id: String(doc._id),
           roomId: doc.roomId,
@@ -1559,7 +1634,7 @@ adminNs.on('connection', (socket) => {
           userB: doc.userB || {},
           count: doc.count || 0,
           reported: !!doc.reported,
-          messages: (doc.messages || []).map((m) => ({
+          messages: (doc.messages || []).slice(start, before).map((m) => ({
             id: m.id,
             from: m.from,
             username: m.username || '',
@@ -1772,8 +1847,9 @@ io.on('connection', (socket) => {
 
   socket.on('find', (p) => {
     if (!p || p.agreed !== true) return;
+    // A buffered/retried search must never terminate an existing conversation.
+    if (roomOf.has(socket.id)) return;
     socket.data.agreed = true;
-    endChat(socket);
     if (!windowAllowed(socket, 'actTimes', ACTION_WINDOW_MS, ACTION_MAX_IN_WINDOW)) {
       return socket.emit('notice', { code: 'slow' });
     }
@@ -1883,7 +1959,7 @@ io.on('connection', (socket) => {
     if (room.buf.length > ROOM_BUFFER_MAX) room.buf.shift();
     if (SHEET_WEBHOOK_URL && room.log.length < ARCHIVE_MSG_MAX) room.log.push(entry);
     if (col && room.dbId) {
-      col.chats
+      chatStore(room)
         .updateOne(
           { _id: room.dbId },
           {
@@ -1952,7 +2028,7 @@ io.on('connection', (socket) => {
     if (room.reports.has(r.side)) return ack({ ok: true, already: true });
     room.reports.add(r.side);
     if (col && room.dbId) {
-      col.chats.updateOne({ _id: room.dbId }, { $set: { reported: true, updatedAt: new Date() } }).catch(() => {});
+      chatStore(room).updateOne({ _id: room.dbId }, { $set: { reported: true, updatedAt: new Date() } }).catch(() => {});
     }
     const report = createReport(room, r.side);
     adminNs.emit('reported', { roomId: room.id, reports: room.reports.size, reportId: report.id, side: report.reported.side });
@@ -2015,7 +2091,7 @@ io.on('connection', (socket) => {
 
   /* ---- Follow / Mutual Follow ---- */
   // p.username follows that user; with no username it follows the current chat partner.
-  // The partner's username stays hidden until both sides follow each other.
+  // Following never changes the room or switches either participant to DM.
   socket.on('follow', async (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     try {
@@ -2059,6 +2135,7 @@ io.on('connection', (socket) => {
         );
       }
       const back = await col.follows.findOne({ from: target.sid, to: mySid }, { projection: { _id: 1 } });
+      refreshPair(mySid, target.sid);
       if (back) {
         emitToSid(mySid, 'mutual', { username: target.username, gender: target.gender });
         emitToSid(target.sid, 'mutual', { username: me.username, gender: me.gender });
@@ -2067,6 +2144,7 @@ io.on('connection', (socket) => {
         return ack({ ok: true, mutual: true, username: target.username, gender: target.gender });
       }
       emitToSid(mySid, 'social-changed', {});
+      if (!had) emitToSid(target.sid, 'social-changed', {});
       ack({ ok: true, mutual: false, pending: true });
     } catch (e) {
       console.warn('[db] follow failed: ' + (e && e.message ? e.message : e));
@@ -2090,6 +2168,7 @@ io.on('connection', (socket) => {
       }
       if (!f) return ack({ ok: false, reason: 'not_found' });
       await col.follows.deleteOne({ _id: f._id });
+      refreshPair(mySid, f.to);
       emitToSid(mySid, 'social-changed', {});
       emitToSid(f.to, 'social-changed', {});
       ack({ ok: true });
@@ -2356,18 +2435,16 @@ process.on('uncaughtException', (e) => {
   console.error('[uncaughtException] ' + (e && e.stack ? e.stack : e));
 });
 
-server.listen(PORT, () => {
+connectDb().then(() => server.listen(PORT, () => {
   console.log('RU Strangers running on port ' + PORT);
-});
-
-connectDb(); // runs in the background; the server is already accepting connections
+}));
 
 // On restart/redeploy, flush live rooms to the archive (if enabled) before exiting.
 let shuttingDown = false;
 process.on('SIGTERM', () => {
   if (shuttingDown) return;
   shuttingDown = true;
-  rooms.forEach((room) => archiveRoom(room, 'server_restart'));
+  rooms.forEach((room) => endRoom(room, 'server_restart'));
   const fp = flushStats();
   if (fp) inflight.add(fp);
   io.close();
