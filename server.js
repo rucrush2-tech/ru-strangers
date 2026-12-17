@@ -178,11 +178,26 @@ const stats = { peak: 0, totalRooms: 0, sessionRooms: 0, pendingRooms: 0, peakDi
 const DM_PSEUDO = { id: 'DM', dm: true, flags: { flood: 0, link: 0 }, buf: [], startedAt: 0, count: 0 };
 
 /* ------------------------------ MongoDB (optional) ------------------------------ */
+const DB_STORAGE_LIMIT_MB = Math.max(50, Number(process.env.DB_MAX_MB) || 440);   // trigger prune before Atlas 500MB cap
+const DB_STORAGE_TARGET_MB = Math.max(30, DB_STORAGE_LIMIT_MB - 50);              // prune down to ~390MB
+const DB_PRUNE_INTERVAL_MS = 5 * 60 * 1000;
 let mongo = null;
-let col = null; // { users, follows, dms, bans, stats } once connected
+let mongoDb = null;
+let col = null; // { users, follows, dms, chats, bans, stats } once connected
+const dbStorage = { usedMb: 0, limitMb: 500, pruned: 0, lastCheck: 0 };
 
 function dbReady() {
   return !!col;
+}
+
+function userMeta(s) {
+  const prof = s && s.data ? s.data.profile : null;
+  return {
+    sid: s && s.data ? s.data.sid : '',
+    username: prof ? prof.username : '',
+    gender: prof ? prof.gender : '',
+    ip: s && s.data ? s.data.ip || 'unknown' : 'unknown'
+  };
 }
 
 async function connectDb() {
@@ -196,13 +211,17 @@ async function connectDb() {
     mongo.on('error', (e) => console.warn('[db] client error: ' + (e && e.message ? e.message : e)));
     await mongo.connect();
     const d = mongo.db(MONGODB_DB);
+    mongoDb = d;
     const c = {
       users: d.collection('users'),
       follows: d.collection('follows'),
       dms: d.collection('dms'),
+      chats: d.collection('chats'),
       bans: d.collection('bans'),
       stats: d.collection('stats')
     };
+    // Drop old TTL index on dms.at if present so messages are retained until the 500MB storage limit is approached.
+    try { await c.dms.dropIndex('at_1'); } catch (e) { /* ignore if absent */ }
     await Promise.all([
       c.users.createIndex({ sid: 1 }, { unique: true }),
       c.users.createIndex({ unameLower: 1 }, { unique: true }),
@@ -211,15 +230,21 @@ async function connectDb() {
       c.follows.createIndex({ from: 1, toKey: 1 }),
       c.dms.createIndex({ pair: 1, at: -1 }),
       c.dms.createIndex({ to: 1, seen: 1 }),
-      c.dms.createIndex({ at: 1 }, { expireAfterSeconds: DM_TTL_DAYS * 24 * 60 * 60 }),
+      c.dms.createIndex({ at: 1 }),
+      c.chats.createIndex({ updatedAt: -1 }),
+      c.chats.createIndex({ 'userA.sid': 1, updatedAt: -1 }),
+      c.chats.createIndex({ 'userB.sid': 1, updatedAt: -1 }),
+      c.chats.createIndex({ status: 1, updatedAt: 1 }),
       c.bans.createIndex({ expAt: 1 }, { expireAfterSeconds: 0 })
     ]);
     col = c;
     await loadBansFromDb();
     await loadStatsFromDb();
+    pruneStorageIfNeeded().catch(() => {});
     console.log('[db] MongoDB connected (' + MONGODB_DB + ')');
   } catch (e) {
     col = null;
+    mongoDb = null;
     console.warn('[db] connection failed, retrying in ' + DB_RETRY_MS / 1000 + 's: ' + (e && e.message ? e.message : e));
     try {
       if (mongo) await mongo.close();
@@ -229,6 +254,57 @@ async function connectDb() {
     mongo = null;
     const t = setTimeout(connectDb, DB_RETRY_MS);
     if (t.unref) t.unref();
+  }
+}
+
+// Automatically prune oldest ended chats & oldest DMs when MongoDB usage nears the 500MB Atlas limit.
+let pruning = false;
+async function pruneStorageIfNeeded() {
+  if (!col || !mongoDb || pruning) return;
+  pruning = true;
+  try {
+    const readMb = async () => {
+      const st = await mongoDb.command({ dbStats: 1 });
+      const bytes = (Number(st.dataSize) || 0) + (Number(st.indexSize) || 0);
+      return Math.round((bytes / (1024 * 1024)) * 100) / 100;
+    };
+    let used = await readMb();
+    dbStorage.usedMb = used;
+    dbStorage.lastCheck = Date.now();
+    if (used < DB_STORAGE_LIMIT_MB) return;
+
+    let deletedTotal = 0;
+    for (let round = 0; round < 12 && used > DB_STORAGE_TARGET_MB; round++) {
+      const oldChats = await col.chats
+        .find({ status: { $ne: 'active' } }, { projection: { _id: 1 } })
+        .sort({ updatedAt: 1 })
+        .limit(80)
+        .toArray();
+      if (oldChats.length) {
+        const res = await col.chats.deleteMany({ _id: { $in: oldChats.map((x) => x._id) } });
+        deletedTotal += res.deletedCount || 0;
+      }
+      const oldDms = await col.dms
+        .find({}, { projection: { _id: 1 } })
+        .sort({ at: 1 })
+        .limit(250)
+        .toArray();
+      if (oldDms.length) {
+        const res = await col.dms.deleteMany({ _id: { $in: oldDms.map((x) => x._id) } });
+        deletedTotal += res.deletedCount || 0;
+      }
+      if (!oldChats.length && !oldDms.length) break;
+      used = await readMb();
+      dbStorage.usedMb = used;
+    }
+    if (deletedTotal > 0) {
+      dbStorage.pruned += deletedTotal;
+      console.log('[db] storage auto-prune removed ' + deletedTotal + ' oldest record(s); usage now ~' + used + ' MB');
+    }
+  } catch (e) {
+    console.warn('[db] storage check/prune failed: ' + (e && e.message ? e.message : e));
+  } finally {
+    pruning = false;
   }
 }
 
@@ -439,7 +515,11 @@ function otherSide(side) {
 }
 
 function partnerView(s) {
-  return { gender: s && s.data.profile ? s.data.profile.gender : '' };
+  const prof = s && s.data ? s.data.profile : null;
+  return {
+    gender: prof ? prof.gender : '',
+    username: prof ? prof.username : ''
+  };
 }
 
 function iso(t) {
@@ -695,11 +775,14 @@ function createRoom(a, b) {
     id = crypto.randomBytes(3).toString('hex').toUpperCase();
   } while (rooms.has(id));
   const tokens = { A: newToken(), B: newToken() };
+  const startedAt = Date.now();
+  const dbId = id + '_' + startedAt;
   const room = {
     id,
+    dbId,
     a,
     b,
-    startedAt: Date.now(),
+    startedAt,
     count: 0,
     buf: [],
     log: [],                     // archive transcript (only filled when SHEET_WEBHOOK_URL is set)
@@ -718,6 +801,26 @@ function createRoom(a, b) {
   stats.totalRooms += 1;
   stats.sessionRooms += 1;
   stats.pendingRooms += 1;
+  if (col) {
+    col.chats
+      .insertOne({
+        _id: dbId,
+        roomId: id,
+        type: 'random',
+        status: 'active',
+        startedAt: new Date(startedAt),
+        endedAt: null,
+        endReason: '',
+        userA: userMeta(a),
+        userB: userMeta(b),
+        count: 0,
+        reported: false,
+        flags: { flood: 0, link: 0 },
+        messages: [],
+        updatedAt: new Date(startedAt)
+      })
+      .catch((e) => console.warn('[db] chat create failed: ' + (e && e.message ? e.message : e)));
+  }
   a.emit('matched', { rt: tokens.A, partner: partnerView(b) });
   b.emit('matched', { rt: tokens.B, partner: partnerView(a) });
 }
@@ -728,6 +831,27 @@ function endRoom(room, reason, initiator) {
   roomOf.delete(room.a.id);
   roomOf.delete(room.b.id);
   archiveRoom(room, reason); // non-blocking; builds its payload before the buffers are cleared below
+  if (col && room.dbId) {
+    const now = new Date();
+    col.chats
+      .updateOne(
+        { _id: room.dbId },
+        {
+          $set: {
+            status: 'ended',
+            endedAt: now,
+            endReason: reason || 'left',
+            reported: room.reports.size > 0,
+            flags: { flood: room.flags.flood, link: room.flags.link },
+            userA: userMeta(room.a),
+            userB: userMeta(room.b),
+            count: room.count,
+            updatedAt: now
+          }
+        }
+      )
+      .catch((e) => console.warn('[db] chat end update failed: ' + (e && e.message ? e.message : e)));
+  }
   ['A', 'B'].forEach((sd) => {
     if (room.away[sd]) {
       clearTimeout(room.away[sd]);
@@ -851,13 +975,16 @@ function snapshot() {
   const list = Array.from(rooms.values())
     .map((r) => ({
       id: r.id,
+      dbId: r.dbId,
       age: now - r.startedAt,
       count: r.count,
       reports: r.reports.size,
       reported: r.reports.size > 0,
       flood: r.flags.flood,
       link: r.flags.link,
-      away: !!(r.away.A || r.away.B)
+      away: !!(r.away.A || r.away.B),
+      userA: userMeta(r.a),
+      userB: userMeta(r.b)
     }))
     .sort((x, y) => y.age - x.age);
   return {
@@ -871,6 +998,8 @@ function snapshot() {
     banned: banSid.size,
     reportsOpen: Array.from(reports.values()).filter((x) => !x.reviewed).length,
     db: dbReady(),
+    dbUsageMb: dbStorage.usedMb,
+    dbLimitMb: dbStorage.limitMb,
     broadcast: broadcast ? { text: broadcast.text, at: broadcast.at } : null,
     list
   };
@@ -1043,12 +1172,14 @@ adminNs.on('connection', (socket) => {
     ack({ ok: true });
   });
 
-  // Warning before a ban: sent to one side of a live room (p.roomId + p.side) or to a reported user (p.reportId).
+  // Warning before a ban: sent to a user by p.sid, one side of a live room (p.roomId + p.side), or a reported user (p.reportId).
   // If that user is offline the warning waits and is shown the next time they connect.
   socket.on('warn-user', (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     let sid = '';
-    if (p && typeof p.reportId === 'string') {
+    if (p && typeof p.sid === 'string' && p.sid.trim()) {
+      sid = p.sid.trim();
+    } else if (p && typeof p.reportId === 'string') {
       const rp = reports.get(p.reportId);
       if (rp) sid = rp.reported.sid;
     } else if (p && typeof p.roomId === 'string' && (p.side === 'A' || p.side === 'B')) {
@@ -1070,6 +1201,378 @@ adminNs.on('connection', (socket) => {
     pushReports();
     console.log('[admin] warned a user (warning #' + n + ')' + (delivered ? '' : ' (offline, queued)'));
     ack({ ok: true, n, delivered });
+  });
+
+  // Ban any user by sid (from Online Users or Total Chats views) for 24h.
+  socket.on('ban-sid', (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    const sid = p && typeof p.sid === 'string' ? p.sid.trim() : '';
+    if (!sid) return ack({ ok: false });
+    let ip = p && typeof p.ip === 'string' ? p.ip.trim() : '';
+    if (!ip || ip === 'unknown') {
+      const socks = sidSockets.get(sid);
+      if (socks) {
+        socks.forEach((s) => {
+          if (!ip || ip === 'unknown') ip = s.data.ip || '';
+        });
+      }
+    }
+    const reason = cleanReason(p.reason);
+    console.log('[admin] banned user ' + sid.slice(0, 8) + ' for 24h (from admin panel)');
+    applyBan(sid, ip, reason);
+    let touched = false;
+    reports.forEach((rp) => {
+      if (rp.reported.sid === sid && !rp.banned) {
+        rp.banned = true;
+        rp.banReason = reason;
+        rp.reviewed = true;
+        touched = true;
+      }
+    });
+    if (touched) pushReports();
+    ack({ ok: true, ms: BAN_MS });
+  });
+
+  // List all currently online users (grouped by session sid) for the "Total Online" section.
+  socket.on('online-users', (cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    const bySid = new Map();
+    io.of('/').sockets.forEach((s) => {
+      const sid = s.data.sid;
+      if (!sid) return;
+      const r = roomOf.get(s.id);
+      const partner = r ? (r.side === 'A' ? r.room.b : r.room.a) : null;
+      const waiting = queue.includes(s);
+      const prof = s.data.profile || profileCache.get(sid) || null;
+      let cur = bySid.get(sid);
+      if (!cur) {
+        cur = {
+          sid,
+          username: prof ? prof.username : '',
+          gender: prof ? prof.gender : '',
+          ip: s.data.ip || 'unknown',
+          joinedAt: s.data.joinedAt || Date.now(),
+          tabCount: 0,
+          status: 'idle',
+          roomId: '',
+          partnerName: '',
+          partnerGender: '',
+          warned: warnCount.get(sid) || 0,
+          banned: banSid.has(sid)
+        };
+        bySid.set(sid, cur);
+      }
+      cur.tabCount += 1;
+      if (prof && !cur.username) { cur.username = prof.username; cur.gender = prof.gender; }
+      if (r) {
+        cur.status = 'chatting';
+        cur.roomId = r.room.id;
+        const pProf = partner && partner.data ? partner.data.profile : null;
+        cur.partnerName = pProf ? pProf.username : '';
+        cur.partnerGender = pProf ? pProf.gender : '';
+      } else if (waiting && cur.status !== 'chatting') {
+        cur.status = 'waiting';
+      }
+    });
+    const list = Array.from(bySid.values()).sort((a, b) => {
+      const rank = (x) => (x.status === 'chatting' ? 2 : x.status === 'waiting' ? 1 : 0);
+      return rank(b) - rank(a) || b.joinedAt - a.joinedAt;
+    });
+    ack({ ok: true, users: list });
+  });
+
+  // Detailed activity for one online user: live room messages + recent saved random chats & DMs.
+  socket.on('user-activity', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      const sid = p && typeof p.sid === 'string' ? p.sid.trim() : '';
+      if (!sid) return ack({ ok: false });
+      const socks = sidSockets.get(sid);
+      let liveRoom = null;
+      let user = { sid, username: '', gender: '', ip: 'unknown', online: !!(socks && socks.size), warned: warnCount.get(sid) || 0, banned: banSid.has(sid) };
+      const cached = profileCache.get(sid);
+      if (cached) { user.username = cached.username; user.gender = cached.gender; }
+      if (socks) {
+        socks.forEach((s) => {
+          if (s.data.ip && user.ip === 'unknown') user.ip = s.data.ip;
+          if (s.data.profile && !user.username) { user.username = s.data.profile.username; user.gender = s.data.profile.gender; }
+          const r = roomOf.get(s.id);
+          if (r && !liveRoom) {
+            liveRoom = {
+              id: r.room.id,
+              dbId: r.room.dbId,
+              side: r.side,
+              startedAt: r.room.startedAt,
+              count: r.room.count,
+              reported: r.room.reports.size > 0,
+              userA: userMeta(r.room.a),
+              userB: userMeta(r.room.b),
+              messages: r.room.buf
+            };
+          }
+        });
+      }
+      let recentChats = [];
+      let recentDms = [];
+      if (col) {
+        if (!user.username) {
+          const uDoc = await col.users.findOne({ sid });
+          if (uDoc) { user.username = uDoc.username; user.gender = uDoc.gender; }
+        }
+        const cDocs = await col.chats
+          .find({ $or: [{ 'userA.sid': sid }, { 'userB.sid': sid }] }, { projection: { messages: { $slice: -1 } } })
+          .sort({ updatedAt: -1 })
+          .limit(20)
+          .toArray();
+        recentChats = cDocs.map((c) => ({
+          id: String(c._id),
+          roomId: c.roomId,
+          status: rooms.has(c.roomId) ? 'active' : c.status,
+          startedAt: c.startedAt ? c.startedAt.getTime() : 0,
+          updatedAt: c.updatedAt ? c.updatedAt.getTime() : 0,
+          userA: c.userA || {},
+          userB: c.userB || {},
+          count: c.count || 0,
+          reported: !!c.reported,
+          lastText: c.messages && c.messages[0] ? c.messages[0].text : ''
+        }));
+        const dDocs = await col.dms
+          .aggregate([
+            { $match: { $or: [{ from: sid }, { to: sid }] } },
+            { $sort: { at: -1 } },
+            { $group: { _id: '$pair', lastAt: { $first: '$at' }, lastText: { $first: '$text' }, count: { $sum: 1 }, from: { $first: '$from' }, to: { $first: '$to' }, fromName: { $first: '$fromName' }, toName: { $first: '$toName' } } },
+            { $sort: { lastAt: -1 } },
+            { $limit: 15 }
+          ])
+          .toArray();
+        recentDms = dDocs.map((d) => ({
+          id: d._id,
+          lastAt: d.lastAt ? d.lastAt.getTime() : 0,
+          lastText: d.lastText || '',
+          count: d.count || 0,
+          fromName: d.fromName || '',
+          toName: d.toName || ''
+        }));
+      }
+      ack({ ok: true, user, liveRoom, recentChats, recentDms });
+    } catch (e) {
+      console.warn('[admin] user-activity failed: ' + (e && e.message ? e.message : e));
+      ack({ ok: false });
+    }
+  });
+
+  // "Total Chats" list: combines live rooms + MongoDB saved random chats + MongoDB DM threads.
+  socket.on('all-chats', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      const filter = p && typeof p.filter === 'string' ? p.filter : 'all'; // all | active | reported | dm
+      const q = p && typeof p.q === 'string' ? p.q.trim().toLowerCase() : '';
+      const limit = Math.min(100, Math.max(10, Number(p && p.limit) || 60));
+      const items = [];
+      const liveDbIds = new Set();
+
+      if (filter !== 'dm') {
+        rooms.forEach((r) => {
+          liveDbIds.add(r.dbId);
+          if (filter === 'reported' && r.reports.size === 0) return;
+          const last = r.buf.length ? r.buf[r.buf.length - 1] : null;
+          items.push({
+            kind: 'random',
+            id: r.dbId,
+            roomId: r.id,
+            status: 'active',
+            startedAt: r.startedAt,
+            updatedAt: last ? last.t : r.startedAt,
+            userA: userMeta(r.a),
+            userB: userMeta(r.b),
+            count: r.count,
+            reported: r.reports.size > 0,
+            flood: r.flags.flood,
+            link: r.flags.link,
+            lastText: last ? last.text : ''
+          });
+        });
+      }
+
+      if (col) {
+        if (filter !== 'dm' && filter !== 'active') {
+          const query = filter === 'reported' ? { reported: true } : {};
+          const cDocs = await col.chats
+            .find(query, { projection: { messages: { $slice: -1 } } })
+            .sort({ updatedAt: -1 })
+            .limit(limit)
+            .toArray();
+          cDocs.forEach((c) => {
+            if (liveDbIds.has(String(c._id))) return;
+            items.push({
+              kind: 'random',
+              id: String(c._id),
+              roomId: c.roomId,
+              status: 'ended',
+              startedAt: c.startedAt ? c.startedAt.getTime() : 0,
+              updatedAt: c.updatedAt ? c.updatedAt.getTime() : 0,
+              userA: c.userA || {},
+              userB: c.userB || {},
+              count: c.count || 0,
+              reported: !!c.reported,
+              flood: c.flags ? c.flags.flood || 0 : 0,
+              link: c.flags ? c.flags.link || 0 : 0,
+              lastText: c.messages && c.messages[0] ? c.messages[0].text : ''
+            });
+          });
+        }
+        if (filter === 'all' || filter === 'dm') {
+          const dmThreads = await col.dms
+            .aggregate([
+              { $sort: { at: -1 } },
+              {
+                $group: {
+                  _id: '$pair',
+                  lastAt: { $first: '$at' },
+                  firstAt: { $last: '$at' },
+                  lastText: { $first: '$text' },
+                  count: { $sum: 1 },
+                  from: { $first: '$from' },
+                  to: { $first: '$to' },
+                  fromName: { $first: '$fromName' },
+                  toName: { $first: '$toName' },
+                  fromGender: { $first: '$fromGender' },
+                  toGender: { $first: '$toGender' }
+                }
+              },
+              { $sort: { lastAt: -1 } },
+              { $limit: 40 }
+            ])
+            .toArray();
+          dmThreads.forEach((d) => {
+            items.push({
+              kind: 'dm',
+              id: String(d._id),
+              roomId: 'DM',
+              status: 'dm',
+              startedAt: d.firstAt ? d.firstAt.getTime() : 0,
+              updatedAt: d.lastAt ? d.lastAt.getTime() : 0,
+              userA: { sid: d.from || '', username: d.fromName || '', gender: d.fromGender || '' },
+              userB: { sid: d.to || '', username: d.toName || '', gender: d.toGender || '' },
+              count: d.count || 0,
+              reported: false,
+              flood: 0,
+              link: 0,
+              lastText: d.lastText || ''
+            });
+          });
+        }
+      }
+
+      const filtered = q
+        ? items.filter((it) => {
+            const hay = [it.roomId, it.userA && it.userA.username, it.userB && it.userB.username, it.lastText].join(' ').toLowerCase();
+            return hay.includes(q);
+          })
+        : items;
+      filtered.sort((a, b) => (b.status === 'active' ? 1 : 0) - (a.status === 'active' ? 1 : 0) || b.updatedAt - a.updatedAt);
+      ack({ ok: true, chats: filtered.slice(0, limit), db: dbReady() });
+    } catch (e) {
+      console.warn('[admin] all-chats failed: ' + (e && e.message ? e.message : e));
+      ack({ ok: false });
+    }
+  });
+
+  // Full message history + user metadata for one chat (random room or DM thread).
+  socket.on('chat-detail', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      const kind = p && p.kind === 'dm' ? 'dm' : 'random';
+      const id = p && typeof p.id === 'string' ? p.id.trim() : '';
+      if (!id) return ack({ ok: false });
+
+      if (kind === 'dm') {
+        if (!col) return ack({ ok: false });
+        const docs = await col.dms.find({ pair: id }).sort({ at: 1 }).limit(300).toArray();
+        const parts = id.split('|');
+        const uDocs = await col.users.find({ sid: { $in: parts } }).toArray();
+        const uMap = new Map(uDocs.map((u) => [u.sid, u]));
+        const uA = uMap.get(parts[0]) || {};
+        const uB = uMap.get(parts[1]) || {};
+        return ack({
+          ok: true,
+          chat: {
+            kind: 'dm',
+            id,
+            roomId: 'DM',
+            status: 'dm',
+            userA: { sid: parts[0] || '', username: uA.username || '', gender: uA.gender || '', ip: '' },
+            userB: { sid: parts[1] || '', username: uB.username || '', gender: uB.gender || '', ip: '' },
+            count: docs.length,
+            reported: false,
+            messages: docs.map((m, idx) => ({
+              id: idx + 1,
+              from: m.from === parts[0] ? 'A' : 'B',
+              username: m.fromName || (m.from === parts[0] ? uA.username : uB.username) || '',
+              text: m.text,
+              t: m.at ? m.at.getTime() : 0,
+              reply: null
+            }))
+          }
+        });
+      }
+
+      // Check live rooms first (by dbId or roomId)
+      let live = rooms.get(id);
+      if (!live) {
+        rooms.forEach((r) => {
+          if (r.dbId === id) live = r;
+        });
+      }
+      if (live) {
+        return ack({
+          ok: true,
+          chat: {
+            kind: 'random',
+            id: live.dbId,
+            roomId: live.id,
+            status: 'active',
+            startedAt: live.startedAt,
+            userA: userMeta(live.a),
+            userB: userMeta(live.b),
+            count: live.count,
+            reported: live.reports.size > 0,
+            messages: live.buf
+          }
+        });
+      }
+
+      if (!col) return ack({ ok: false });
+      const doc = await col.chats.findOne({ $or: [{ _id: id }, { roomId: id }] }, { sort: { updatedAt: -1 } });
+      if (!doc) return ack({ ok: false });
+      ack({
+        ok: true,
+        chat: {
+          kind: 'random',
+          id: String(doc._id),
+          roomId: doc.roomId,
+          status: doc.status || 'ended',
+          startedAt: doc.startedAt ? doc.startedAt.getTime() : 0,
+          endedAt: doc.endedAt ? doc.endedAt.getTime() : 0,
+          endReason: doc.endReason || '',
+          userA: doc.userA || {},
+          userB: doc.userB || {},
+          count: doc.count || 0,
+          reported: !!doc.reported,
+          messages: (doc.messages || []).map((m) => ({
+            id: m.id,
+            from: m.from,
+            username: m.username || '',
+            text: m.text,
+            t: m.t instanceof Date ? m.t.getTime() : m.t,
+            reply: m.reply || null
+          }))
+        }
+      });
+    } catch (e) {
+      console.warn('[admin] chat-detail failed: ' + (e && e.message ? e.message : e));
+      ack({ ok: false });
+    }
   });
 
   // Ban one side of a live room for 24h, with an optional reason (IP + session kept in RAM only).
@@ -1373,10 +1876,28 @@ io.on('connection', (socket) => {
 
     room.count += 1;
     const id = room.count;
-    const entry = { id, from: r.side, text: clean, t: Date.now(), reply: replyRef };
+    const msgTime = Date.now();
+    const senderName = socket.data.profile ? socket.data.profile.username : '';
+    const entry = { id, from: r.side, sid: socket.data.sid, username: senderName, text: clean, t: msgTime, reply: replyRef };
     room.buf.push(entry);
     if (room.buf.length > ROOM_BUFFER_MAX) room.buf.shift();
     if (SHEET_WEBHOOK_URL && room.log.length < ARCHIVE_MSG_MAX) room.log.push(entry);
+    if (col && room.dbId) {
+      col.chats
+        .updateOne(
+          { _id: room.dbId },
+          {
+            $push: { messages: entry },
+            $set: {
+              count: room.count,
+              userA: userMeta(room.a),
+              userB: userMeta(room.b),
+              updatedAt: new Date(msgTime)
+            }
+          }
+        )
+        .catch((e) => console.warn('[db] chat msg save failed: ' + (e && e.message ? e.message : e)));
+    }
 
     const view = (viewerSide) =>
       replyRef ? { id: replyRef.id, text: replyRef.text, mine: replyRef.from === viewerSide } : null;
@@ -1430,6 +1951,9 @@ io.on('connection', (socket) => {
     const room = r.room;
     if (room.reports.has(r.side)) return ack({ ok: true, already: true });
     room.reports.add(r.side);
+    if (col && room.dbId) {
+      col.chats.updateOne({ _id: room.dbId }, { $set: { reported: true, updatedAt: new Date() } }).catch(() => {});
+    }
     const report = createReport(room, r.side);
     adminNs.emit('reported', { roomId: room.id, reports: room.reports.size, reportId: report.id, side: report.reported.side });
     pushReports();
@@ -1653,7 +2177,18 @@ io.on('connection', (socket) => {
 
       const clean = cleanText(text);
       const at = new Date();
-      const r = await col.dms.insertOne({ pair: pairKey(mySid, friend.sid), from: mySid, to: friend.sid, text: clean, at, seen: false });
+      const r = await col.dms.insertOne({
+        pair: pairKey(mySid, friend.sid),
+        from: mySid,
+        to: friend.sid,
+        fromName: me.username,
+        fromGender: me.gender,
+        toName: friend.username,
+        toGender: friend.gender,
+        text: clean,
+        at,
+        seen: false
+      });
       const id = String(r.insertedId);
       emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: clean, at: at.getTime() });
       emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: clean, at: at.getTime() }, socket);
@@ -1754,6 +2289,11 @@ setInterval(() => {
     p.finally(() => inflight.delete(p));
   }
 }, STATS_FLUSH_MS);
+
+// Check MongoDB Atlas storage usage and auto-prune oldest chats/DMs before reaching 500MB
+setInterval(() => {
+  pruneStorageIfNeeded().catch(() => {});
+}, DB_PRUNE_INTERVAL_MS);
 
 // Housekeeping
 setInterval(() => {

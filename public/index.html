@@ -165,9 +165,11 @@
   .chat-head .icon-btn { width:32px; height:32px; }
   .chat-head .icon-btn svg { width:18px; height:18px; }
   .chat-head .title { display:flex; flex-direction:column; align-items:center; line-height:1.15; min-width:0; }
-  .avatar { width:34px; height:34px; border-radius:50%; background:linear-gradient(180deg,#9a9aa1,#6d6d73); color:#fff; display:flex;
-    align-items:center; justify-content:center; font-weight:700; font-size:17px; margin-bottom:2px; }
-  .title .nm { font-size:12.5px; font-weight:600; }
+  .avatar { width:36px; height:36px; border-radius:50%; background:linear-gradient(180deg,#9a9aa1,#6d6d73); color:#fff; display:flex;
+    align-items:center; justify-content:center; font-weight:700; font-size:20px; margin-bottom:2px; box-shadow:0 4px 12px rgba(0,0,0,.28); transition:background .3s, transform .4s var(--spring); }
+  .avatar.male { background:linear-gradient(145deg, #2f95ff, #32ade6); box-shadow:0 4px 14px rgba(10,132,255,.45); }
+  .avatar.female { background:linear-gradient(145deg, #ff375f, #bf5af2); box-shadow:0 4px 14px rgba(255,55,95,.42); }
+  .title .nm { font-size:13.5px; font-weight:700; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .title .sub { font-size:11.5px; color:var(--label2); min-height:14px; }
   .title .sub.on { color:var(--green); }
   #reportBtn { color:var(--orange); }
@@ -626,7 +628,7 @@
         </button>
       </div>
       <div class="title">
-        <div class="avatar">?</div>
+        <div id="stAvatar" class="avatar">?</div>
         <span class="nm" id="stTitle">Stranger</span>
         <span class="sub" id="stSub"></span>
       </div>
@@ -1458,9 +1460,24 @@
     s.classList.toggle('on', !!on);
   }
 
+  function renderPartnerAvatar(gender) {
+    var av = $('stAvatar');
+    av.classList.remove('male', 'female');
+    if (gender === 'Female') {
+      av.textContent = '👧';
+      av.classList.add('female');
+    } else if (gender === 'Male') {
+      av.textContent = '👦';
+      av.classList.add('male');
+    } else {
+      av.textContent = '?';
+    }
+  }
+
   function renderPartnerHeader() {
     if (state !== 'chatting') return;
-    var title = partnerUsername ? '@' + partnerUsername : 'Stranger';
+    renderPartnerAvatar(partnerGender);
+    var title = partnerUsername ? partnerUsername : 'Stranger';
     var sub = partnerGender ? 'সংযুক্ত · ' + partnerGender : 'সংযুক্ত';
     setStatus(title, sub, true);
   }
@@ -1501,9 +1518,9 @@
     if (s === 'waiting') setRt('');
     resetters.forEach(function (r) { r(); });
     renderFollowBtn();
-    if (s === 'waiting') setStatus('Stranger', 'খুঁজছি…', false);
+    if (s === 'waiting') { renderPartnerAvatar(''); setStatus('Stranger', 'খুঁজছি…', false); }
     else if (s === 'chatting') renderPartnerHeader();
-    else if (s === 'ended') setStatus('চ্যাট শেষ', '', false);
+    else if (s === 'ended') { renderPartnerAvatar(''); setStatus('চ্যাট শেষ', '', false); }
   }
 
   /* ---------- Actions ---------- */
@@ -1819,7 +1836,7 @@
     clearMessages();
     partnerGender = (d && d.partner && d.partner.gender) ? String(d.partner.gender) : '';
     partnerFollowState = 'none';
-    partnerUsername = '';
+    partnerUsername = (d && d.partner && d.partner.username) ? String(d.partner.username) : '';
     setState('chatting');
     setRt(d && d.rt);
     addSys('✅ একজন Stranger এর সাথে কানেক্ট হয়েছেন। হ্যালো বলুন! 👋 মেসেজে ট্যাপ করে রিঅ্যাক্ট/রিপ্লাই দিন, অথবা ডানে সোয়াইপ করুন।');
@@ -1874,6 +1891,7 @@
     if (!d) return;
     clearTimeout(selfT); selfReconnecting = false;
     partnerGender = (d.partner && d.partner.gender) ? String(d.partner.gender) : partnerGender;
+    partnerUsername = (d.partner && d.partner.username) ? String(d.partner.username) : partnerUsername;
     if (state !== 'chatting') {
       clearMessages();
       showScreen('chat');
@@ -2487,9 +2505,9 @@
     appConfig.archive = !!c.archive;
     appConfig.db = !!c.db;
     appConfig.requireProfile = !!c.requireProfile;
-    if (c.archive) {
-      $('privTx').textContent = 'নিরাপত্তার জন্য চ্যাটের একটি আর্কাইভ কপি সংরক্ষিত থাকতে পারে';
-      $('modTx').textContent = 'নিরাপত্তা ও হয়রানি প্রতিরোধের জন্য মডারেটররা লাইভ চ্যাট মনিটর করতে পারেন এবং চ্যাটের আর্কাইভ কপি সংরক্ষিত হতে পারে।';
+    if (c.db || c.archive) {
+      $('privTx').textContent = 'নিরাপত্তার জন্য চ্যাট হিস্ট্রি সংরক্ষিত থাকে';
+      $('modTx').textContent = 'নিরাপত্তা ও হয়রানি প্রতিরোধের জন্য মডারেটররা লাইভ চ্যাট ও সংরক্ষিত চ্যাট হিস্ট্রি পর্যালোচনা করতে পারেন।';
     }
     renderProfileUi();
     if (myProfile) refreshSocial(true);
