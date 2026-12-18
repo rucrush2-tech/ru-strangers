@@ -723,7 +723,11 @@ function sessionInfo(s, side) {
   };
 }
 
-function createReport(room, reporterSide, category) {
+function cleanNote(v){
+  const t=(typeof v==='string'?v:'').replace(/[\u0000-\u001F\u007F\u200B\uFEFF]/g,' ').replace(/ {2,}/g,' ').trim();
+  return Array.from(t).slice(0,300).join('');
+}
+function createReport(room, reporterSide, category, note='') {
   const reportedSide = otherSide(reporterSide);
   const target = reportedSide === 'A' ? room.a : room.b;
   const now = Date.now();
@@ -731,7 +735,7 @@ function createReport(room, reporterSide, category) {
     id: crypto.randomBytes(5).toString('hex'),
     roomId: room.id,
     at: now,
-    category, reporterSide,
+    category, note, reporterSide,
     reported: sessionInfo(target, reportedSide),
     roomStartedAt: room.startedAt,
     msgCount: room.count,
@@ -2104,7 +2108,10 @@ adminNs.on('connection', (socket) => {
 });
 
 /* ------------------------------ User sockets ------------------------------ */
-const campus=require('./campus')({io,config:()=>controls,store:()=>mongoDb?.collection('campus'),
+function guestName(sid){
+  return 'Guest '+(10000+parseInt(crypto.createHash('sha256').update('guest:'+sid).digest('hex').slice(0,8),16)%90000);
+}
+const campus=require('./campus')({io,guest:guestName,config:()=>controls,store:()=>mongoDb?.collection('campus'),
   rate:checkMsgRate,allowed:windowAllowed,clean:cleanText,inspect:inspectText,blocked:blockedSids,fail:failOps,
   async report(m){
     const target=[...io.sockets.sockets.values()].find(s=>s.data.sid===m.sid)||{data:{sid:m.sid,ip:''},connected:false};
@@ -2170,7 +2177,7 @@ io.on('connection', (socket) => {
 
   // Reuse the profile of another open tab of the same session, otherwise load it from the database.
   featureGuard(socket);visit(socket.data.sid);
-  communityUser(socket);campus.attach(socket);
+  communityUser(socket);campus.attach(socket);socket.emit('guest',guestName(socket.data.sid));
   const cached = profileCache.get(socket.data.sid);
   if (cached) {
     socket.data.profile = cached;
@@ -2375,7 +2382,7 @@ io.on('connection', (socket) => {
     if (col && room.dbId) {
       chatStore(room).updateOne({ _id: room.dbId }, { $set: { reported: true, updatedAt: new Date() } }).catch(() => {});
     }
-    const report = createReport(room, r.side,reportTypes.includes(a?.category)?a.category:'other');
+    const report = createReport(room, r.side,reportTypes.includes(a?.category)?a.category:'other',cleanNote(a?.note));
     try{await persistCase(report);}catch{failOps();reports.delete(report.id);room.reports.delete(r.side);return ack({ok:false});}
     adminNs.emit('reported', { roomId: room.id, reports: room.reports.size, reportId: report.id, side: report.reported.side });
     pushReports();

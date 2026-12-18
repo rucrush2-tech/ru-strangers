@@ -660,6 +660,7 @@
   .bubble,#hall p{font-size:13.5px;line-height:1.4}.pill input{font-size:16px}
   #hall .who{display:flex;align-items:center;gap:7px;min-width:0}#hall .who strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hall .who small{font-size:11px;margin-left:auto;padding-left:6px}
   #hall .portrait{width:26px;height:26px;margin:0;font-size:15px;flex:none}#hall article{max-width:84%;padding:9px 12px 2px;margin-bottom:9px}#hall .reaction,#hall .reply,#hall .flag{font-size:12px;min-height:30px;padding:4px 8px}
+  .reportNote{width:100%;box-sizing:border-box;min-height:110px;resize:none;font:inherit;font-size:16px;line-height:1.5;padding:12px 14px;color:var(--label);background:var(--bg);border:1px solid var(--glass-border);border-radius:14px;outline:none}.reportNote:focus{border-color:var(--blue)}
 </style>
 </head>
 <body>
@@ -1176,6 +1177,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
   var state = 'landing'; // landing | waiting | chatting | ended
 
   // Auth is a function so every (re)connect sends the latest resume token.
+  var guestId = '';
   var socket = io({ auth: function (cb) { cb({ sid: sid, rt: getRt() }); } });
 
   /* Spring page transition between Landing and Chat */
@@ -1818,15 +1820,18 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
   /* ---------- Report ---------- */
   reportBtn.onclick=()=>{
     if(state!=='chatting'||reportBtn.classList.contains('done'))return;
-    dialog(tr('রিপোর্টের কারণ','Report reason'));
-    const rt=getRt();
-    for(const [category,words] of Object.entries({abuse:['হয়রানি','Harassment'],sexual:['অশালীন আচরণ','Inappropriate content'],spam:['স্প্যাম','Spam'],fraud:['প্রতারণা','Scam'],other:['অন্যান্য','Other']})){
-      content.append(action(tr(...words),async()=>{
-        if(state!=='chatting'||rt!==getRt())return;
-        if(!confirm(tr('মডারেটরের কাছে রিপোর্ট পাঠাবেন?','Send this report to moderators?')))return;
-        closePanel();if(await request('report',{category})&&getRt()===rt){reportBtn.classList.add('done');toast(tr('রিপোর্ট পাঠানো হয়েছে','Report sent'));}
-      }));
-    }
+    dialog(tr('রিপোর্ট করুন','Report'));
+    const rt=getRt(), note=node('textarea',null,'reportNote');
+    note.rows=4;note.maxLength=300;note.placeholder=tr('রিপোর্টের কারণ বা অপরাধ লিখুন…','Write the reason or offence…');
+    const send=action(tr('রিপোর্ট পাঠান','Send report'),async()=>{
+      const text=note.value.trim();
+      if(text.length<3){note.focus();return;}
+      if(state!=='chatting'||rt!==getRt())return;
+      send.disabled=true;closePanel();
+      if(await request('report',{category:'other',note:text})&&getRt()===rt){reportBtn.classList.add('done');toast(tr('রিপোর্ট পাঠানো হয়েছে','Report sent'));}
+    },'btn-primary');
+    content.append(note,send,action(tr('বাতিল','Cancel'),closePanel));
+    note.focus();
   };
 
   function wrapText(ctx, text, maxW) {
@@ -2277,7 +2282,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
       $('profSub').textContent = genderLabel(myProfile.gender) + ' · '+(describe(myProfile)||uiText('আমার প্রোফাইল','My profile'));
       $('profOpenBtn').textContent = uiText('সম্পাদনা','Edit');
     } else {
-      $('miniName').textContent = uiText('প্রোফাইল','Profile');
+      $('miniName').textContent = guestId || uiText('প্রোফাইল','Profile');
       $('profTitle').textContent = uiText('আমার প্রোফাইল','My profile');
       $('profSub').textContent = uiText('একটি ছদ্মনাম বেছে নিন','Choose a nickname');
       $('profOpenBtn').textContent = uiText('শুরু করুন','Set up');
@@ -2956,6 +2961,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
   }
   socket.on('campus:list',items=>{if(hall.open){feed.replaceChildren(...items.map(bubble));feed.scrollTop=feed.scrollHeight;hallReplyTo();}});
   socket.on('campus:new',appendMessage);
+  socket.on('guest',id=>{guestId=String(id).slice(0,20);renderProfileUi();});
   socket.on('campus:update',m=>$('cm-'+m.id)?.replaceWith(bubble(m)));
   socket.on('campus:count',n=>$('hallCount').textContent=n+tr(' জন',' here'));
   async function joinHall(){

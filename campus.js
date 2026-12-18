@@ -1,9 +1,8 @@
-const {randomUUID,randomBytes,createHmac}=require('node:crypto');
+const {randomUUID}=require('node:crypto');
 
 // Single-server room, like the existing matchmaking queue. Never broadcast session data.
-module.exports=function campus({io,config,store,rate,allowed,clean,inspect,blocked,report,fail}) {
-  const members=new Set(), salt=randomBytes(32);
-  const alias=sid=>'RU Student · '+createHmac('sha256',salt).update(sid).digest('hex').slice(0,6).toUpperCase();
+module.exports=function campus({io,config,store,rate,allowed,clean,inspect,blocked,report,fail,guest}) {
+  const members=new Set();
   let messages=[],loaded=false,queue=Promise.resolve();
   function serial(job,ack){
     queue=queue.then(async()=>{
@@ -42,7 +41,7 @@ module.exports=function campus({io,config,store,rate,allowed,clean,inspect,block
           if(rate(s)||typeof p.text!=='string'||p.text.length>Math.min(c.length,1000)||inspect(p.text))return no();
           const text=clean(p.text.trim()).trim(),t=Date.now();
           if(!text||messages.some(m=>m.sid===sid&&t-m.t<5000&&m.text===text))return no();
-          const prof=data.profile,m={id:randomUUID(),name:prof?.username||alias(sid),gender:prof?.gender||'',avatar:prof?.avatar||0,sid,text,t,likes:[],reply:target?.id||''};
+          const prof=data.profile,m={id:randomUUID(),name:prof?.username||guest(sid),gender:prof?.gender||'',avatar:prof?.avatar||0,sid,text,t,likes:[],reply:target?.id||''};
           await save(db,[...messages.slice(-49),m]);
           for(const u of members)if(visible(u,m))u.emit('campus:new',view(u,m));
         }else if(target&&p.op==='heart'&&c.reactions!==false){

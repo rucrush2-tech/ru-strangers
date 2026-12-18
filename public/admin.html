@@ -1422,6 +1422,7 @@
     var dl = el('dl', 'kv');
     var addKv = function (k, v, mono) { dl.appendChild(el('dt', '', k)); dl.appendChild(el('dd', mono ? 'mono' : '', v || '—')); };
     addKv('কারণ',reasons[r.category]||reasons.other);
+    if(r.note)addKv('অভিযোগ',r.note);
     addKv('রিপোর্টেড ইউজার', (u.username ? '@' + u.username : 'User ' + u.side) + (u.gender ? ' (' + u.gender + ')' : ''));
     addKv('Session ID', u.sid, true);
     addKv('IP Address', u.ip, true);
