@@ -657,7 +657,9 @@
   #hall article{width:fit-content;max-width:90%;padding:12px 14px 3px;margin-bottom:12px;background:var(--glass-card);border:1px solid var(--glass-border);border-radius:19px 19px 19px 4px;overflow-wrap:anywhere}
   #hall article.own{margin-left:auto;background:#7572ea23;border-radius:19px 19px 4px}#hall p{margin:5px 0;white-space:pre-wrap;line-height:1.5;touch-action:manipulation}#hall small{color:var(--label2)}#hall blockquote{border-left:3px solid var(--cyan);padding-left:9px;margin:6px 0;color:var(--label2)}
   #hallText{flex:1;min-width:0;background:var(--bg);color:var(--label);font-size:16px;border:1px solid var(--glass-border);border-radius:16px;padding:13px}#hall #hallSend{background:#5046cc;color:white;padding:12px 16px;border-radius:16px}#hallHint{padding-inline:14px;color:var(--label2)}#hall .flag{color:var(--red)}
-  .bubble,#hall p{font-size:14.5px;line-height:1.4}.pill input{font-size:16px}
+  .bubble,#hall p{font-size:13.5px;line-height:1.4}.pill input{font-size:16px}
+  #hall .who{display:flex;align-items:center;gap:7px;min-width:0}#hall .who strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hall .who small{font-size:11px;margin-left:auto;padding-left:6px}
+  #hall .portrait{width:26px;height:26px;margin:0;font-size:15px;flex:none}#hall article{max-width:84%;padding:9px 12px 2px;margin-bottom:9px}#hall .reaction,#hall .reply,#hall .flag{font-size:12px;min-height:30px;padding:4px 8px}
 </style>
 </head>
 <body>
@@ -2910,7 +2912,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
   function confirmRules(next){
     const version=ruleVersion;
     dialog(tr('চ্যাটের আগে নিশ্চিত করুন','Before you chat'));
-    content.append(node('p',tr('বয়স ১৮+। হয়রানি, ব্যক্তিগত তথ্য ও লিংক নিষিদ্ধ। নিরাপত্তার জন্য চ্যাট পর্যালোচনা হতে পারে। গ্রুপের সাম্প্রতিক বার্তা সবাই দেখতে পাবেন।','18+ only. No harassment, personal details or links. Chats may be reviewed. Recent group messages are public to participants.')),
+    content.append(node('p',tr('বয়স ১৮+। হয়রানি, ব্যক্তিগত তথ্য ও লিংক নিষিদ্ধ। নিরাপত্তার জন্য চ্যাট পর্যালোচনা হতে পারে। গ্রুপে আপনার ইউজারনেম, ছবি ও সাম্প্রতিক বার্তা সবাই দেখতে পাবেন।','18+ only. No harassment, personal details or links. Chats may be reviewed. Your username, avatar and recent messages are visible to participants.')),
       action(tr('সব শর্ত পড়ুন','Read all terms'),policy),
       action(tr('আমার বয়স ১৮+ এবং আমি সম্মত','I’m 18+ and agree'),()=>{
         if(version!==ruleVersion)return confirmRules(next);
@@ -2933,7 +2935,9 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
   }
   function bubble(m){
     const b=node('article',null,m.mine?'own':'');b.id='cm-'+m.id;
-    b.append(node('small',(m.mine?tr('আপনি','You'):m.name)+' · '+new Date(m.t).toLocaleTimeString(english?'en':'bn',{hour:'2-digit',minute:'2-digit'})));
+    const who=node('div',null,'who'),av=node('span',null,'portrait');
+    if(m.gender||m.avatar)avatar(av,{gender:m.gender||'Male',avatar:m.avatar});else av.textContent='?';
+    who.append(av,node('strong',m.name),node('small',new Date(m.t).toLocaleTimeString(english?'en':'bn',{hour:'2-digit',minute:'2-digit'})));b.append(who);
     if(m.quote)b.append(node('blockquote',m.quote));
     const text=node('p',m.text);b.append(text);
     const heart=()=>roomAction('heart',{id:m.id});
