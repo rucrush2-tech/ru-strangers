@@ -677,6 +677,23 @@
 
 
 
+
+  /* ===== Profile edit sheet ===== */
+  .pe-prev{display:flex;align-items:center;gap:14px;padding:14px;margin:2px 0 4px;border-radius:20px;background:linear-gradient(120deg,#6d63ff26,#2dd4bf14),var(--fill);border:.5px solid var(--glass-border);animation:stepIn .4s var(--spring) both}
+  .pe-prev .pc-ring{width:64px;height:64px}.pe-prev .prof-av{width:100%;height:100%;border:3px solid var(--bg);box-sizing:border-box;font-size:30px}
+  .pe-pt{display:flex;flex-direction:column;min-width:0;line-height:1.3}.pe-pt b{font-size:18px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pe-pt span{font-size:13px;color:var(--label2)}
+  .pe-h{display:block;margin:16px 2px 7px;font-size:12.5px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--label2)}
+  .pe-bio{position:relative}.pe-bio #bio{margin:0;padding-right:54px}.pe-n{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:11.5px}
+  #profForm .gallery{grid-template-columns:repeat(6,1fr);gap:8px}
+  #profForm .face{aspect-ratio:1;display:grid;place-items:center;padding:0;border-radius:50%;font-size:25px;background:var(--fill);transition:transform .25s var(--spring),box-shadow .2s,background .2s;overflow:hidden}
+  #profForm .face svg{width:100%;height:100%}#profForm .face:active{transform:scale(.88)}
+  #details .face[aria-pressed=true]{background:var(--fill);color:inherit;border-color:#8f88ff;box-shadow:0 0 0 3px #6d63ff88,0 6px 16px #6d63ff44;transform:scale(1.1)}
+  #profForm .choices{gap:8px}#profForm .choices .option{border-radius:999px;padding:8px 14px;min-height:38px;font-size:13.5px;background:var(--fill);transition:transform .2s var(--spring),background .2s,box-shadow .2s}
+  #profForm .choices .option:active{transform:scale(.93)}
+  #details .choices [aria-pressed=true]{background:linear-gradient(120deg,#6d63ff,#2dd4bf);border-color:transparent;color:#fff;box-shadow:0 6px 16px -4px #6d63ff88;transform:translateY(-1px)}
+  #profForm .acts{position:sticky;bottom:-1px;margin:14px -4px 0;padding:14px 4px 4px;background:linear-gradient(transparent,var(--card) 28%);z-index:2}
+  #profForm .chosen-g{border-radius:999px;padding:7px 8px 7px 14px}
+
   /* ===== Profile card ===== */
   .prof-card{flex-direction:column;align-items:stretch;gap:0;padding:16px 16px 14px;position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--cyan) 26%,transparent)}
   .prof-card::before{content:"";position:absolute;inset:-40% -20% auto auto;width:260px;height:260px;border-radius:50%;background:radial-gradient(closest-side,#6d63ff44,transparent);pointer-events:none;animation:pcGlow 7s ease-in-out infinite alternate}
@@ -1057,11 +1074,15 @@
           <span>সিলেক্টেড জেন্ডার: <b id="chosenGText">Male</b></span>
           <button id="profBackBtn" type="button">বদলান</button>
         </div>
+        <div class="pe-prev"><span class="pc-ring"><span id="pePrevAv" class="prof-av">@</span></span><div class="pe-pt"><b id="pePrevName">@username</b><span id="pePrevSub"></span></div></div>
+        <b class="pe-h" id="peHName">ইউজারনেম</b>
         <div class="pfield-wrap">
           <span class="at">@</span>
           <input id="profName" type="text" maxlength="20" placeholder="ইউজারনেম দিন (যেমন: ru_owl24)" autocomplete="off">
         </div>
-        <input id="bio" class="pfield" maxlength="80"><div id="details"></div>
+        <b class="pe-h" id="peHBio">আপনার সম্পর্কে</b>
+        <div class="pe-bio"><input id="bio" class="pfield" maxlength="80" placeholder="এক লাইনে নিজের কথা লিখুন…"><small id="bioN" class="pe-n">0/80</small></div>
+        <div id="details"></div>
         <div id="profErr" class="perr" role="alert"></div>
         <div class="acts">
           <button id="profSave" class="btn-primary" type="submit">অ্যাকাউন্ট তৈরি ও শুরু করুন</button>
@@ -1254,7 +1275,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   label('#gMale b','ছেলে','Male'); label('#gFemale b','মেয়ে','Female');label('#profClose1,#profClose','বাতিল','Cancel');
   fragment('.chosen-g span','লিঙ্গ: ','Gender: ');label('#profBackBtn','বদলান','Change');
   label('#profName','ইউজারনেম (৩–২০ অক্ষর)','Username (3–20 characters)','placeholder');
-  label('#socAddInput','ইউজারনেম দিয়ে ফলো করুন…','Follow by username…','placeholder');label('#ibSearch','বন্ধু খুঁজুন','Search friends','placeholder');
+  label('#peHName','ইউজারনেম','Username');label('#peHBio','আপনার সম্পর্কে','About you');label('#bio','এক লাইনে নিজের কথা লিখুন…','Write one line about yourself…','placeholder');label('#socAddInput','ইউজারনেম দিয়ে ফলো করুন…','Follow by username…','placeholder');label('#ibSearch','বন্ধু খুঁজুন','Search friends','placeholder');
   label('#profStats [data-tab=chats] span','বন্ধু','Friends');label('#profStats [data-tab=online] span','অনলাইন','Online');label('#profStats [data-tab=req] span','রিকোয়েস্ট','Requests');label('.ib-tabs [data-tab=chats] span','চ্যাট','Chats');label('.ib-tabs [data-tab=online] span','অনলাইন','Online');label('.ib-tabs [data-tab=req] span','রিকোয়েস্ট','Requests');
   label('#socAddBtn','ফলো','Follow');label('#shareClose','বন্ধ করুন','Close');
   label('#msgInput,#dmInput','মেসেজ লিখুন…','Type a message…','placeholder');
@@ -3494,12 +3515,23 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     el.classList.remove('male','female');el.textContent=icon;
   }
   function describe(p){return [p?.mood&&moods[p.mood]?tr(...moods[p.mood]):'',...(p?.interests||[]).map(k=>topics[k]?tr(...topics[k]):'')].filter(Boolean).join(' · ');}
+  function updatePePrev(){
+    const a=$('pePrevAv');if(!a)return;
+    avatar(a,{avatar:avatarChoice,gender:profGender});
+    const n=$('profName').value.trim().replace(/^@+/,'');
+    $('pePrevName').textContent='@'+(n||tr('ইউজারনেম','username'));
+    const d=describe({mood:moodChoice,interests:picks});
+    $('pePrevSub').textContent=[genderLabel(profGender),d].filter(Boolean).join(' · ');
+    $('bioN').textContent=$('bio').value.length+'/80';
+  }
+  $('profName').addEventListener('input',updatePePrev);$('bio').addEventListener('input',updatePePrev);
   function profileExtras(){
     const root=$('details');root.replaceChildren();
     const gallery=node('div',null,'gallery');
     avatarIcons.forEach((icon,i)=>{const b=action(icon,()=>{avatarChoice=i;profileExtras()},'face');b.setAttribute('aria-label',tr('ছবি ','Avatar ')+(i+1));b.setAttribute('aria-pressed',String(i===avatarChoice));if(!icon)portrait(b,profGender);gallery.append(b);});
-    root.append(node('b',tr('ছবি বাছুন','Avatar')),gallery);
-    function group(title,options,multi){const list=node('div',null,'choices');root.append(node('b',title),list);
+    root.append(node('b',tr('ছবি বাছুন','Avatar'),'pe-h'),gallery);
+    updatePePrev();
+    function group(title,options,multi){const list=node('div',null,'choices');root.append(node('b',title,'pe-h'),list);
       for(const [k,v] of Object.entries(options)){
         const selected=multi?picks.includes(k):moodChoice===k;
         const b=action(tr(...v),()=>{if(multi){if(selected)picks=picks.filter(x=>x!==k);else if(picks.length<3)picks.push(k);else return toast(tr('সর্বোচ্চ তিনটি','Choose up to three'));}else moodChoice=selected?'':k;profileExtras();});
