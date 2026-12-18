@@ -1427,6 +1427,11 @@
     warnB.addEventListener('click', function () { openModModal({ mode: 'warn', reportId: r.id, label: u.username ? '@' + u.username : 'User ' + u.side }); });
     var banB = el('button', 'btn danger xs', r.banned ? 'Banned' : 'মিউট / ব্যান'); banB.type = 'button'; banB.disabled = !!r.banned;
     banB.addEventListener('click', function () { openModModal({ mode: 'ban', reportId: r.id, label: u.username ? '@' + u.username : 'User ' + u.side }); });
+    if(r.campusId && operator!=='moderator'){
+      const del=el('button','btn danger xs','গ্রুপ থেকে মুছুন');del.type='button';
+      del.onclick=()=>{if(confirm('সবার জন্য মেসেজটি মুছবেন?'))socket.emit('campus:delete',r.id,res=>{if(res.ok){del.disabled=true;del.textContent='মুছে ফেলা হয়েছে';}else alert('মুছতে সমস্যা হয়েছে');});};
+      foot.appendChild(del);
+    }
     var revB = el('button', 'btn xs', r.reviewed ? 'Unreview' : 'Reviewed ✓'); revB.type = 'button';
     revB.addEventListener('click', function () { socket.emit('report-review', { id: r.id, reviewed: !r.reviewed }); });
     if(operator!=='moderator')foot.appendChild(openC); foot.appendChild(warnB); foot.appendChild(banB); foot.appendChild(revB);
