@@ -676,6 +676,27 @@
   .pushask{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:200;display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:12px 14px;border-radius:20px;background:var(--glass-card);border:1px solid var(--glass-border);box-shadow:0 14px 40px #0006;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:var(--label);transform:translateY(130%);transition:transform .4s cubic-bezier(.2,.9,.2,1);max-width:460px;margin:0 auto}.pushask.in{transform:none}.pushask div{display:grid;gap:2px;font-size:13px}.pushask div span{color:var(--label2)}.pushask button{border:0;border-radius:999px;padding:9px 16px;font:inherit;font-weight:650}.pa-ok{background:linear-gradient(130deg,var(--chat1),var(--chat2));color:#fff}.pa-no{background:none;color:var(--label2)}
 
 
+
+  /* ===== Profile card ===== */
+  .prof-card{flex-direction:column;align-items:stretch;gap:0;padding:16px 16px 14px;position:relative;overflow:hidden;border:1px solid color-mix(in srgb,var(--cyan) 26%,transparent)}
+  .prof-card::before{content:"";position:absolute;inset:-40% -20% auto auto;width:260px;height:260px;border-radius:50%;background:radial-gradient(closest-side,#6d63ff44,transparent);pointer-events:none;animation:pcGlow 7s ease-in-out infinite alternate}
+  @keyframes pcGlow{to{transform:translate(-26px,18px) scale(1.15)}}
+  .pc-top{display:flex;align-items:center;gap:14px;position:relative}
+  .pc-ring{position:relative;flex:none;width:72px;height:72px;border-radius:50%;padding:3px;background:conic-gradient(from 200deg,#6d63ff,#2dd4bf,#6d63ff);box-shadow:0 6px 22px #6d63ff44}
+  .pc-ring #profAv{width:100%;height:100%;border:3px solid var(--bg);font-size:34px;box-sizing:border-box}
+  .pc-on{position:absolute;right:1px;bottom:3px;width:15px;height:15px;border-radius:50%;background:#31d158;border:3px solid var(--bg);animation:onl 2.4s infinite}
+  .prof-card.guest .pc-on{display:none}.prof-card.guest .pc-ring{filter:grayscale(.6);box-shadow:none}
+  .prof-card .prof-tx b{font-size:19px;font-weight:800;letter-spacing:-.2px}.prof-card .prof-tx span{font-size:13px;margin-top:2px;white-space:normal}
+  .pc-bio{margin:12px 2px 0;font-size:14.5px;line-height:1.5;color:var(--label);opacity:.92;position:relative;overflow-wrap:anywhere}
+  .pc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;position:relative}
+  .pc-chips span{padding:5px 11px;border-radius:999px;font-size:12.5px;font-weight:600;background:color-mix(in srgb,#6d63ff 20%,transparent);color:var(--label);border:.5px solid color-mix(in srgb,#8f88ff 40%,transparent)}
+  .pc-chips span.m{background:linear-gradient(120deg,#6d63ff,#2dd4bf);color:#fff;border:0}
+  .pc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;position:relative}
+  .pc-stats button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:10px 4px;border:0;border-radius:15px;background:var(--fill);color:var(--label);font:inherit;transition:transform .15s,background .2s}
+  .pc-stats button:active{transform:scale(.95)}.pc-stats b{font-size:20px;font-weight:800;line-height:1.1}.pc-stats span{font-size:12px;color:var(--label2)}
+  .pc-stats button[data-tab=req].has b{color:#ff6b61}.pc-stats button[data-tab=online].has b{color:#31d158}
+  .prof-card[hidden],.pc-bio[hidden],.pc-chips[hidden],.pc-stats[hidden]{display:none}
+
   /* ===== Messages inbox ===== */
   .inbox{position:absolute;inset:0;z-index:75;background:var(--bg);display:flex;flex-direction:column;opacity:0;transform:translateY(24px) scale(.985);transition:opacity .32s,transform .42s var(--ease-ios)}
   .inbox.in{opacity:1;transform:none}
@@ -828,12 +849,21 @@
     </div>
 
     <div id="profCard" class="prof-card" hidden>
-      <span id="profAv" class="prof-av">@</span>
-      <div class="prof-tx">
-        <b id="profTitle">অ্যানোনিমাস প্রোফাইল</b>
-        <span id="profSub">ইউজারনেম সেট করলে মিউচুয়াল ফলো ও DM চালু হবে</span>
+      <div class="pc-top">
+        <span class="pc-ring"><span id="profAv" class="prof-av">@</span><i class="pc-on"></i></span>
+        <div class="prof-tx">
+          <b id="profTitle">অ্যানোনিমাস প্রোফাইল</b>
+          <span id="profSub">ইউজারনেম সেট করলে মিউচুয়াল ফলো ও DM চালু হবে</span>
+        </div>
+        <button id="profOpenBtn" class="prof-btn pri" type="button">সেট করুন</button>
       </div>
-      <button id="profOpenBtn" class="prof-btn pri" type="button">সেট করুন</button>
+      <p id="profBio" class="pc-bio" hidden></p>
+      <div id="profChips" class="pc-chips" hidden></div>
+      <div id="profStats" class="pc-stats" hidden>
+        <button type="button" data-tab="chats"><b id="pcFriends">0</b><span>বন্ধু</span></button>
+        <button type="button" data-tab="online"><b id="pcOnline">0</b><span>অনলাইন</span></button>
+        <button type="button" data-tab="req"><b id="pcReq">0</b><span>রিকোয়েস্ট</span></button>
+      </div>
     </div>
 
     <div class="shortcuts"><button id="settings" class="option"></button></div>
@@ -1225,7 +1255,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   fragment('.chosen-g span','লিঙ্গ: ','Gender: ');label('#profBackBtn','বদলান','Change');
   label('#profName','ইউজারনেম (৩–২০ অক্ষর)','Username (3–20 characters)','placeholder');
   label('#socAddInput','ইউজারনেম দিয়ে ফলো করুন…','Follow by username…','placeholder');label('#ibSearch','বন্ধু খুঁজুন','Search friends','placeholder');
-  label('.ib-tabs [data-tab=chats] span','চ্যাট','Chats');label('.ib-tabs [data-tab=online] span','অনলাইন','Online');label('.ib-tabs [data-tab=req] span','রিকোয়েস্ট','Requests');
+  label('#profStats [data-tab=chats] span','বন্ধু','Friends');label('#profStats [data-tab=online] span','অনলাইন','Online');label('#profStats [data-tab=req] span','রিকোয়েস্ট','Requests');label('.ib-tabs [data-tab=chats] span','চ্যাট','Chats');label('.ib-tabs [data-tab=online] span','অনলাইন','Online');label('.ib-tabs [data-tab=req] span','রিকোয়েস্ট','Requests');
   label('#socAddBtn','ফলো','Follow');label('#shareClose','বন্ধ করুন','Close');
   label('#msgInput,#dmInput','মেসেজ লিখুন…','Type a message…','placeholder');
   label('#searching b','খুঁজছি…','Searching…');label('#searching > span','কথা বলার জন্য কাউকে খোঁজা হচ্ছে','Looking for someone to chat with');
@@ -2442,7 +2472,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       avatar($('profAv'),myProfile);
       avatar($('miniAv'),myProfile);
       $('miniName').textContent = $('profTitle').textContent = '@' + myProfile.username;
-      $('profSub').textContent = genderLabel(myProfile.gender) + ' · '+(describe(myProfile)||uiText('আমার প্রোফাইল','My profile'));
+      $('profSub').textContent = genderLabel(myProfile.gender) + ' · '+uiText('আমার প্রোফাইল','My profile');
       $('profOpenBtn').textContent = uiText('সম্পাদনা','Edit');
     } else {
       $('miniName').textContent = guestId || uiText('প্রোফাইল','Profile');
@@ -2450,8 +2480,28 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       $('profSub').textContent = uiText('একটি ছদ্মনাম বেছে নিন','Choose a nickname');
       $('profOpenBtn').textContent = uiText('শুরু করুন','Set up');
     }
+    var card=$('profCard');card.classList.toggle('guest',!myProfile);
+    var bio=$('profBio'),chips=$('profChips');
+    bio.textContent=myProfile&&myProfile.bio?'“'+myProfile.bio+'”':'';bio.hidden=!bio.textContent;
+    chips.textContent='';
+    if(myProfile){
+      var mood=myProfile.mood&&moods[myProfile.mood]?uiText(moods[myProfile.mood][0],moods[myProfile.mood][1]):'';
+      if(mood){var m=document.createElement('span');m.className='m';m.textContent=mood;chips.append(m);}
+      (myProfile.interests||[]).forEach(function(k){if(topics[k]){var c=document.createElement('span');c.textContent=uiText(topics[k][0],topics[k][1]);chips.append(c);}});
+    }
+    chips.hidden=!chips.childNodes.length;
+    $('profStats').hidden=!(myProfile&&appConfig.db);
+    updateProfStats();
     renderFollowBtn();
   }
+  function updateProfStats(){
+    var d=(typeof socialData!=='undefined'&&socialData)||{},fr=d.friends||[],on=fr.filter(function(f){return f.online;}).length,rq=(d.requestList||[]).length;
+    if(!$('pcFriends'))return;
+    $('pcFriends').textContent=fr.length;$('pcOnline').textContent=on;$('pcReq').textContent=rq;
+    $('profStats').querySelector('[data-tab=online]').classList.toggle('has',on>0);
+    $('profStats').querySelector('[data-tab=req]').classList.toggle('has',rq>0);
+  }
+  document.querySelectorAll('#profStats button').forEach(function(b){b.addEventListener('click',function(){openSocialSheet();ibSwitch(b.dataset.tab);});});
 
   function showProfStep(step) {
     var isTwo = step === 2;
@@ -2738,6 +2788,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       socialData = { requests: res.requests, requestList: res.requestList || [], sent: res.sent || [], friends: res.friends || [], pending: res.pending || 0, followers: res.followers || 0, supportUnread: res.supportUnread || 0 };
       socialData.friends.concat(socialData.requestList).forEach(function (x) { peerMeta[x.username] = { avatar: x.avatar || 0, gender: x.gender || '' }; });
       updateUnreadBadges();
+      updateProfStats();
       renderInbox();
       if (dmWith && !supportMode) {
         var cur = socialData.friends.filter(function (x) { return x.username === dmWith; })[0];
