@@ -1399,6 +1399,20 @@ function tallyMatch(room){
     for(const k of p?.interests||[])metric('topic_'+k);
   }
 }
+async function socialStats(){
+  const live={online:io.of('/').sockets.size,rooms:rooms.size,waiting:queue.length};
+  if(!col)return {live,db:false};
+  const since=new Date(Date.now()-864e5);
+  const [users,follows,dms,dm24,img24,voice24,react24,support,pushSubs]=await Promise.all([
+    col.users.estimatedDocumentCount(),col.follows.estimatedDocumentCount(),col.dms.estimatedDocumentCount(),
+    col.dms.countDocuments({at:{$gte:since}}),col.dms.countDocuments({at:{$gte:since},'image.url':{$exists:true}}),
+    col.dms.countDocuments({at:{$gte:since},'voice.url':{$exists:true}}),
+    col.dms.countDocuments({at:{$gte:since},$or:[{reactFrom:{$exists:true}},{reactTo:{$exists:true}}]}),
+    col.supportMessages.countDocuments({from:{$ne:'admin'},seen:false}).catch(()=>0),
+    col.pushSubscriptions.estimatedDocumentCount().catch(()=>0)
+  ]);
+  return {live,db:true,users,follows,dms,dm24,img24,voice24,react24,support,pushSubs};
+}
 async function analytics(period){
   const now=Date.now(),end=localDay(now-(period==='yesterday'?dayMs:0));
   const start=localDay(now-({yesterday:1,week:6,month:29}[period]||0)*dayMs);
@@ -1485,6 +1499,7 @@ async function operate(socket,p){
   const role=socket.data.role, owner=role==='owner',mod=role==='moderator';
   const sid=typeof p.sid==='string'&&SID_RE.test(p.sid)?p.sid:'';
   if(p.op==='analytics')return analytics(p.period);
+  if(p.op==='social')return socialStats();
   if(p.op==='cases'){
     const list=col?await col.cases.find({}).sort({at:-1}).skip(Math.min(100000,Math.max(0,Number(p.skip)||0))).limit(100).toArray():reportList();
     return {list};
@@ -2106,6 +2121,7 @@ adminNs.on('connection', (socket) => {
               text: m.text,
               image: m.image || null,
               voice: m.voice || null,
+              rx: [m.reactFrom ? { from: m.from === parts[0] ? 'A' : 'B', emoji: m.reactFrom } : null, m.reactTo ? { from: m.from === parts[0] ? 'B' : 'A', emoji: m.reactTo } : null].filter(Boolean),
               t: m.at ? m.at.getTime() : 0,
               reply: null
             }))
@@ -2772,7 +2788,7 @@ io.on('connection', (socket) => {
       if (!f) return ack({ ok: false, reason: 'not_found' });
       const mine = await col.follows.findOne({ from: mySid, to: f.from }, { projection: { _id: 1 } });
       if (mine) return ack({ ok: false, reason: 'already_friends' });
-      await col.follows.deleteOne({ _id: f._id });
+      await col.follows.deleteOne({ _id: f._id }); metric('follow_declined');
       refreshPair(mySid, f.from);
       emitToSid(mySid, 'social-changed', {});
       ack({ ok: true });
@@ -3029,7 +3045,7 @@ io.on('connection', (socket) => {
           fromName: me.username, fromGender: me.gender, toName: friend.username, toGender: friend.gender,
           text: '', image, at, seen: false
         });
-        metric('dm'); visit(mySid);
+        metric('dm'); metric('dm_image'); visit(mySid);
         const id = String(r.insertedId);
         emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: '', image, at: at.getTime() });
         emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: '', image, at: at.getTime() }, socket);
@@ -3097,7 +3113,7 @@ io.on('connection', (socket) => {
         fromName: me.username, fromGender: me.gender, toName: friend.username, toGender: friend.gender,
         text: '', voice, at, seen: false
       });
-      metric('dm'); visit(mySid);
+      metric('dm'); metric('dm_voice'); visit(mySid);
       const id = String(r.insertedId);
       emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: '', voice, at: at.getTime() });
       emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: '', voice, at: at.getTime() }, socket);
@@ -3136,7 +3152,7 @@ io.on('connection', (socket) => {
       const doc = await col.dms.findOne({ _id: new ObjectId(p.id), pair: pairKey(mySid, friend.sid) });
       if (!doc) return ack({ ok: false, reason: 'invalid' });
       const field = doc.from === mySid ? 'reactFrom' : 'reactTo';
-      if (emoji) await col.dms.updateOne({ _id: doc._id }, { $set: { [field]: emoji } });
+      if (emoji) { metric('dm_react'); await col.dms.updateOne({ _id: doc._id }, { $set: { [field]: emoji } }); }
       else await col.dms.updateOne({ _id: doc._id }, { $unset: { [field]: '' } });
       const upd = { ...doc };
       if (emoji) upd[field] = emoji; else delete upd[field];

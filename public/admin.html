@@ -294,6 +294,7 @@
   #modPresets .chip{font-size:15px;line-height:1.45;padding:11px 14px;border-radius:14px;text-align:left;width:100%}
   #modReason{font-size:17px;min-height:96px}
   .chatimg{display:block;max-width:min(240px,100%);max-height:280px;border-radius:12px;cursor:zoom-in;margin-bottom:4px;background:#0003}
+.rxrow{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.rxchip{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--fill);color:var(--label2)}
 .chatvoice{display:block;width:100%;max-width:280px;height:36px;margin-top:6px}
 </style>
 </head>
@@ -415,6 +416,10 @@
         <div id="dbHint" style="font-size:13px;color:var(--label2)"></div>
       </div>
 
+      <div class="card opcard" id="socialBox">
+        <div class="card-h"><span>💬 সোশ্যাল ও DM (লাইভ)</span><button id="socialRefresh" class="btn xs" type="button">রিফ্রেশ</button></div>
+        <div id="socialOut" class="opout"><small class="isub">লোড হচ্ছে…</small></div>
+      </div>
       <div class="card opcard" id="periodBox"></div>
       <div class="card" id="quickBroadcast">
         <div class="card-h">
@@ -806,6 +811,7 @@
       tiles(out,{'সক্রিয় ব্যবহারকারী':(m.newUsers||0)+(m.returning||0),'নতুন প্রোফাইল':m.profiles||0,'মেসেজ ও ডিএম':(m.messages||0)+(m.dm||0),'ম্যাচ':m.matches||0,'গড় সময়':avg(m.duration,m.ended),'ম্যাচের অপেক্ষা':avg(m.wait,2*m.matches),'ব্যস্ততম ম্যাচের সময়':max?max.slice(4)+':00':'—','কথা শুরু':pct(m.started,m.ended)});
       if(full){const pos=(m.rating3||0)+(m.rating4||0),neg=(m.rating1||0)+(m.rating2||0);
         tiles(out,{'নতুন':m.newUsers||0,'ফিরেছেন':m.returning||0,'১৫ সেকেন্ডে নেক্সট':pct(m.skips,m.ended),'মিউচুয়াল ফলো':m.mutual||0,'ফলো থেকে বন্ধু':pct(m.mutual,m.follows),'ইতিবাচক রেটিং':pct(pos,pos+neg),'নেতিবাচক রেটিং':pct(neg,pos+neg),'সম্পন্ন চ্যাট':m.ended||0});
+        tiles(out,{'DM ছবি':m.dm_image||0,'DM ভয়েস':m.dm_voice||0,'DM রিঅ্যাকশন':m.dm_react||0,'রিকোয়েস্ট Reject':m.follow_declined||0,'নতুন ফলো':m.follows||0});
         const topics=Object.keys(m).filter(k=>/^(topic|mood)_/.test(k)).sort((a,b)=>m[b]-m[a]);out.append(el('b','','ম্যাচে মুড ও আগ্রহ'));for(const k of topics)out.append(el('div','audit',k.replace('_',' · ')+' — '+m[k]));
       }else out.append(button('বিস্তারিত দেখুন',()=>{switchTab('More');tool('stats')}));
     }range.onchange=update;update();box.append(button('রিফ্রেশ',update));
@@ -943,7 +949,16 @@
     $('dash').hidden = true; $('login').hidden = false;
     $('loginErr').textContent = msg || ''; $('pw').value = ''; $('loginBtn').disabled = false;
   }
-  function showDash() { $('login').hidden = true; $('dash').hidden = false; }
+  function showDash() { $('login').hidden = true; $('dash').hidden = false; loadSocial(); }
+  async function loadSocial() {
+    var out = $('socialOut'); if (!out || typeof ask !== 'function') return;
+    var d = await ask('social'); if (!d) { out.replaceChildren(el('small', 'isub', 'তথ্য আনা যায়নি — রিফ্রেশ চাপুন।')); return; }
+    out.replaceChildren();
+    if (!d.db) { out.append(el('small', 'isub', 'MongoDB বন্ধ — সোশ্যাল তথ্য নেই।')); return; }
+    tiles(out, { 'মোট প্রোফাইল': d.users, 'ফলো সম্পর্ক': d.follows, 'মোট DM': d.dms, 'DM (২৪ ঘণ্টা)': d.dm24, 'ছবি (২৪ ঘণ্টা)': d.img24, 'ভয়েস (২৪ ঘণ্টা)': d.voice24, 'রিঅ্যাকশন (২৪ ঘণ্টা)': d.react24, 'অ্যাডমিন ইনবক্সে অপঠিত': d.support, 'Push সাবস্ক্রাইবার': d.pushSubs });
+  }
+  document.addEventListener('click', function (e) { if (e.target && e.target.id === 'socialRefresh') loadSocial(); });
+  setInterval(function () { if (!document.hidden && !$('dash').hidden && $('pgHome').classList.contains('active')) loadSocial(); }, 45000);
 
   $('loginForm').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -1238,6 +1253,11 @@
       tx.appendChild(au);
     }
     if (m.text || (!m.image && !m.voice)) tx.appendChild(el('div', '', m.text || ''));
+    if (Array.isArray(m.rx) && m.rx.length) {
+      var rxr = el('div', 'rxrow');
+      m.rx.forEach(function (r) { rxr.appendChild(el('span', 'rxchip', r.emoji + ' ' + (r.from === 'A' ? unameOf(uA, 'A') : unameOf(uB, 'B')))); });
+      tx.appendChild(rxr);
+    }
     wrap.appendChild(tx);
     return wrap;
   }
@@ -1621,7 +1641,7 @@
     setConn(false, 'Connecting…');
     socket = io('/admin', { auth: { token: token } });
 
-    socket.on('identity',paintRole);
+    socket.on('identity',function(i){paintRole(i);setTimeout(loadSocial,300);});
     socket.on('chat-ratings', data=>{
       votes=data;
       if(activeTab==='Safety')renderSafety();
