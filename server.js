@@ -82,6 +82,12 @@ const SOCIAL_WINDOW_MS = 10000;
 const SOCIAL_MAX = 12;
 const MAX_FOLLOWS = 300;
 const FRIENDS_LIST_MAX = 200;
+const CLOUD = {
+  name: (process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
+  key: (process.env.CLOUDINARY_API_KEY || '').trim(),
+  secret: (process.env.CLOUDINARY_API_SECRET || '').trim()
+};
+const IMAGES_ON = /^[A-Za-z0-9_-]{2,64}$/.test(CLOUD.name) && !!CLOUD.key && !!CLOUD.secret;
 const DM_WINDOW_MS = 3000;
 const DM_MAX = 5;
 const DM_HISTORY_MAX = 60;
@@ -111,7 +117,7 @@ app.use((req, res, next) => {
   res.setHeader(
     'Content-Security-Policy',
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-      "font-src https://fonts.gstatic.com; connect-src 'self' ws: wss:; img-src 'self' data: blob:; manifest-src 'self'; base-uri 'none'; " +
+      "font-src https://fonts.gstatic.com; connect-src 'self' ws: wss: https://api.cloudinary.com; img-src 'self' data: blob: https://res.cloudinary.com; manifest-src 'self'; base-uri 'none'; " +
       "form-action 'none'; frame-ancestors 'none'"
   );
   next();
@@ -122,7 +128,7 @@ app.get('/health', (req, res) => res.type('text').send('ok'));
 // Lets the client show truthful privacy wording and know which features are live.
 app.get('/config', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE });
+  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE, images: IMAGES_ON });
 });
 
 app.get('/admin', (req, res) => {
@@ -744,6 +750,7 @@ function createReport(room, reporterSide, category, note='') {
       id: m.id,
       from: m.from,
       text: m.text,
+      image: m.image || null,
       t: m.t,
       reply: m.reply ? { id: m.reply.id, text: m.reply.text, from: m.reply.from } : null
     })),
@@ -987,6 +994,7 @@ function resumeRoom(socket, ref) {
       id: m.id,
       mine: m.from === side,
       text: m.text,
+      image: m.image || null,
       t: m.t,
       reply: m.reply ? { id: m.reply.id, text: m.reply.text, mine: m.reply.from === side } : null
     }))
@@ -1907,6 +1915,7 @@ adminNs.on('connection', (socket) => {
               from: m.from === parts[0] ? 'A' : 'B',
               username: m.fromName || (m.from === parts[0] ? uA.username : uB.username) || '',
               text: m.text,
+              image: m.image || null,
               t: m.at ? m.at.getTime() : 0,
               reply: null
             }))
@@ -1965,6 +1974,7 @@ adminNs.on('connection', (socket) => {
             from: m.from,
             username: m.username || '',
             text: m.text,
+            image: m.image || null,
             t: m.t instanceof Date ? m.t.getTime() : m.t,
             reply: m.reply || null
           }))
@@ -2655,6 +2665,89 @@ io.on('connection', (socket) => {
     }
   });
 
+  /* ---- Photos: browser compresses, uploads straight to Cloudinary with a one-time server signature ---- */
+  function imageUrl(publicId) {
+    return 'https://res.cloudinary.com/' + CLOUD.name + '/image/upload/' + publicId + '.jpg';
+  }
+  socket.on('img-sign', (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    const scope = p && p.scope;
+    if (!IMAGES_ON || controls.maintenance || (scope !== 'room' && scope !== 'dm')) return ack({ ok: false, reason: 'disabled' });
+    if (scope === 'room' && !(roomOf.get(socket.id) && partnerOf(socket))) return ack({ ok: false, reason: 'no_partner' });
+    if (scope === 'dm' && (!col || !socket.data.profile || controls.dm === false)) return ack({ ok: false, reason: 'no_profile' });
+    if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
+    socket.data.imgTimes = socket.data.imgTimes || [];
+    if (!windowAllowed(socket, 'imgTimes', 60000, 8)) return ack({ ok: false, reason: 'rate' });
+    const pending = socket.data.imgPending = socket.data.imgPending || new Map();
+    const now = Date.now();
+    for (const [k, exp] of pending) if (exp < now) pending.delete(k);
+    if (pending.size >= 5) return ack({ ok: false, reason: 'rate' });
+    const publicId = 'ru-strangers/' + crypto.randomBytes(9).toString('hex');
+    pending.set(publicId, now + 10 * 60 * 1000);
+    const timestamp = Math.floor(now / 1000);
+    const toSign = 'allowed_formats=jpg&public_id=' + publicId + '&timestamp=' + timestamp;
+    const signature = crypto.createHash('sha1').update(toSign + CLOUD.secret).digest('hex');
+    ack({ ok: true, cloud: CLOUD.name, apiKey: CLOUD.key, timestamp, publicId, signature });
+  });
+
+  socket.on('img-send', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      const pending = socket.data.imgPending;
+      const publicId = p && p.publicId;
+      if (!IMAGES_ON || !pending || typeof publicId !== 'string' || !(pending.get(publicId) > Date.now())) return ack({ ok: false, reason: 'invalid' });
+      const mySid = socket.data.sid;
+      const image = { url: imageUrl(publicId), publicId };
+      if (p.scope === 'room') {
+        const r = roomOf.get(socket.id);
+        const partner = partnerOf(socket);
+        if (!r || !partner) return ack({ ok: false, reason: 'no_partner' });
+        const rate = checkMsgRate(socket);
+        if (rate) return ack({ ok: false, reason: rate === 'muted_now' ? 'muted' : rate });
+        pending.delete(publicId);
+        const room = r.room;
+        metric('messages'); visit(mySid); room.count += 1;
+        const id = room.count, t = Date.now();
+        const entry = { id, from: r.side, sid: mySid, username: socket.data.profile ? socket.data.profile.username : '', text: '', image, t, reply: null };
+        room.buf.push(entry);
+        if (room.buf.length > ROOM_BUFFER_MAX) room.buf.shift();
+        if (col && room.dbId) {
+          chatStore(room).updateOne({ _id: room.dbId }, {
+            $push: { messages: entry },
+            $set: { count: room.count, userA: userMeta(room.a), userB: userMeta(room.b), updatedAt: new Date(t) }
+          }).catch((e) => console.warn('[db] chat image save failed: ' + (e && e.message ? e.message : e)));
+        }
+        partner.emit('message', { id, t, text: '', image, reply: null });
+        adminNs.to('watch:' + room.id).emit('room-msg', { roomId: room.id, msg: entry });
+        return ack({ ok: true, id, t, image });
+      }
+      if (p.scope === 'dm') {
+        const me = socket.data.profile;
+        if (!col || !me || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
+        if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
+        if (!windowAllowed(socket, 'dmTimes', DM_WINDOW_MS, DM_MAX)) return ack({ ok: false, reason: 'rate' });
+        const friend = await resolveFriend(mySid, p.username);
+        if (!friend || blockedSids(mySid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
+        pending.delete(publicId);
+        const at = new Date();
+        const r = await col.dms.insertOne({
+          pair: pairKey(mySid, friend.sid), from: mySid, to: friend.sid,
+          fromName: me.username, fromGender: me.gender, toName: friend.username, toGender: friend.gender,
+          text: '', image, at, seen: false
+        });
+        metric('dm'); visit(mySid);
+        const id = String(r.insertedId);
+        emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: '', image, at: at.getTime() });
+        emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: '', image, at: at.getTime() }, socket);
+        return ack({ ok: true, id, text: '', image, at: at.getTime() });
+      }
+      ack({ ok: false, reason: 'invalid' });
+    } catch (e) {
+      console.warn('[img] send failed: ' + (e && e.message ? e.message : e));
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
   socket.on('dm-history', async (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     try {
@@ -2668,7 +2761,7 @@ io.on('connection', (socket) => {
       ack({
         ok: true,
         username: friend.username,
-        messages: docs.map((m) => ({ id: String(m._id), mine: m.from === mySid, text: m.text, at: m.at.getTime(), seen: !!m.seen }))
+        messages: docs.map((m) => ({ id: String(m._id), mine: m.from === mySid, text: m.text, image: m.image || null, at: m.at.getTime(), seen: !!m.seen }))
       });
     } catch (e) {
       ack({ ok: false, reason: 'error' });

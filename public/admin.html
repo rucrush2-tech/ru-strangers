@@ -290,6 +290,7 @@
   #modPresets{flex-direction:column;flex-wrap:nowrap;max-height:36vh;overflow-y:auto;overscroll-behavior:contain}
   #modPresets .chip{font-size:15px;line-height:1.45;padding:11px 14px;border-radius:14px;text-align:left;width:100%}
   #modReason{font-size:17px;min-height:96px}
+  .chatimg{display:block;max-width:min(240px,100%);max-height:280px;border-radius:12px;cursor:zoom-in;margin-bottom:4px;background:#0003}
 </style>
 </head>
 <body>
@@ -1202,7 +1203,12 @@
       q.appendChild(el('div', '', m.reply.text || ''));
       tx.appendChild(q);
     }
-    tx.appendChild(el('div', '', m.text || ''));
+    if (m.image && typeof m.image.url === 'string' && /^https:\/\/res\.cloudinary\.com\//.test(m.image.url)) {
+      var im = el('img', 'chatimg'); im.src = m.image.url; im.alt = 'ছবি'; im.loading = 'lazy'; im.referrerPolicy = 'no-referrer';
+      im.addEventListener('click', function () { window.open(m.image.url, '_blank', 'noopener'); });
+      tx.appendChild(im);
+    }
+    if (m.text || !m.image) tx.appendChild(el('div', '', m.text || ''));
     wrap.appendChild(tx);
     return wrap;
   }

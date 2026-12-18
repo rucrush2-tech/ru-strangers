@@ -661,6 +661,12 @@
   #hall .who{display:flex;align-items:center;gap:7px;min-width:0}#hall .who strong{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#hall .who small{font-size:11px;margin-left:auto;padding-left:6px}
   #hall .portrait{width:26px;height:26px;margin:0;font-size:15px;flex:none}#hall article{max-width:84%;padding:9px 12px 2px;margin-bottom:9px}#hall .reaction,#hall .reply,#hall .flag{font-size:12px;min-height:30px;padding:4px 8px}
   .reportNote{width:100%;box-sizing:border-box;min-height:110px;resize:none;font:inherit;font-size:16px;line-height:1.5;padding:12px 14px;color:var(--label);background:var(--bg);border:1px solid var(--glass-border);border-radius:14px;outline:none}.reportNote:focus{border-color:var(--blue)}
+  .imgbtn{width:34px;height:34px;flex:none;margin:0 2px 0 -10px;border:0;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#6366f1,#14b8a6);box-shadow:0 4px 12px #6366f155;transition:transform .15s}.imgbtn[hidden]{display:none}.imgbtn:active{transform:scale(.88)}.imgbtn svg{width:20px;height:20px}
+  .imgopts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.imgopts button{display:grid;justify-items:center;gap:3px;padding:20px 8px;border:1px solid var(--glass-border);border-radius:20px;background:var(--glass-card);color:var(--label);font:inherit}.imgopts .ic{font-size:34px}.imgopts b{font-size:16px}.imgopts small{color:var(--label2)}.imgopts button:active{transform:scale(.96)}
+  #imgPrevImg{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:18px;background:#0004;margin:12px 0 4px}#imgPrev .sub{text-align:center;margin:2px 0 10px}
+  .bubble.media{padding:4px}.imgmsg{position:relative;display:block;padding:0;border:0;overflow:hidden;border-radius:16px;background:#0003;width:min(62vw,240px);min-height:120px;cursor:pointer}.imgmsg img{display:block;width:100%;max-height:300px;object-fit:cover;transition:filter .35s,transform .35s}
+  .imgmsg.blur img{filter:blur(24px) saturate(1.1);transform:scale(1.2);min-height:140px}.imgmsg span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 15px;border-radius:999px;background:#000b;color:#fff;font-size:13px;font-weight:650;white-space:nowrap}
+  #imgView{position:fixed;inset:0;z-index:300;background:#000f;display:grid;place-items:center}#imgView[hidden]{display:none}#imgViewImg{max-width:100%;max-height:100%;object-fit:contain}#imgViewX{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:50%;border:0;background:#fff3;color:#fff;font-size:20px}
 </style>
 </head>
 <body>
@@ -734,6 +740,18 @@
       <p class="credit">Developed by <b>RU Crush &amp; Confession</b></p>
     </footer>
   </section>
+
+  <input id="imgCam" type="file" accept="image/*" capture="environment" hidden>
+  <input id="imgGal" type="file" accept="image/*" hidden>
+  <div id="imgSheet" class="sheet-bg" hidden><section class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>
+    <h3 id="imgSheetH">ছবি পাঠান</h3>
+    <div class="imgopts"><button id="imgCamBtn" type="button"><span class="ic">📷</span><b id="imgCamT">ক্যামেরা</b><small id="imgCamS">Camera</small></button>
+    <button id="imgGalBtn" type="button"><span class="ic">🖼️</span><b id="imgGalT">গ্যালারি</b><small id="imgGalS">Gallery</small></button></div>
+    <button id="imgSheetX" class="sbtn plain" type="button">বাতিল</button></section></div>
+  <div id="imgPrev" class="sheet-bg" hidden><section class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>
+    <img id="imgPrevImg" alt=""><p id="imgPrevInfo" class="sub"></p>
+    <button id="imgPrevSend" class="btn-primary" type="button">পাঠান</button><button id="imgPrevX" class="sbtn plain" type="button">বাতিল</button></section></div>
+  <div id="imgView" hidden><img id="imgViewImg" alt=""><button id="imgViewX" type="button" aria-label="Close">✕</button></div>
 
   <dialog id="hall" aria-labelledby="hallTitle">
     <header><button id="hallExit">←</button><strong id="hallTitle"></strong><span id="hallCount"></span></header>
@@ -838,6 +856,7 @@
         </button>
       </div>
       <form id="composer" class="pill" autocomplete="off">
+        <button id="imgBtn" class="imgbtn" type="button" aria-label="Photo" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.7"/><path d="M4.5 17l4.6-4.6a1.6 1.6 0 012.2 0L15 16l1.6-1.6a1.6 1.6 0 012.2 0l1.7 1.7"/></svg></button>
         <input id="msgInput" type="text" maxlength="1000" placeholder="মেসেজ লিখুন…" enterkeyhint="send" autocomplete="off" disabled>
         <button id="sendBtn" class="send" type="submit" aria-label="Send">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -946,6 +965,7 @@
     <div id="dmMsgs" class="dm-msgs" aria-live="polite"></div>
     <div class="dm-bot glass">
       <form id="dmForm" class="pill" autocomplete="off">
+        <button id="dmImgBtn" class="imgbtn" type="button" aria-label="Photo" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.7"/><path d="M4.5 17l4.6-4.6a1.6 1.6 0 012.2 0L15 16l1.6-1.6a1.6 1.6 0 012.2 0l1.7 1.7"/></svg></button>
         <input id="dmInput" type="text" maxlength="1000" placeholder="মেসেজ লিখুন…" enterkeyhint="send" autocomplete="off">
         <button id="dmSend" class="send" type="submit" aria-label="Send DM">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
@@ -1051,7 +1071,7 @@
     var node=Array.from(document.querySelector(selector).childNodes).find(function(n){return n.nodeType===3 && n.textContent.trim();});
     if(node) copies.push(function(){ node.textContent=uiText(bn,en); });
   }
-label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট','Campus group chat');label('#settings','সেটিংস','Settings');label('#privacyLink','গোপনীয়তা ও শর্তাবলি','Terms & Conditions · Privacy');
+label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT','ক্যামেরা','Camera');label('#imgCamS','Camera','ক্যামেরা');label('#imgGalT','গ্যালারি','Gallery');label('#imgGalS','Gallery','গ্যালারি');label('#imgSheetX,#imgPrevX','বাতিল','Cancel');label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট','Campus group chat');label('#settings','সেটিংস','Settings');label('#privacyLink','গোপনীয়তা ও শর্তাবলি','Terms & Conditions · Privacy');
   label('#language','EN' ,'বাংলা'); label('#language','Switch to English','বাংলায় দেখুন','aria-label');
   fragment('#island > span',' অনলাইন',' Online');
   label('.lead','রাজশাহী বিশ্ববিদ্যালয়ের নতুন কারও সঙ্গে পরিচিত হোন।','Meet someone new from the University of Rajshahi.');
@@ -1273,7 +1293,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
     }
   }
 
-  function addMsg(id, text, who, reply,at) {
+  function addMsg(id, text, who, reply,at,image) {
     total=Math.max(total,id);
     removeSafety();
     var stick = nearBottom();
@@ -1293,9 +1313,12 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
       q.addEventListener('click', function (ev) { ev.stopPropagation(); jumpTo(reply.id); });
       b.appendChild(q);
     }
-    var tn = document.createElement('div');
-    tn.textContent = text; // XSS-safe
-    b.appendChild(tn);
+    if (okImg(image)) { b.classList.add('media'); b.appendChild(imageNode(image, who === 'me')); }
+    if (text || !okImg(image)) {
+      var tn = document.createElement('div');
+      tn.textContent = text; // XSS-safe
+      b.appendChild(tn);
+    }
     wrap.appendChild(b); row.appendChild(wrap);
     if (lastWho === who && lastBubble) lastBubble.classList.remove('tail');
     lastWho = who; lastBubble = b;
@@ -2108,7 +2131,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
     if (state !== 'chatting' || !d) return;
     hideTyping();
     hideIce();
-    addMsg(Number(d.id), String(d.text), 'them', d.reply,d.t);
+    addMsg(Number(d.id), String(d.text || ''), 'them', d.reply,d.t,d.image);
     notify();beep('msg');
     bumpUnread();
   });
@@ -2161,7 +2184,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
     }
     (d.buf || []).forEach(function (m) {
       var id = Number(m.id);
-      if (!msgs.has(id)) addMsg(id, String(m.text), m.mine ? 'me' : 'them', m.reply,m.t);
+      if (!msgs.has(id)) addMsg(id, String(m.text || ''), m.mine ? 'me' : 'them', m.reply,m.t,m.image);
     });
     if (msgs.size) hideIce(true); else showSafety();
     if (Number(d.seen) > seenUpTo) seenUpTo = Number(d.seen);
@@ -2628,7 +2651,8 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
     wrap.className = 'wrap';
     var b = document.createElement('div');
     b.className = 'bubble tail';
-    b.textContent = String(m.text || ''); // XSS-safe
+    if (okImg(m.image)) { b.classList.add('media'); b.appendChild(imageNode(m.image, !!m.mine)); }
+    if (m.text || !okImg(m.image)) { var dt = document.createElement('div'); dt.textContent = String(m.text || ''); b.appendChild(dt); }
     var tm = document.createElement('div');
     tm.className = 'dm-time';
     tm.textContent = fmtDmTime(m.at);
@@ -2747,7 +2771,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
     if(d&&!d.mine)notify();
     if (!d || !d.with) return;
     if (dmWith === d.with && !dmView.hidden) {
-      appendDmMsg({ id: d.id, mine: !!d.mine, text: d.text, at: d.at, seen: false });
+      appendDmMsg({ id: d.id, mine: !!d.mine, text: d.text, image: d.image, at: d.at, seen: false });
       if (!d.mine) {
         beep('msg');
         if (!document.hidden) socket.emit('dm-read', { username: d.with }, function () {});
@@ -2755,7 +2779,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
     } else if (!d.mine) {
       beep('msg');
       bumpUnread();
-      toast('💬 @' + d.with + ': ' + String(d.text || '').slice(0, 40));
+      toast('💬 @' + d.with + ': ' + (d.image ? '📷' : String(d.text || '').slice(0, 40)));
       refreshSocial(true);
     }
   });
@@ -2769,7 +2793,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
     if (!c) return;
     appConfig.archive = !!c.archive;
     appConfig.db = !!c.db;
-    appConfig.requireProfile = !!c.requireProfile;
+    appConfig.requireProfile = !!c.requireProfile;appConfig.images = !!c.images;syncImgBtns();
     moderationCopy();
     renderProfileUi();
     if (myProfile) refreshSocial(true);
@@ -2914,6 +2938,71 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
       node('p',appConfig.db||appConfig.archive?tr('চ্যাট সংরক্ষণ চালু। সংরক্ষিত চ্যাট ও ব্যক্তিগত বার্তা অ্যাডমিন পর্যালোচনা করতে পারেন। নির্দিষ্ট মেয়াদ নেই। স্টোরেজের সীমা অনুযায়ী পুরোনো তথ্য সরানো হতে পারে।','Chat storage is on. Admins can review stored chats and DMs. There is no fixed retention period. Older data may be pruned for storage limits.'):tr('বর্তমানে স্থায়ী চ্যাট স্টোরেজ বন্ধ। রিপোর্টে চ্যাটের অংশ রাখা হতে পারে।','Persistent chat storage is currently off. Reports can contain message excerpts.')));
   }
   $('privacyLink').onclick=policy;
+  /* ---------- Photos (camera / gallery, blurred until tapped) ---------- */
+  function okImg(im){return !!im&&typeof im.url==='string'&&/^https:\/\/res\.cloudinary\.com\//.test(im.url);}
+  function openViewer(url){$('imgViewImg').src=url;$('imgView').hidden=false;}
+  $('imgViewX').onclick=$('imgView').onclick=()=>{$('imgView').hidden=true;$('imgViewImg').removeAttribute('src');};
+  function imageNode(im,mine){
+    const b=document.createElement('button');b.type='button';b.className='imgmsg'+(mine?'':' blur');
+    const i=document.createElement('img');i.alt='';i.loading='lazy';i.decoding='async';i.referrerPolicy='no-referrer';i.src=im.url;b.append(i);
+    let tag=null;if(!mine){tag=document.createElement('span');tag.textContent=uiText('দেখতে ট্যাপ করুন','Tap to View');b.append(tag);}
+    b.addEventListener('click',ev=>{ev.stopPropagation();b.classList.remove('blur');if(tag){tag.remove();tag=null;}openViewer(im.url);});
+    return b;
+  }
+  let imgScope='room',imgBlob=null,imgPrevUrl='';
+  function syncImgBtns(){$('imgBtn').hidden=!appConfig.images;$('dmImgBtn').hidden=!appConfig.images;}
+  function imgOpen(scope){
+    if(scope==='room'&&state!=='chatting')return;
+    imgScope=scope;openSheet($('imgSheet'));
+  }
+  $('imgBtn').onclick=()=>imgOpen('room');$('dmImgBtn').onclick=()=>imgOpen('dm');
+  $('imgSheetX').onclick=()=>closeSheet($('imgSheet'));$('imgSheet').onclick=e=>{if(e.target===$('imgSheet'))closeSheet($('imgSheet'));};
+  $('imgCamBtn').onclick=()=>$('imgCam').click();$('imgGalBtn').onclick=()=>$('imgGal').click();
+  async function compressImage(file){
+    let bmp;
+    try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'});}
+    catch{bmp=await new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{URL.revokeObjectURL(u);ok(i);};i.onerror=no;i.src=u;});}
+    const w0=bmp.width||bmp.naturalWidth,h0=bmp.height||bmp.naturalHeight;let last=null;
+    for(const [side,q] of [[1280,.8],[1280,.66],[1024,.6],[800,.55],[640,.5]]){
+      const k=Math.min(1,side/Math.max(w0,h0)),cv=document.createElement('canvas');
+      cv.width=Math.max(1,Math.round(w0*k));cv.height=Math.max(1,Math.round(h0*k));
+      const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(bmp,0,0,cv.width,cv.height);
+      last=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));
+      if(last&&last.size<=190*1024)break;
+    }
+    if(bmp.close)bmp.close();return last;
+  }
+  function imgPrevClose(){closeSheet($('imgPrev'));if(imgPrevUrl){URL.revokeObjectURL(imgPrevUrl);imgPrevUrl='';}imgBlob=null;}
+  $('imgPrevX').onclick=imgPrevClose;
+  for(const id of ['imgCam','imgGal'])$(id).onchange=async e=>{
+    const file=e.target.files[0];e.target.value='';if(!file)return;
+    closeSheet($('imgSheet'));
+    try{
+      imgBlob=await compressImage(file);if(!imgBlob)throw 0;
+      imgPrevUrl=URL.createObjectURL(imgBlob);$('imgPrevImg').src=imgPrevUrl;
+      $('imgPrevInfo').textContent=Math.round(imgBlob.size/1024)+' KB';$('imgPrevSend').disabled=false;
+      $('imgPrevSend').textContent=tr('পাঠান','Send');openSheet($('imgPrev'));
+    }catch{toast(tr('ছবিটি পড়া যায়নি','Could not read this image'));}
+  };
+  $('imgPrevSend').onclick=async()=>{
+    const blob=imgBlob,scope=imgScope,peer=dmWith;if(!blob)return;
+    const rt=getRt(),btn=$('imgPrevSend');btn.disabled=true;btn.textContent=tr('পাঠানো হচ্ছে…','Sending…');
+    try{
+      const sg=await socket.timeout(8000).emitWithAck('img-sign',{scope});if(!sg.ok)throw sg;
+      const fd=new FormData();fd.append('file',blob,'photo.jpg');fd.append('api_key',sg.apiKey);fd.append('timestamp',String(sg.timestamp));
+      fd.append('signature',sg.signature);fd.append('public_id',sg.publicId);fd.append('allowed_formats','jpg');
+      const up=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(sg.cloud)+'/image/upload',{method:'POST',body:fd});if(!up.ok)throw 0;
+      if(scope==='room'&&(state!=='chatting'||rt!==getRt()))throw 0;
+      const res=await socket.timeout(8000).emitWithAck('img-send',{scope,publicId:sg.publicId,username:scope==='dm'?peer:undefined});if(!res.ok)throw res;
+      imgPrevClose();
+      if(scope==='room')addMsg(res.id,'','me',null,res.t,res.image);
+      else if(dmWith===peer)appendDmMsg({id:res.id,mine:true,text:'',image:res.image,at:res.at,seen:false});
+    }catch(e){
+      btn.disabled=false;btn.textContent=tr('আবার চেষ্টা করুন','Try again');
+      toast(e&&e.reason==='rate'?tr('একটু পরে আবার চেষ্টা করুন','Try again shortly'):e&&e.reason==='muted'?REASONS.muted:tr('ছবি পাঠানো যায়নি','Could not send the photo'));
+    }
+  };
+
   function confirmRules(next){
     const version=ruleVersion;
     dialog(tr('চ্যাটের আগে নিশ্চিত করুন','Before you chat'));
