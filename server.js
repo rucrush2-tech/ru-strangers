@@ -1500,6 +1500,19 @@ async function operate(socket,p){
   const sid=typeof p.sid==='string'&&SID_RE.test(p.sid)?p.sid:'';
   if(p.op==='analytics')return analytics(p.period);
   if(p.op==='social')return socialStats();
+  if(p.op==='media'){
+    if(mod||!col)return;
+    const kinds={image:[{'image.url':{$exists:true}}],voice:[{'voice.url':{$exists:true}}],text:[{text:{$nin:['',null]}}]};
+    const kind=kinds[p.kind]?p.kind:'media';
+    const q=kind==='media'?{$or:[{'image.url':{$exists:true}},{'voice.url':{$exists:true}}]}:{$or:kinds[kind]};
+    const before=Number(p.before);if(Number.isFinite(before)&&before>0)q.at={$lt:new Date(before)};
+    const limit=Math.min(60,Math.max(1,Number(p.limit)||30));
+    const docs=await col.dms.find(q).sort({at:-1}).limit(limit+1).toArray();
+    const more=docs.length>limit;
+    return {more,items:docs.slice(0,limit).map(d=>({id:String(d._id),pair:d.pair,at:d.at?d.at.getTime():0,from:d.fromName||'',to:d.toName||'',fromGender:d.fromGender||'',
+      kind:d.image?.url?'image':d.voice?.url?'voice':'text',url:d.image?.url||d.voice?.url||'',dur:d.voice?.dur||0,text:String(d.text||'').slice(0,160),
+      rx:[d.reactFrom,d.reactTo].filter(Boolean)}))};
+  }
   if(p.op==='cases'){
     const list=col?await col.cases.find({}).sort({at:-1}).skip(Math.min(100000,Math.max(0,Number(p.skip)||0))).limit(100).toArray():reportList();
     return {list};
@@ -2095,7 +2108,9 @@ adminNs.on('connection', (socket) => {
 
       if (kind === 'dm') {
         if (!col) return ack({ ok: false });
-        const before = Number.isSafeInteger(p.before) ? p.before : await col.dms.countDocuments({ pair: id });
+        const around = Number.isFinite(Number(p.at)) && Number(p.at) > 0 ? await col.dms.countDocuments({ pair: id, at: { $lte: new Date(Number(p.at)) } }) + 15 : 0;
+        const total = await col.dms.countDocuments({ pair: id });
+        const before = Number.isSafeInteger(p.before) ? p.before : Math.min(total, around || total);
         const start = Math.max(0, before - 100);
         const docs = await col.dms.find({ pair: id }).sort({ at: 1, _id: 1 }).skip(start).limit(before - start || 100).toArray();
         const parts = id.split('|');
@@ -2112,7 +2127,7 @@ adminNs.on('connection', (socket) => {
             status: 'dm',
             userA: { sid: parts[0] || '', username: uA.username || '', gender: uA.gender || '', ip: '' },
             userB: { sid: parts[1] || '', username: uB.username || '', gender: uB.gender || '', ip: '' },
-            count: before, older: start,
+            count: total, older: start,
             reported: false,
             messages: docs.map((m, idx) => ({
               id: start + idx + 1,
@@ -3053,6 +3068,7 @@ io.on('connection', (socket) => {
         const imageAlert = { id: alertId, pair: pairKey(mySid, friend.sid), fromName: me.username, toName: friend.username, image, at: at.getTime(), opened: false };
         await col.dmImageAlerts.insertOne({ _id: alertId, ...imageAlert, at: new Date(at) }).catch(() => {});
         adminNs.emit('dm-image-alert', imageAlert);
+        adminNs.emit('dm-media', { kind: 'image', pair: imageAlert.pair, from: me.username, to: friend.username, at: at.getTime() });
         pushToSid(friend.sid, { title: 'নতুন ছবি', body: '@' + me.username + ' আপনাকে ছবি পাঠিয়েছেন', url: '/', tag: 'dm-' + mySid }).catch(() => {});
         return ack({ ok: true, id, text: '', image, at: at.getTime() });
       }
@@ -3114,6 +3130,7 @@ io.on('connection', (socket) => {
         text: '', voice, at, seen: false
       });
       metric('dm'); metric('dm_voice'); visit(mySid);
+      adminNs.emit('dm-media', { kind: 'voice', pair: pairKey(mySid, friend.sid), from: me.username, to: friend.username, at: at.getTime() });
       const id = String(r.insertedId);
       emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: '', voice, at: at.getTime() });
       emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: '', voice, at: at.getTime() }, socket);
