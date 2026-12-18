@@ -396,20 +396,48 @@ const banglaRe = new RegExp('(' + BANGLA_BAD.join('|') + ')', 'g');
 
 const URL_RE = /\b(?:https?:\/\/|www\.)\S+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|net|org|bd|io|me|co|xyz|info|ly|gg|tk|app|link)\b(?:\/\S*)?/gi;
 const EMAIL_RE = /[^\s@]+@[^\s@]+\.[^\s@]+/g;
-const PHONE_RE = /(?:\+?88[\s-]?)?01[3-9](?:[\s-]?\d){8}/g;
+const PHONE_RE = /(?:\+?88[\s.,\-_/\\*|~:;()]*?)?0[\s.,\-_/\\*|~:;()]*1[\s.,\-_/\\*|~:;()]*[3-9](?:[\s.,\-_/\\*|~:;()]*\d){8}/g;
+const NUMBER_WORDS = 'zero|oh|one|two|three|four|five|six|seven|eight|nine';
+const NUMBER_WORD_MAP = { zero:'0', oh:'0', one:'1', two:'2', three:'3', four:'4', five:'5', six:'6', seven:'7', eight:'8', nine:'9' };
+const NUMBER_SEQUENCE_RE = new RegExp('(?:\\b(?:' + NUMBER_WORDS + ')\\b|[0-9০-৯])(?:[\\s.,\\-_/\\\\*|~:;()]*?(?:\\b(?:' + NUMBER_WORDS + ')\\b|[0-9০-৯])){4,}', 'giu');
+const NUMBER_WORD_RE = new RegExp('\\b(' + NUMBER_WORDS + ')\\b', 'gi');
+const SOCIAL_HANDLE_RE = /(?:\b(?:instagram|insta|ig)\s*[:=]?\s*)?@[\p{L}\p{N}][\p{L}\p{N}._]{0,28}|\b[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)+\b/giu;
+const SOCIAL_PREFIX_RE = /\b(?:instagram|insta|ig)\s*[:=]?\s*[\p{L}\p{N}]+(?:[._][\p{L}\p{N}]+)+/giu;
 
 function mask(m) {
   return '*'.repeat(m.length);
 }
 
+function digitsInSequence(value) {
+  return value
+    .replace(NUMBER_WORD_RE, (word) => NUMBER_WORD_MAP[word.toLowerCase()] || word)
+    .replace(/[০-৯]/g, (digit) => String('০১২৩৪৫৬৭৮৯'.indexOf(digit)))
+    .replace(/[^0-9]/g, '');
+}
+
+function findNumberSequence(text) {
+  NUMBER_SEQUENCE_RE.lastIndex = 0;
+  let match;
+  while ((match = NUMBER_SEQUENCE_RE.exec(text))) {
+    if (digitsInSequence(match[0]).length >= 5) return match[0];
+  }
+  return '';
+}
+
 function cleanText(t) {
-  return t
+  let clean = t
     .replace(/[\u0000-\u001F\u007F\u200B\uFEFF]/g, ' ')
     .replace(EMAIL_RE, '[removed]')
     .replace(URL_RE, '[link removed]')
     .replace(PHONE_RE, '[number removed]')
     .replace(latinRe, mask)
     .replace(banglaRe, mask);
+  clean = clean.replace(NUMBER_SEQUENCE_RE, (sequence) =>
+    digitsInSequence(sequence).length >= 5 ? '[number removed]' : sequence
+  );
+  return clean
+    .replace(SOCIAL_PREFIX_RE, '[ID removed]')
+    .replace(SOCIAL_HANDLE_RE, '[ID removed]');
 }
 
 // Link shorteners, IP grabbers and "move to another app" invites: the usual scam / doxxing bait.
@@ -426,11 +454,15 @@ function inspectText(t) {
   const mail = hit(EMAIL_RE);
   const url = hit(URL_RE);
   const phone = hit(PHONE_RE);
-  if (!mail && !url && !phone) return null;
-  const sample = Array.from(url || mail || phone).slice(0, GUARD_SAMPLE_MAX).join('');
+  const numberSequence = findNumberSequence(t);
+  SOCIAL_PREFIX_RE.lastIndex = 0;
+  SOCIAL_HANDLE_RE.lastIndex = 0;
+  const social = SOCIAL_PREFIX_RE.test(t) || SOCIAL_HANDLE_RE.test(t);
+  if (!mail && !url && !phone && !numberSequence && !social) return null;
+  const sample = Array.from(url || (phone || numberSequence ? '[number removed]' : social ? '[ID removed]' : mail)).slice(0, GUARD_SAMPLE_MAX).join('');
   if (url && RISKY_RE.test(url)) return { detail: 'risky', sample };
   if (url) return { detail: 'link', sample };
-  return { detail: 'contact', sample };
+  return { detail: social && !mail && !phone && !numberSequence ? 'social' : 'contact', sample };
 }
 
 function snippet(t) {
