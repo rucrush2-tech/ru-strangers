@@ -1263,6 +1263,7 @@ function snapshot() {
     .sort((x, y) => y.age - x.age);
   return {
     online: sidSockets.size,
+    activity: activityCounts(),
     identified: profileCache.size,
     rooms: rooms.size,
     waiting: queue.length,
@@ -1279,6 +1280,20 @@ function snapshot() {
     broadcast: broadcast ? { text: broadcast.text, at: broadcast.at } : null,
     list
   };
+}
+
+function activityCounts() {
+  const n = { room: 0, wait: 0, dm: 0, sup: 0, idle: 0 };
+  sidSockets.forEach((socks) => {
+    let room = false, wait = false, dm = '';
+    socks.forEach((s) => {
+      if (roomOf.has(s.id)) room = true;
+      else if (queue.includes(s)) wait = true;
+      if (s.data && s.data.dmWith && !dm) dm = s.data.dmWith;
+    });
+    if (room) n.room++; else if (wait) n.wait++; else if (dm === '__support__') n.sup++; else if (dm) n.dm++; else n.idle++;
+  });
+  return n;
 }
 
 /* ------------------------------ Profiles, follow & DM ------------------------------ */

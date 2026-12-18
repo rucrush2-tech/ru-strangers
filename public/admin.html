@@ -435,6 +435,14 @@
   @media (prefers-reduced-motion:reduce){.page.active:not(#pgHome),#pgHome.active .hub,#pgHome.active .kpi{animation:none!important}}
   #pgSafety>.sec-head{display:none}
   #summary.reviewSummary{background:none;border:0;box-shadow:none;padding:0 4px;margin:0}
+  .homeact{display:flex;flex-direction:column;gap:12px;text-align:left;width:100%;padding:14px;border-radius:20px;border:1px solid var(--glass-border);background:linear-gradient(150deg,color-mix(in srgb,var(--green) 10%,var(--glass-card)),var(--glass-card) 65%);color:var(--label);transition:transform .3s var(--spring)}
+  .homeact:active{transform:scale(.98)}
+  .ha-top{display:flex;align-items:center;justify-content:space-between}.ha-top b{font-size:15px}.ha-top span{font-size:12.5px;color:var(--label2)}
+  .ha-chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 6px}
+  .hachip{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--label2);white-space:nowrap}
+  .hachip i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
+  .hachip b{color:var(--label);font-size:14px}
+  body[data-role=moderator] #homeAct{display:none!important}
 </style>
 </head>
 <body>
@@ -508,6 +516,12 @@
           <span class="sub" id="sSession">এই সেশনে: 0</span>
         </button>
       </div>
+
+      <button type="button" id="homeAct" class="homeact" data-go="Act">
+        <div class="ha-top"><b>এখন কে কী করছে</b><span>বিস্তারিত ›</span></div>
+        <div class="actbar" id="hActBar"></div>
+        <div class="ha-chips" id="hActChips"></div>
+      </button>
 
       <div class="hgroup "><h4>নজরদারি</h4><div class="hgrid">
         <button type="button" class="hub privileged" data-go="Act" style="--c1:#22c55e;--c2:#14b8a6"><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2.6"/><path d="M5.6 5.6a9 9 0 000 12.8M18.4 5.6a9 9 0 010 12.8M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7"/></svg></span><span class="ht"><b>লাইভ অ্যাক্টিভিটি</b><small>কে এখন কী করছে</small></span><i class="chev">›</i></button>
@@ -1042,6 +1056,7 @@
     else if (name === 'More' && !(opts && opts.keep)) menu();
   }
   function openTool(key) { switchTab('More', { keep: true }); tool(key); }
+  $('homeAct').addEventListener('click', function () { switchTab('Act'); });
   $('subBack').addEventListener('click', function () { switchTab('Home'); });
   $('inboxFab').addEventListener('click', function () { safetySub = 'inbox'; syncSafetySeg(); switchTab('Safety'); });
   Array.prototype.forEach.call(document.querySelectorAll('.hub'), function (h, i) {
@@ -1176,6 +1191,7 @@
     if (!s) return;
     lastState = s;
     $('sOnline').textContent = s.online || 0;
+    paintHomeAct(s.activity);
     $('sIdent').textContent = 'ইউজারনেম সহ: ' + (s.identified || 0);
     $('sTotal').textContent = s.totalRooms || 0;
     $('sSession').textContent = 'এই সেশনে: ' + (s.sessionRooms || 0);
@@ -1533,6 +1549,18 @@
     });
   }
 
+  function paintHomeAct(a) {
+    if (!a || !$('hActBar')) return;
+    var order = [['room', 'লাইভ রুমে'], ['dm', 'DM-এ'], ['wait', 'খুঁজছে'], ['sup', 'ইনবক্সে'], ['idle', 'ব্রাউজ করছে']];
+    var bar = $('hActBar'), chips = $('hActChips'); bar.textContent = ''; chips.textContent = '';
+    order.forEach(function (o) {
+      var n = a[o[0]] || 0, c = ACT[o[0]].c;
+      if (n) { var i = el('i'); i.style.setProperty('--c', c); i.style.setProperty('--w', n); bar.appendChild(i); }
+      var ch = el('span', 'hachip'); ch.style.setProperty('--c', c);
+      ch.append(el('i'), el('b', '', String(n)), document.createTextNode(' ' + o[1]));
+      chips.appendChild(ch);
+    });
+  }
   /* ---------- Live activity ---------- */
   var ACT = {
     room: { l: 'লাইভ রুমে', s: 'র‍্যান্ডম চ্যাট চলছে', c: '#22c55e' },
