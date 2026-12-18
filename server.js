@@ -402,7 +402,7 @@ const NUMBER_WORD_MAP = { zero:'0', oh:'0', one:'1', two:'2', three:'3', four:'4
 const NUMBER_SEQUENCE_RE = new RegExp('(?:\\b(?:' + NUMBER_WORDS + ')\\b|[0-9০-৯])(?:[\\s.,\\-_/\\\\*|~:;()]*?(?:\\b(?:' + NUMBER_WORDS + ')\\b|[0-9০-৯])){4,}', 'giu');
 const NUMBER_WORD_RE = new RegExp('\\b(' + NUMBER_WORDS + ')\\b', 'gi');
 const SOCIAL_HANDLE_RE = /(?:\b(?:instagram|insta|ig)\s*[:=]?\s*)?@[\p{L}\p{N}][\p{L}\p{N}._]{0,28}|\b[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)+\b/giu;
-const SOCIAL_PREFIX_RE = /\b(?:instagram|insta|ig)\s*[:=]?\s*[\p{L}\p{N}]+(?:[._][\p{L}\p{N}]+)+/giu;
+const SOCIAL_PREFIX_RE = /\b(?:instagram|insta|ig|facebook|fb|whatsapp|whats\s*app|wa|wp)\s*(?:[:=@]\s*|\s+)[\p{L}\p{N}][\p{L}\p{N}._-]{2,30}/giu;
 
 function mask(m) {
   return '*'.repeat(m.length);
@@ -2328,13 +2328,14 @@ io.on('connection', (socket) => {
     const found = inspectText(text);
     if (found) {
       socket.data.linkStrikes += 1;
-      warn = 'link';
+      const privacyHit = found.detail === 'contact' || found.detail === 'social';
+      warn = privacyHit ? 'privacy' : 'link';
       if (socket.data.linkStrikes >= LINK_STRIKES_BEFORE_MUTE) {
         socket.data.linkStrikes = 0;
         muteFor(socket, LINK_MUTE_MS);
-        warn = 'link_muted';
+        warn = privacyHit ? 'privacy_muted' : 'link_muted';
       }
-      guardFlag(room, r.side, 'link', warn === 'link_muted' ? found.detail + '_muted' : found.detail, found.sample, socket);
+      guardFlag(room, r.side, 'link', warn.endsWith('_muted') ? found.detail + '_muted' : found.detail, found.sample, socket);
     }
 
     // Quoted reply: the preview text always comes from the server's own copy of the message.
@@ -2664,13 +2665,14 @@ io.on('connection', (socket) => {
       const found = inspectText(text);
       if (found) {
         socket.data.linkStrikes += 1;
-        warn = 'link';
+        const privacyHit = found.detail === 'contact' || found.detail === 'social';
+        warn = privacyHit ? 'privacy' : 'link';
         if (socket.data.linkStrikes >= LINK_STRIKES_BEFORE_MUTE) {
           socket.data.linkStrikes = 0;
           muteFor(socket, LINK_MUTE_MS);
-          warn = 'link_muted';
+          warn = privacyHit ? 'privacy_muted' : 'link_muted';
         }
-        guardFlag(DM_PSEUDO, 'U', 'link', warn === 'link_muted' ? found.detail + '_muted' : found.detail, found.sample, socket);
+        guardFlag(DM_PSEUDO, 'U', 'link', warn.endsWith('_muted') ? found.detail + '_muted' : found.detail, found.sample, socket);
       }
 
       const clean = cleanText(text);
@@ -2701,25 +2703,30 @@ io.on('connection', (socket) => {
   function imageUrl(publicId) {
     return 'https://res.cloudinary.com/' + CLOUD.name + '/image/upload/' + publicId + '.jpg';
   }
-  socket.on('img-sign', (p, cb) => {
+  socket.on('img-sign', async (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     const scope = p && p.scope;
-    if (!IMAGES_ON || controls.maintenance || (scope !== 'room' && scope !== 'dm')) return ack({ ok: false, reason: 'disabled' });
-    if (scope === 'room' && !(roomOf.get(socket.id) && partnerOf(socket))) return ack({ ok: false, reason: 'no_partner' });
-    if (scope === 'dm' && (!col || !socket.data.profile || controls.dm === false)) return ack({ ok: false, reason: 'no_profile' });
+    if (!IMAGES_ON || controls.maintenance || scope !== 'dm') return ack({ ok: false, reason: 'disabled' });
+    if (!col || !socket.data.profile || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
     if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
-    socket.data.imgTimes = socket.data.imgTimes || [];
-    if (!windowAllowed(socket, 'imgTimes', 60000, 8)) return ack({ ok: false, reason: 'rate' });
-    const pending = socket.data.imgPending = socket.data.imgPending || new Map();
-    const now = Date.now();
-    for (const [k, exp] of pending) if (exp < now) pending.delete(k);
-    if (pending.size >= 5) return ack({ ok: false, reason: 'rate' });
-    const publicId = 'ru-strangers/' + crypto.randomBytes(9).toString('hex');
-    pending.set(publicId, now + 10 * 60 * 1000);
-    const timestamp = Math.floor(now / 1000);
-    const toSign = 'allowed_formats=jpg&public_id=' + publicId + '&timestamp=' + timestamp;
-    const signature = crypto.createHash('sha1').update(toSign + CLOUD.secret).digest('hex');
-    ack({ ok: true, cloud: CLOUD.name, apiKey: CLOUD.key, timestamp, publicId, signature });
+    try {
+      const friend = await resolveFriend(socket.data.sid, p && p.username);
+      if (!friend || blockedSids(socket.data.sid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
+      socket.data.imgTimes = socket.data.imgTimes || [];
+      if (!windowAllowed(socket, 'imgTimes', 60000, 8)) return ack({ ok: false, reason: 'rate' });
+      const pending = socket.data.imgPending = socket.data.imgPending || new Map();
+      const now = Date.now();
+      for (const [k, exp] of pending) if (exp < now) pending.delete(k);
+      if (pending.size >= 5) return ack({ ok: false, reason: 'rate' });
+      const publicId = 'ru-strangers/' + crypto.randomBytes(9).toString('hex');
+      pending.set(publicId, now + 10 * 60 * 1000);
+      const timestamp = Math.floor(now / 1000);
+      const toSign = 'allowed_formats=jpg&public_id=' + publicId + '&timestamp=' + timestamp;
+      const signature = crypto.createHash('sha1').update(toSign + CLOUD.secret).digest('hex');
+      ack({ ok: true, cloud: CLOUD.name, apiKey: CLOUD.key, timestamp, publicId, signature });
+    } catch (e) {
+      ack({ ok: false, reason: 'error' });
+    }
   });
 
   socket.on('img-send', async (p, cb) => {
@@ -2727,33 +2734,10 @@ io.on('connection', (socket) => {
     try {
       const pending = socket.data.imgPending;
       const publicId = p && p.publicId;
-      if (!IMAGES_ON || !pending || typeof publicId !== 'string' || !(pending.get(publicId) > Date.now())) return ack({ ok: false, reason: 'invalid' });
+      if (!IMAGES_ON || !pending || !p || p.scope !== 'dm' || typeof publicId !== 'string' || !(pending.get(publicId) > Date.now())) return ack({ ok: false, reason: 'invalid' });
       const mySid = socket.data.sid;
       const image = { url: imageUrl(publicId), publicId };
-      if (p.scope === 'room') {
-        const r = roomOf.get(socket.id);
-        const partner = partnerOf(socket);
-        if (!r || !partner) return ack({ ok: false, reason: 'no_partner' });
-        const rate = checkMsgRate(socket);
-        if (rate) return ack({ ok: false, reason: rate === 'muted_now' ? 'muted' : rate });
-        pending.delete(publicId);
-        const room = r.room;
-        metric('messages'); visit(mySid); room.count += 1;
-        const id = room.count, t = Date.now();
-        const entry = { id, from: r.side, sid: mySid, username: socket.data.profile ? socket.data.profile.username : '', text: '', image, t, reply: null };
-        room.buf.push(entry);
-        if (room.buf.length > ROOM_BUFFER_MAX) room.buf.shift();
-        if (col && room.dbId) {
-          chatStore(room).updateOne({ _id: room.dbId }, {
-            $push: { messages: entry },
-            $set: { count: room.count, userA: userMeta(room.a), userB: userMeta(room.b), updatedAt: new Date(t) }
-          }).catch((e) => console.warn('[db] chat image save failed: ' + (e && e.message ? e.message : e)));
-        }
-        partner.emit('message', { id, t, text: '', image, reply: null });
-        adminNs.to('watch:' + room.id).emit('room-msg', { roomId: room.id, msg: entry });
-        return ack({ ok: true, id, t, image });
-      }
-      if (p.scope === 'dm') {
+      {
         const me = socket.data.profile;
         if (!col || !me || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
         if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
@@ -2773,7 +2757,6 @@ io.on('connection', (socket) => {
         emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: '', image, at: at.getTime() }, socket);
         return ack({ ok: true, id, text: '', image, at: at.getTime() });
       }
-      ack({ ok: false, reason: 'invalid' });
     } catch (e) {
       console.warn('[img] send failed: ' + (e && e.message ? e.message : e));
       ack({ ok: false, reason: 'error' });

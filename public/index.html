@@ -2029,6 +2029,8 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       if (err) { addSys(uiText("মেসেজ পাঠানো যায়নি। আবার চেষ্টা করুন।","Could not send. Try again.")); return; }
       if (res && res.ok) {
         addMsg(res.id, res.text, 'me', res.reply,res.t);
+        if (res.warn === 'privacy') addSys(uiText("⚠️ এই ধরনের ব্যক্তিগত তথ্য শেয়ার করা থেকে বিরত থাকুন। আপনার ID ban হতে পারে।","Please do not share personal information like this. Your ID may be banned."));
+        else if (res.warn === 'privacy_muted') addSys(uiText("⛔ এই ধরনের ব্যক্তিগত তথ্য শেয়ার করা থেকে বিরত থাকুন। আপনার ID ban হতে পারে; বারবার চেষ্টা করায় ৩০ সেকেন্ড মেসেজ বন্ধ।","Do not share personal information. Your ID may be banned; messaging is paused for 30 seconds."));
         if (res.warn === 'link') addSys(uiText("⚠️ লিংক, ফোন নম্বর বা ইমেইল পাঠানো নিষেধ — তাই সরিয়ে দেওয়া হয়েছে।","Links, numbers and emails are not allowed and were removed."));
         else if (res.warn === 'link_muted') addSys(uiText("⛔ বারবার লিংক/নম্বর পাঠানোর চেষ্টা করায় ৩০ সেকেন্ড মেসেজ পাঠানো বন্ধ থাকবে।","Messaging paused for 30 seconds after repeated links or numbers."));
       }
@@ -2678,6 +2680,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   function openDm(username, online) {
     if(site.dm===false)return toast(tr('বার্তা আপাতত বন্ধ','DMs are paused'));
     dmWith = username;
+    syncImgBtns();
     dmLastMineWrap = null; dmSeenEl = null;
     dmUnfArmed = false; clearTimeout(dmUnfT);
     $('dmUnfollow').classList.remove('armed'); $('dmUnfollow').textContent = uiText("আনফলো","Unfollow");
@@ -2688,7 +2691,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     loading.className = 'dm-empty';
     loading.textContent = uiText("লোড হচ্ছে…","Loading…");
     dmBox.appendChild(loading);
-    dmView.hidden = false; void dmView.offsetWidth; dmView.classList.add('in');
+    dmView.hidden = false; syncImgBtns(); void dmView.offsetWidth; dmView.classList.add('in');
     socket.timeout(6000).emit('dm-history', { username: username }, function (err, res) {
       if (dmWith !== username) return;
       dmBox.textContent = '';
@@ -2711,6 +2714,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   }
   function closeDm() {
     dmWith = '';
+    syncImgBtns();
     dmView.classList.remove('in');
     setTimeout(function () { if (!dmView.classList.contains('in')) dmView.hidden = true; }, 420);
   }
@@ -2760,6 +2764,8 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       }
       if (dmWith === target) {
         appendDmMsg({ id: res.id, mine: true, text: res.text, at: res.at, seen: false });
+        if (res.warn === 'privacy') addDmSys(uiText("⚠️ এই ধরনের ব্যক্তিগত তথ্য শেয়ার করা থেকে বিরত থাকুন। আপনার ID ban হতে পারে।","Please do not share personal information like this. Your ID may be banned."));
+        else if (res.warn === 'privacy_muted') addDmSys(uiText("⛔ এই ধরনের ব্যক্তিগত তথ্য শেয়ার করা থেকে বিরত থাকুন। আপনার ID ban হতে পারে; বারবার চেষ্টা করায় ৩০ সেকেন্ড মেসেজ বন্ধ।","Do not share personal information. Your ID may be banned; messaging is paused for 30 seconds."));
         if (res.warn === 'link') addDmSys(uiText("⚠️ লিংক, ফোন নম্বর বা ইমেইল পাঠানো নিষেধ — তাই সরিয়ে দেওয়া হয়েছে।","Links, numbers and emails are not allowed and were removed."));
         else if (res.warn === 'link_muted') addDmSys(uiText("⛔ বারবার লিংক/নম্বর পাঠানোর চেষ্টা করায় ৩০ সেকেন্ড মেসেজ পাঠানো বন্ধ থাকবে।","Messaging paused for 30 seconds after repeated links or numbers."));
       }
@@ -2949,13 +2955,13 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     b.addEventListener('click',ev=>{ev.stopPropagation();b.classList.remove('blur');if(tag){tag.remove();tag=null;}openViewer(im.url);});
     return b;
   }
-  let imgScope='room',imgBlob=null,imgPrevUrl='';
-  function syncImgBtns(){$('imgBtn').hidden=!appConfig.images;$('dmImgBtn').hidden=!appConfig.images;}
+  let imgScope='dm',imgBlob=null,imgPrevUrl='';
+  function syncImgBtns(){$('imgBtn').hidden=true;$('dmImgBtn').hidden=!appConfig.images||!dmWith||dmView.hidden;}
   function imgOpen(scope){
-    if(scope==='room'&&state!=='chatting')return;
+    if(scope!=='dm'||!dmWith||dmView.hidden)return;
     imgScope=scope;openSheet($('imgSheet'));
   }
-  $('imgBtn').onclick=()=>imgOpen('room');$('dmImgBtn').onclick=()=>imgOpen('dm');
+  $('dmImgBtn').onclick=()=>imgOpen('dm');
   $('imgSheetX').onclick=()=>closeSheet($('imgSheet'));$('imgSheet').onclick=e=>{if(e.target===$('imgSheet'))closeSheet($('imgSheet'));};
   $('imgCamBtn').onclick=()=>$('imgCam').click();$('imgGalBtn').onclick=()=>$('imgGal').click();
   async function compressImage(file){
@@ -2986,20 +2992,19 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   };
   $('imgPrevSend').onclick=async()=>{
     const blob=imgBlob,scope=imgScope,peer=dmWith;if(!blob)return;
-    const rt=getRt(),btn=$('imgPrevSend');btn.disabled=true;btn.textContent=tr('পাঠানো হচ্ছে…','Sending…');
+    if(scope!=='dm'||!peer||dmView.hidden)return imgPrevClose();
+    const btn=$('imgPrevSend');btn.disabled=true;btn.textContent=tr('পাঠানো হচ্ছে…','Sending…');
     try{
-      const sg=await socket.timeout(8000).emitWithAck('img-sign',{scope});if(!sg.ok)throw sg;
+      const sg=await socket.timeout(8000).emitWithAck('img-sign',{scope,username:peer});if(!sg.ok)throw sg;
       const fd=new FormData();fd.append('file',blob,'photo.jpg');fd.append('api_key',sg.apiKey);fd.append('timestamp',String(sg.timestamp));
       fd.append('signature',sg.signature);fd.append('public_id',sg.publicId);fd.append('allowed_formats','jpg');
       const up=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(sg.cloud)+'/image/upload',{method:'POST',body:fd});if(!up.ok)throw 0;
-      if(scope==='room'&&(state!=='chatting'||rt!==getRt()))throw 0;
       const res=await socket.timeout(8000).emitWithAck('img-send',{scope,publicId:sg.publicId,username:scope==='dm'?peer:undefined});if(!res.ok)throw res;
       imgPrevClose();
-      if(scope==='room')addMsg(res.id,'','me',null,res.t,res.image);
-      else if(dmWith===peer)appendDmMsg({id:res.id,mine:true,text:'',image:res.image,at:res.at,seen:false});
+      if(dmWith===peer)appendDmMsg({id:res.id,mine:true,text:'',image:res.image,at:res.at,seen:false});
     }catch(e){
       btn.disabled=false;btn.textContent=tr('আবার চেষ্টা করুন','Try again');
-      toast(e&&e.reason==='rate'?tr('একটু পরে আবার চেষ্টা করুন','Try again shortly'):e&&e.reason==='muted'?REASONS.muted:tr('ছবি পাঠানো যায়নি','Could not send the photo'));
+      toast(e&&e.reason==='rate'?tr('একটু পরে আবার চেষ্টা করুন','Try again shortly'):e&&e.reason==='muted'?REASONS.muted:e&&e.reason==='not_friends'?tr('শুধু মিউচুয়াল ফলো DM-এ ছবি পাঠানো যাবে','Photos are only available in mutual-follow DMs'):tr('ছবি পাঠানো যায়নি','Could not send the photo'));
     }
   };
 
