@@ -533,6 +533,7 @@ function partnerView(s) {
   return {
     gender: prof ? prof.gender : '',
     username: prof ? prof.username : '',
+    guest: guestName(s.data.sid),
     avatar:prof?.avatar||0, bio:prof?.bio||'', mood:prof?.mood||'', interests:prof?.interests||[]
   };
 }

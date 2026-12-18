@@ -1697,7 +1697,7 @@ label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট',
   function renderPartnerHeader() {
     if (state !== 'chatting') return;
     renderPartnerAvatar(partnerGender);
-    var title = partnerUsername ? partnerUsername : uiText("অপরিচিত","Stranger");
+    var title = partnerUsername ? partnerUsername : (partnerData && partnerData.guest) || uiText("অপরিচিত","Stranger");
     var sub = partnerGender ? uiText('সংযুক্ত · ','Connected · ') + genderLabel(partnerGender) : uiText('সংযুক্ত','Connected');
     setStatus(title, sub, true);
   }
