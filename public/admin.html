@@ -280,7 +280,10 @@
     .sec-head { flex-wrap:wrap; }
   }
   @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
-#safetySeg{grid-template-columns:repeat(3,minmax(0,1fr))}#safetySeg button{font-size:12px;padding:10px 2px}#safetyActions{flex-wrap:wrap}#safetyActions select{color:inherit;background:var(--card);border:1px solid var(--sep);padding:8px;border-radius:12px;font:inherit;font-size:14px}.reviewSummary{padding:15px;border-radius:16px;background:linear-gradient(105deg,#6466fa29,#14b8a619);font-size:14px;margin:12px 0}.tabbar .on{color:var(--blue)}#pgSafety .itop{flex-wrap:wrap}#pgSafety .bc-row{gap:6px}
+  #safetySeg{grid-template-columns:repeat(4,minmax(0,1fr))}#safetySeg button{font-size:12px;padding:10px 2px}#safetyActions{flex-wrap:wrap}#safetyActions select{color:inherit;background:var(--card);border:1px solid var(--sep);padding:8px;border-radius:12px;font:inherit;font-size:14px}.reviewSummary{padding:15px;border-radius:16px;background:linear-gradient(105deg,#6466fa29,#14b8a619);font-size:14px;margin:12px 0}.tabbar .on{color:var(--blue)}#pgSafety .itop{flex-wrap:wrap}#pgSafety .bc-row{gap:6px}
+  .support-message{padding:11px 13px;margin:7px 0;border-radius:16px;background:var(--glass-card);border:1px solid var(--glass-border);max-width:92%;white-space:pre-wrap;overflow-wrap:anywhere}
+  .support-message.admin{margin-left:auto;background:linear-gradient(135deg,#625ce72c,#14b8a61a)}
+  .support-reply-box{display:grid;grid-template-columns:1fr;gap:8px;width:100%}
   [data-theme=dark]{--bg:#0a1020;--glass-card:#141e34;--blue:#99a8ff;--cyan:#56dac6}
   .tabbar{grid-template-columns:repeat(5,minmax(0,1fr));gap:1px}.tbtn{min-width:0}.tbtn.on{background:rgba(126,135,255,.13);border-radius:15px}
   .opcard,.opout{display:flex;flex-direction:column;gap:12px;overflow-wrap:anywhere;min-width:0;flex:none}.opcard h3,.opcard p{margin:0}.opgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;flex:none}.opmetric,.toolButton{background:linear-gradient(125deg,#6366f11c,#2dd4bf0c);border:1px solid var(--glass-border);border-radius:16px;padding:14px;text-align:left;overflow-wrap:anywhere}.toolButton{min-height:64px;white-space:normal}.toolButton::after{content:' ›';float:right;color:var(--blue)}.opmetric small{display:block;color:var(--label2);margin-bottom:5px}.opmetric b{font-size:18px}.oprow{display:flex;gap:6px;flex-direction:column;font-size:14px}.oprow:has(input[type=checkbox]){flex-direction:row;justify-content:space-between;align-items:center;border-bottom:1px solid var(--sep);padding-bottom:9px}.oprow input[type=checkbox]{height:22px;width:22px;accent-color:#625ce7}.opcard .field,select.field{max-width:100%;min-width:0;color:var(--label);background:var(--card)}.opcard textarea{min-height:85px}.audit{font-size:14px;padding:8px;border-bottom:1px solid var(--sep)}.opwarning{color:var(--red)}.opout .btn,.opcard .btn{white-space:normal;overflow-wrap:anywhere;min-height:40px}#pgMore>*{flex-shrink:0}#pgMore{gap:14px}#pgMore h3{margin:0}.opcard small{white-space:normal}.opcard .card{box-shadow:none}#modBg .field{margin-top:5px}
@@ -453,7 +456,7 @@
       <button class="btn" type="button" id="moreChats" hidden>আরও চ্যাট দেখুন</button>
     </section>
 
-    <!-- TAB 4: Safety (Reports, Guard Alerts, Bans) -->
+    <!-- TAB 4: Safety, reports, and support inbox -->
     <section id="pgSafety" class="page">
       <div class="sec-head">
         <h3>সেফটি ও মডারেশন</h3>
@@ -464,6 +467,7 @@
         <button type="button" class="on" data-s="reports">Reports <span id="segRpN" class="pill red" hidden>0</span></button>
         <button type="button" data-s="guard">Guard <span id="segGdN" class="pill warn" hidden>0</span></button>
         <button type="button" data-s="bans">Bans <span id="segBnN" class="pill" hidden>0</span></button>
+        <button type="button" data-s="inbox">ইনবক্স <span id="segSupportN" class="pill red" hidden>0</span></button>
       </div>
       <div id="safetyActions" class="bc-row"></div>
       <div id="safetyList" class="list-card"></div>
@@ -541,6 +545,17 @@
   <footer id="rdFoot" class="dfoot glass"></footer>
 </section>
 
+<section id="supportDrawer" class="drawer" hidden>
+  <header class="dhead glass">
+    <button id="supportBack" class="icon-btn" type="button" aria-label="Back">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="dt"><b id="supportTitle">ইউজারের মেসেজ</b><span id="supportSub"></span></div>
+  </header>
+  <div id="supportBody" class="dbody"></div>
+  <footer id="supportFoot" class="dfoot glass"></footer>
+</section>
+
 <!-- Warn / Ban Bottom Sheet Modal -->
 <div id="modBg" class="modal-bg" hidden>
   <div class="modal" role="dialog" aria-modal="true">
@@ -573,6 +588,8 @@
   var onlineUsers = [];
   var chatsData = [];
   var reportsData = [];
+  var supportData = [];
+  var pendingPhotoAlerts = [];
   var guardData = [];
   var bansData = [];
   var bansAt = 0;
@@ -581,6 +598,7 @@
   var currentChat = null;
   var currentUserSid = null;
   var currentReportId = null;
+  var currentSupportSid = null;
 
   var BAN_PRESETS = [
     'আপনি ব্যক্তিগত তথ্য share করেছেন যার কারণে আপনাকে ban করা হয়েছে।',
@@ -714,6 +732,10 @@
   $('rdBack').addEventListener('click', function () {
     currentReportId = null;
     closeDrawer('reportDrawer');
+  });
+  $('supportBack').addEventListener('click', function () {
+    currentSupportSid = null;
+    closeDrawer('supportDrawer');
   });
 
   function stopWatching() {
@@ -1319,6 +1341,12 @@
     $('segRpN').textContent = openRp; $('segRpN').hidden = openRp <= 0;
     $('segGdN').textContent = guardData.length; $('segGdN').hidden = !guardData.length;
     $('segBnN').textContent = bansData.length; $('segBnN').hidden = !bansData.length;
+    var unreadSupport = supportData.reduce(function (n, t) { return n + (Number(t.unread) || 0); }, 0);
+    $('segSupportN').textContent = unreadSupport > 99 ? '99+' : unreadSupport;
+    $('segSupportN').hidden = unreadSupport <= 0;
+    var combined = openRp + unreadSupport;
+    $('navRpBadge').textContent = combined > 99 ? '99+' : String(combined);
+    $('navRpBadge').hidden = combined <= 0;
   }
 
   const reasons={abuse:'হয়রানি',sexual:'অশালীন আচরণ',spam:'স্প্যাম',fraud:'প্রতারণা',other:'অন্যান্য'};
@@ -1360,6 +1388,24 @@
         right.appendChild(el('span', '', 'দেখুন →'));
         row.appendChild(main); row.appendChild(right);
         row.addEventListener('click', function () { openReportDrawer(r.id); });
+        host.appendChild(row);
+      });
+    } else if (safetySub === 'inbox') {
+      if (!supportData.length) { host.appendChild(el('div', 'empty', 'অ্যাডমিন ইনবক্সে এখনো কোনো মেসেজ নেই।')); return; }
+      supportData.forEach(function (thread) {
+        var row = el('div', 'item' + (thread.unread ? ' rep' : ''));
+        row.appendChild(el('span', 'av', '✉'));
+        var main = el('div', 'imain');
+        var top = el('div', 'itop');
+        top.appendChild(el('b', '', thread.username ? '@' + thread.username : 'User ' + String(thread.sid).slice(0, 8)));
+        if (thread.unread) top.appendChild(el('span', 'pill red', thread.unread + ' নতুন'));
+        main.appendChild(top);
+        main.appendChild(el('div', 'isub', thread.lastText || 'মেসেজ খুলুন'));
+        var right = el('div', 'iright');
+        right.appendChild(el('span', '', fmtStamp(thread.lastAt)));
+        right.appendChild(el('span', '', 'দেখুন →'));
+        row.appendChild(main); row.appendChild(right);
+        row.addEventListener('click', function () { openSupportDrawer(thread.sid, thread.username); });
         host.appendChild(row);
       });
     } else if (safetySub === 'guard') {
@@ -1411,6 +1457,77 @@
     }
   }
 
+  function refreshSupportInbox() {
+    if (!socket) return;
+    socket.timeout(7000).emit('support-list', function (err, res) {
+      if (err || !res || !res.ok) return;
+      supportData = Array.isArray(res.threads) ? res.threads : [];
+      updateSafetyBadges();
+      if (activeTab === 'Safety' && safetySub === 'inbox') renderSafety();
+    });
+  }
+  function openSupportDrawer(sid, username) {
+    currentSupportSid = sid;
+    $('supportTitle').textContent = username ? '@' + username : 'ইউজারের ইনবক্স';
+    $('supportSub').textContent = 'সাহায্য ও রিপোর্টের উত্তর';
+    $('supportBody').replaceChildren(el('div', 'empty', 'মেসেজ লোড হচ্ছে…'));
+    renderSupportFooter();
+    openDrawer('supportDrawer');
+    socket.timeout(7000).emit('support-history', { sid: sid }, function (err, res) {
+      if (currentSupportSid !== sid) return;
+      var body = $('supportBody'); body.textContent = '';
+      if (err || !res || !res.ok) { body.appendChild(el('div', 'empty', 'ইনবক্স লোড করা যায়নি।')); return; }
+      var messages = res.messages || [];
+      if (!messages.length) body.appendChild(el('div', 'empty', 'এখনো কোনো মেসেজ নেই।'));
+      messages.forEach(function (m) {
+        var msg = el('div', 'support-message' + (m.from === 'admin' ? ' admin' : ''));
+        msg.appendChild(el('div', '', m.text || ''));
+        msg.appendChild(el('small', 'isub', (m.from === 'admin' ? 'অ্যাডমিন' : (username || 'ইউজার')) + ' · ' + fmtStamp(m.at)));
+        body.appendChild(msg);
+      });
+      body.scrollTop = body.scrollHeight;
+      refreshSupportInbox();
+    });
+  }
+  function renderSupportFooter() {
+    var foot = $('supportFoot'); foot.textContent = '';
+    var form = el('form', 'support-reply-box');
+    var input = el('textarea', 'field'); input.maxLength = 1000; input.rows = 2;
+    input.placeholder = 'রিপ্লাই লিখুন…';
+    var send = el('button', 'btn primary', 'রিপ্লাই পাঠান'); send.type = 'submit';
+    form.append(input, send);
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var sid = currentSupportSid, text = input.value.trim();
+      if (!sid || !text || !socket) return;
+      send.disabled = true;
+      socket.timeout(7000).emit('support-reply', { sid: sid, text: text }, function (err, res) {
+        send.disabled = false;
+        if (err || !res || !res.ok) { toast('রিপ্লাই পাঠানো যায়নি।'); return; }
+        input.value = '';
+        toast('রিপ্লাই পাঠানো হয়েছে।');
+        refreshSupportInbox();
+        openSupportDrawer(sid, $('supportTitle').textContent.replace(/^@/, ''));
+      });
+    });
+    foot.appendChild(form);
+  }
+  function openDmPhotoAlert(alert) {
+    if (!alert || !alert.pair) return;
+    if (alert.id && socket) socket.emit('dm-image-seen', { id: alert.id }, function () {});
+    pendingPhotoAlerts = pendingPhotoAlerts.filter(function (item) { return item.id !== alert.id; });
+    openChatDrawer('dm', alert.pair);
+  }
+  function showDmPhotoAlert(alert, pendingCount) {
+    if (!alert || !alert.pair) return;
+    var count = Number(pendingCount) || 1;
+    alertSound();
+    toast('📷 ' + (alert.fromName || 'একজন ইউজার') + ' → ' + (alert.toName || 'বন্ধু') +
+      (count > 1 ? ' · ' + count + 'টি নতুন ছবি' : ' · নতুন DM ছবি'), {
+      alert: true, ms: 6500, onClick: function () { openDmPhotoAlert(alert); }
+    });
+  }
+
   function openReportDrawer(id) {
     currentReportId = id;
     renderReportDrawer();
@@ -1446,6 +1563,28 @@
     else r.messages.forEach(function (m) { stream.appendChild(buildBubble(m, null, null)); });
     chatCard.appendChild(stream);
     body.appendChild(chatCard);
+
+    if (r.reporter && r.reporter.sid) {
+      var replyCard = el('div', 'card');
+      replyCard.appendChild(el('div', 'card-h', 'রিপোর্টদাতাকে উত্তর দিন'));
+      var replyText = el('textarea', 'field');
+      replyText.maxLength = 1000; replyText.rows = 2;
+      replyText.value = 'আপনার বিষয়টা দেখছি আমি।';
+      var replyBtn = el('button', 'btn primary xs', 'রিপ্লাই পাঠান'); replyBtn.type = 'button';
+      replyBtn.addEventListener('click', function () {
+        var text = replyText.value.trim();
+        if (!text || !socket) return;
+        replyBtn.disabled = true;
+        socket.timeout(7000).emit('support-reply', { reportId: r.id, text: text }, function (err, res) {
+          replyBtn.disabled = false;
+          if (err || !res || !res.ok) { toast('রিপোর্টদাতাকে উত্তর পাঠানো যায়নি।'); return; }
+          toast('রিপোর্টদাতাকে উত্তর পাঠানো হয়েছে।');
+          refreshSupportInbox();
+        });
+      });
+      replyCard.append(replyText, replyBtn);
+      body.appendChild(replyCard);
+    }
 
     var openC = el('button', 'btn primary xs', 'চ্যাট খুলুন'); openC.type = 'button';
     openC.addEventListener('click', function () { openChatDrawer('random', r.roomId); });
@@ -1500,6 +1639,27 @@
       updateSafetyBadges();
       if (activeTab === 'Safety' && safetySub === 'reports') renderSafety();
       if (currentReportId && !$('rdBody').contains(document.activeElement)) renderReportDrawer();
+    });
+    socket.on('support-inbox', function (list) {
+      supportData = Array.isArray(list) ? list : [];
+      updateSafetyBadges();
+      if (activeTab === 'Safety' && safetySub === 'inbox') renderSafety();
+    });
+    socket.on('support-inbox-updated', function (d) {
+      refreshSupportInbox();
+      if (d && !d.read && d.sid && currentSupportSid === d.sid) {
+        var thread = supportData.find(function (t) { return t.sid === d.sid; });
+        openSupportDrawer(d.sid, thread && thread.username || '');
+      }
+    });
+    socket.on('dm-image-alerts', function (list) {
+      pendingPhotoAlerts = Array.isArray(list) ? list : [];
+      if (pendingPhotoAlerts.length) showDmPhotoAlert(pendingPhotoAlerts[0], pendingPhotoAlerts.length);
+    });
+    socket.on('dm-image-alert', function (alert) {
+      if (!alert || !alert.pair) return;
+      pendingPhotoAlerts = [alert].concat(pendingPhotoAlerts.filter(function (item) { return item.id !== alert.id; }));
+      showDmPhotoAlert(alert, 1);
     });
     socket.on('guard-log', function (list) {
       guardData = Array.isArray(list) ? list.slice() : [];

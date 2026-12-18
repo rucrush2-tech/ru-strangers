@@ -5,6 +5,8 @@ const http = require('http');
 const path = require('path');
 const crypto = require('crypto');
 const { Server } = require('socket.io');
+let webPush = null;
+try { webPush = require('web-push'); } catch (e) { /* optional until dependencies are installed */ }
 
 // MongoDB is optional at runtime: if the package or the connection is missing, the random chat still works.
 let MongoClient = null;
@@ -17,6 +19,16 @@ try {
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const SELF_URL = (process.env.RENDER_EXTERNAL_URL || 'https://ru-strangers.onrender.com').replace(/\/+$/, '');
+const VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
+let PUSH_ENABLED = false;
+if (webPush && VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+  try {
+    webPush.setVapidDetails(process.env.VAPID_SUBJECT || SELF_URL, VAPID_PUBLIC_KEY, process.env.VAPID_PRIVATE_KEY);
+    PUSH_ENABLED = true;
+  } catch (e) {
+    console.warn('[push] VAPID settings are invalid; web push is disabled.');
+  }
+}
 
 /* ------------------------------ Settings ------------------------------ */
 const MAX_LEN = 1000;                 // max characters per message
@@ -128,7 +140,7 @@ app.get('/health', (req, res) => res.type('text').send('ok'));
 // Lets the client show truthful privacy wording and know which features are live.
 app.get('/config', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE, images: IMAGES_ON });
+  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE, images: IMAGES_ON, pushKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : '' });
 });
 
 app.get('/admin', (req, res) => {
@@ -223,6 +235,9 @@ async function connectDb() {
       users: d.collection('users'),
       follows: d.collection('follows'),
       dms: d.collection('dms'),
+      supportMessages: d.collection('support_messages'),
+      pushSubscriptions: d.collection('push_subscriptions'),
+      dmImageAlerts: d.collection('dm_image_alerts'),
       chats: d.collection('chats'),
       bans: d.collection('bans'),
       stats: d.collection('stats')
@@ -244,6 +259,12 @@ async function connectDb() {
       c.dms.createIndex({ pair: 1, at: -1 }),
       c.dms.createIndex({ to: 1, seen: 1 }),
       c.dms.createIndex({ at: 1 }),
+      c.supportMessages.createIndex({ sid: 1, at: -1 }),
+      c.supportMessages.createIndex({ reportId: 1 }),
+      c.supportMessages.createIndex({ at: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 }),
+      c.pushSubscriptions.createIndex({ endpoint: 1 }, { unique: true }),
+      c.pushSubscriptions.createIndex({ sid: 1 }),
+      c.dmImageAlerts.createIndex({ at: 1 }, { expireAfterSeconds: 90 * 24 * 60 * 60 }),
       c.chats.createIndex({ updatedAt: -1 }),
       c.chats.createIndex({ 'userA.sid': 1, updatedAt: -1 }),
       c.chats.createIndex({ 'userB.sid': 1, updatedAt: -1 }),
@@ -524,6 +545,31 @@ function emitToSid(sid, event, data, except) {
   return n;
 }
 
+function validPushEndpoint(value) {
+  try {
+    const u = new URL(value);
+    if (u.protocol !== 'https:' || u.username || u.password || u.port) return false;
+    const h = u.hostname.toLowerCase();
+    return h === 'fcm.googleapis.com' || h.endsWith('.push.services.mozilla.com') ||
+      h === 'web.push.apple.com' || h.endsWith('.push.apple.com') ||
+      h.endsWith('.notify.windows.com');
+  } catch (e) { return false; }
+}
+
+async function pushToSid(sid, payload) {
+  if (!PUSH_ENABLED || !col || !sid) return;
+  const subs = await col.pushSubscriptions.find({ sid }).toArray();
+  await Promise.all(subs.map(async row => {
+    try {
+      await webPush.sendNotification(row.subscription, JSON.stringify(payload), { TTL: 60, urgency: 'normal' });
+    } catch (e) {
+      if (e && (e.statusCode === 404 || e.statusCode === 410)) {
+        await col.pushSubscriptions.deleteOne({ endpoint: row.endpoint }).catch(() => {});
+      }
+    }
+  }));
+}
+
 function addBlock(blockerSid, blockedSid) {
   if (!blocks.has(blockerSid)) blocks.set(blockerSid, new Set());
   blocks.get(blockerSid).add(blockedSid);
@@ -769,12 +815,14 @@ function cleanNote(v){
 function createReport(room, reporterSide, category, note='') {
   const reportedSide = otherSide(reporterSide);
   const target = reportedSide === 'A' ? room.a : room.b;
+  const reporter = reporterSide === 'A' ? room.a : room.b;
   const now = Date.now();
   const report = {
     id: crypto.randomBytes(5).toString('hex'),
     roomId: room.id,
     at: now,
     category, note, reporterSide,
+    reporter: reporter ? sessionInfo(reporter, reporterSide) : null,
     reported: sessionInfo(target, reportedSide),
     roomStartedAt: room.startedAt,
     msgCount: room.count,
@@ -802,6 +850,29 @@ function reportList() {
 
 function pushReports() {
   adminNs.emit('reports', reportList());
+}
+
+async function getSupportThreads() {
+  if (!col) return [];
+  const rows = await col.supportMessages.aggregate([
+    { $sort: { at: -1 } },
+    { $group: {
+      _id: '$sid',
+      last: { $first: '$$ROOT' },
+      count: { $sum: 1 },
+      unread: { $sum: { $cond: [{ $and: [{ $eq: ['$from', 'user'] }, { $ne: ['$seen', true] }] }, 1, 0] } }
+    } },
+    { $sort: { 'last.at': -1 } },
+    { $limit: 100 }
+  ]).toArray();
+  const sids = rows.map(r => r._id);
+  const users = await col.users.find({ sid: { $in: sids } }, { projection: { sid: 1, username: 1 } }).toArray();
+  const names = new Map(users.map(u => [u.sid, u.username || '']));
+  return rows.map(r => ({
+    sid: r._id, username: names.get(r._id) || r.last.username || '',
+    lastText: r.last.text || '', lastAt: r.last.at ? r.last.at.getTime() : 0,
+    count: r.count || 0, unread: r.unread || 0
+  }));
 }
 
 /* ------------------------------ Chat archive (optional) ------------------------------ */
@@ -1373,11 +1444,11 @@ function guardAdmin(socket){
   socket.emit('identity',{actor,role});
   socket.use(([event,...args],next)=>{
     const ownerOnly=['guard-clear','clear-bans','report-clear'];
-    const moderatorEvents=['warn-user','report-review','ops','unwatch'];
+    const moderatorEvents=['warn-user','report-review','support-reply','dm-image-seen','ops','unwatch'];
     if(!tokenValid(socket.data.token)||(role!=='owner'&&ownerOnly.includes(event))||(role==='moderator'&&!moderatorEvents.includes(event))){
       const ack=args.at(-1);if(typeof ack==='function')ack({ok:false,reason:'denied'});return;
     }
-    if(['warn-user','unban','guard-clear','clear-bans','report-clear','report-review','broadcast','clear-broadcast','end-room'].includes(event)){
+    if(['warn-user','unban','guard-clear','clear-bans','report-clear','report-review','support-reply','dm-image-seen','broadcast','clear-broadcast','end-room'].includes(event)){
       const p=args[0];const sid=p?.sid||reports.get(p?.reportId||p?.id)?.reported?.sid||'';
       audit(socket,event,typeof sid==='string'?sid.slice(0,64):'',cleanReason(p?.text||p?.reason));
     }
@@ -1554,6 +1625,68 @@ adminNs.on('connection', (socket) => {
   socket.emit('reports', reportList());
   socket.emit('guard-log', guardLog);
   socket.emit('bans', banList());
+  if (col) {
+    getSupportThreads().then(list => socket.emit('support-inbox', list)).catch(() => {});
+    col.dmImageAlerts.find({ opened: false }).sort({ at: -1 }).limit(30).toArray()
+      .then(list => socket.emit('dm-image-alerts', list.map(a => ({ ...a, at: a.at ? a.at.getTime() : 0 }))))
+      .catch(() => {});
+  }
+
+  socket.on('support-list', async (cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try { ack({ ok: true, threads: await getSupportThreads() }); }
+    catch (e) { ack({ ok: false, threads: [] }); }
+  });
+
+  socket.on('support-history', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      const sid = p && typeof p.sid === 'string' && SID_RE.test(p.sid) ? p.sid : '';
+      if (!sid || !col) return ack({ ok: false });
+      const rows = await col.supportMessages.find({ sid }).sort({ at: -1 }).limit(100).toArray();
+      await col.supportMessages.updateMany({ sid, from: 'user', seen: { $ne: true } }, { $set: { seen: true } });
+      ack({ ok: true, messages: rows.reverse().map(m => ({
+        id: m._id, from: m.from, text: m.text, at: m.at ? m.at.getTime() : 0, reportId: m.reportId || ''
+      })) });
+      adminNs.emit('support-inbox-updated', { sid, read: true });
+    } catch (e) { ack({ ok: false }); }
+  });
+
+  socket.on('support-reply', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col || !p || typeof p.text !== 'string') return ack({ ok: false });
+      const text = cleanText(p.text.trim()).slice(0, MAX_LEN);
+      if (!text || text.length > MAX_LEN) return ack({ ok: false });
+      let sid = typeof p.sid === 'string' && SID_RE.test(p.sid) ? p.sid : '';
+      let reportId = typeof p.reportId === 'string' ? p.reportId.slice(0, 80) : '';
+      if (reportId) {
+        const report = reports.get(reportId) || await col.cases.findOne({ _id: reportId });
+        sid = report && report.reporter && report.reporter.sid || '';
+      }
+      if (!sid) return ack({ ok: false, reason: 'no_reporter' });
+      const at = new Date();
+      const id = crypto.randomUUID();
+      const entry = { _id: id, sid, from: 'admin', text, at, seen: false, reportId, actor: socket.data.actor || '' };
+      await col.supportMessages.insertOne(entry);
+      emitToSid(sid, 'support-message', { id, from: 'admin', mine: false, text, at: at.getTime(), reportId });
+      pushToSid(sid, { title: 'RU Strangers', body: 'আপনার রিপোর্টের বিষয়ে admin উত্তর দিয়েছেন', url: '/', tag: 'support-' + id });
+      adminNs.emit('support-inbox-updated', { sid });
+      audit(socket, 'support reply', sid, reportId);
+      ack({ ok: true, id, at: at.getTime() });
+    } catch (e) {
+      console.warn('[support] admin reply failed');
+      ack({ ok: false });
+    }
+  });
+
+  socket.on('dm-image-seen', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    const id = p && typeof p.id === 'string' ? p.id.slice(0, 80) : '';
+    if (!id || !col) return ack({ ok: false });
+    await col.dmImageAlerts.updateOne({ _id: id }, { $set: { opened: true, openedAt: new Date() } }).catch(() => {});
+    ack({ ok: true });
+  });
 
   socket.on('guard-clear', (cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
@@ -2204,6 +2337,7 @@ io.on('connection', (socket) => {
   socket.data.reportTimes = [];
   socket.data.socialTimes = [];
   socket.data.dmTimes = [];
+  socket.data.supportTimes = [];
   socket.data.strikes = 0;
   socket.data.mutedUntil = 0;
   socket.data.lastText = '';
@@ -2604,10 +2738,11 @@ io.on('connection', (socket) => {
       const me = socket.data.profile;
       if (!me) return ack({ ok: false, reason: 'no_profile' });
       const sid = socket.data.sid;
-      const [mine, incoming, unread] = await Promise.all([
+      const [mine, incoming, unread, supportUnread] = await Promise.all([
         col.follows.find({ from: sid }).limit(MAX_FOLLOWS).toArray(),
         col.follows.find({ to: sid }, { projection: { from: 1,fromName:1 } }).limit(MAX_FOLLOWS * 2).toArray(),
-        col.dms.aggregate([{ $match: { to: sid, seen: false } }, { $group: { _id: '$from', n: { $sum: 1 } } }]).toArray()
+        col.dms.aggregate([{ $match: { to: sid, seen: false } }, { $group: { _id: '$from', n: { $sum: 1 } } }]).toArray(),
+        col.supportMessages.countDocuments({ sid, from: 'admin', seen: false })
       ]);
       const inSet = new Set(incoming.map((x) => x.from));
       const unreadMap = new Map(unread.map((u) => [u._id, u.n]));
@@ -2626,7 +2761,8 @@ io.on('connection', (socket) => {
         friends,
         requests:incoming.filter(i=>!mine.some(m=>m.to===i.from)&&!blockedSids(sid,i.from)).map(i=>i.fromName).filter(Boolean),
         pending: Math.max(0, mine.length - friends.length),
-        followers: Math.max(0, incoming.length - friends.length)
+        followers: Math.max(0, incoming.length - friends.length),
+        supportUnread
       });
     } catch (e) {
       ack({ ok: false, reason: 'error' });
@@ -2692,11 +2828,81 @@ io.on('connection', (socket) => {
       metric('dm');visit(mySid);const id = String(r.insertedId);
       emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: clean, at: at.getTime() });
       emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: clean, at: at.getTime() }, socket);
+      pushToSid(friend.sid, { title: 'নতুন মেসেজ', body: '@' + me.username + ' আপনাকে মেসেজ পাঠিয়েছেন', url: '/', tag: 'dm-' + mySid }).catch(() => {});
       ack({ ok: true, id, text: clean, at: at.getTime(), warn });
     } catch (e) {
       console.warn('[db] dm-send failed: ' + (e && e.message ? e.message : e));
       ack({ ok: false, reason: 'error' });
     }
+  });
+
+  socket.on('support-history', async (cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col) return ack({ ok: false, reason: 'db_off' });
+      const sid = socket.data.sid;
+      const rows = await col.supportMessages.find({ sid }).sort({ at: -1 }).limit(100).toArray();
+      await col.supportMessages.updateMany({ sid, from: 'admin', seen: { $ne: true } }, { $set: { seen: true } });
+      ack({ ok: true, messages: rows.reverse().map(m => ({
+        id: m._id, from: m.from, mine: m.from === 'user', text: m.text, at: m.at ? m.at.getTime() : 0
+      })) });
+      emitToSid(sid, 'social-changed', {}, socket);
+    } catch (e) { ack({ ok: false, reason: 'error' }); }
+  });
+
+  socket.on('support-unread', async (cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col) return ack({ ok: false, count: 0 });
+      const count = await col.supportMessages.countDocuments({ sid: socket.data.sid, from: 'admin', seen: false });
+      ack({ ok: true, count });
+    } catch (e) { ack({ ok: false, count: 0 }); }
+  });
+
+  socket.on('support-send', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col) return ack({ ok: false, reason: 'db_off' });
+      if (!p || typeof p.text !== 'string') return ack({ ok: false, reason: 'invalid' });
+      if (!windowAllowed(socket, 'supportTimes', 60000, 6)) return ack({ ok: false, reason: 'rate' });
+      const text = cleanText(p.text.trim()).slice(0, MAX_LEN);
+      if (!text || text.length > MAX_LEN) return ack({ ok: false, reason: 'empty' });
+      const at = new Date(), id = crypto.randomUUID(), sid = socket.data.sid;
+      const username = socket.data.profile && socket.data.profile.username || guestName(sid);
+      await col.supportMessages.insertOne({ _id: id, sid, username, from: 'user', text, at, seen: false, reportId: '' });
+      adminNs.emit('support-inbox-updated', { sid, username, text, at: at.getTime() });
+      ack({ ok: true, message: { id, from: 'user', mine: true, text, at: at.getTime() } });
+    } catch (e) {
+      console.warn('[support] user message failed');
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
+  socket.on('push-subscribe', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      const sub = p && p.subscription;
+      const endpoint = sub && typeof sub.endpoint === 'string' ? sub.endpoint : '';
+      if (!PUSH_ENABLED || !col || !validPushEndpoint(endpoint) ||
+          typeof sub.keys?.p256dh !== 'string' || typeof sub.keys?.auth !== 'string' ||
+          sub.keys.p256dh.length > 200 || sub.keys.auth.length > 100) return ack({ ok: false });
+      await col.pushSubscriptions.updateOne(
+        { endpoint },
+        { $set: { sid: socket.data.sid, endpoint, subscription: sub, updatedAt: new Date() } },
+        { upsert: true }
+      );
+      ack({ ok: true });
+    } catch (e) { ack({ ok: false }); }
+  });
+
+  socket.on('push-unsubscribe', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      const endpoint = p && typeof p.endpoint === 'string' ? p.endpoint : '';
+      if (!col || !validPushEndpoint(endpoint)) return ack({ ok: false });
+      await col.pushSubscriptions.deleteOne({ sid: socket.data.sid, endpoint });
+      ack({ ok: true });
+    } catch (e) { ack({ ok: false }); }
   });
 
   /* ---- Photos: browser compresses, uploads straight to Cloudinary with a one-time server signature ---- */
@@ -2755,6 +2961,11 @@ io.on('connection', (socket) => {
         const id = String(r.insertedId);
         emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: '', image, at: at.getTime() });
         emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: '', image, at: at.getTime() }, socket);
+        const alertId = crypto.randomUUID();
+        const imageAlert = { id: alertId, pair: pairKey(mySid, friend.sid), fromName: me.username, toName: friend.username, image, at: at.getTime(), opened: false };
+        await col.dmImageAlerts.insertOne({ _id: alertId, ...imageAlert, at: new Date(at) }).catch(() => {});
+        adminNs.emit('dm-image-alert', imageAlert);
+        pushToSid(friend.sid, { title: 'নতুন ছবি', body: '@' + me.username + ' আপনাকে ছবি পাঠিয়েছেন', url: '/', tag: 'dm-' + mySid }).catch(() => {});
         return ack({ ok: true, id, text: '', image, at: at.getTime() });
       }
     } catch (e) {

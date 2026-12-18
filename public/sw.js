@@ -1,9 +1,29 @@
-// Never put personal data, API responses or chats in the offline cache.
-const version='ru-icons-v1';
-const icons=['/icon-192.png','/icon-512.png','/apple-touch-icon.png'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(version).then(cache=>cache.addAll(icons))));
-self.addEventListener('fetch',event=>{
-  const u=new URL(event.request.url);
-  if(event.request.method==='GET'&&u.origin===location.origin&&icons.includes(u.pathname))
-    event.respondWith(caches.match(event.request).then(hit=>hit||fetch(event.request)));
+'use strict';
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+  const title = String(data.title || 'RU Strangers').slice(0, 80);
+  const options = {
+    body: String(data.body || 'আপনার নতুন মেসেজ এসেছে').slice(0, 140),
+    tag: String(data.tag || 'ru-strangers').slice(0, 120),
+    data: { url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/' },
+    renotify: false
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = event.notification.data && event.notification.data.url || '/';
+  event.waitUntil((async () => {
+    const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clientsList) {
+      if ('focus' in client) {
+        if ('navigate' in client && new URL(client.url).origin === self.location.origin) await client.navigate(url);
+        return client.focus();
+      }
+    }
+    return self.clients.openWindow ? self.clients.openWindow(url) : undefined;
+  })());
 });

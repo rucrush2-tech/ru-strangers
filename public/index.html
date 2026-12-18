@@ -542,6 +542,15 @@
   .funf { border:0; border-radius:999px; padding:6px 11px; font-size:12.5px; font-weight:600; background:rgba(255,69,58,.15); color:var(--red); flex:none; }
   .funf.armed { background:var(--red); color:#fff; }
   .fempty { text-align:center; padding:22px 12px; color:var(--label2); font-size:14.5px; }
+  .support-entry { width:100%; display:flex; align-items:center; gap:12px; margin:0 0 10px; padding:12px; text-align:left;
+    border:1px solid rgba(99,102,241,.28); border-radius:18px; color:var(--label); background:linear-gradient(120deg,rgba(99,102,241,.18),rgba(20,184,166,.09)); }
+  .support-entry:active { transform:scale(.985); }
+  .support-icon { width:42px; height:42px; flex:none; display:grid; place-items:center; border-radius:14px; color:#fff;
+    background:linear-gradient(145deg,#6366f1,#14b8a6); font-size:21px; }
+  .support-meta { flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.25; }
+  .support-meta b { font-size:15px; }.support-meta small { font-size:12px; color:var(--label2); margin-top:3px; }
+  .push-enable { width:100%; margin:0 0 12px; border:1px solid var(--glass-border); border-radius:14px; padding:10px 12px; background:var(--glass-card); color:var(--blue); font-weight:650; }
+  .push-enable:disabled { opacity:.55; }
 
   /* 1-on-1 DM overlay */
   .dm-view { position:absolute; inset:0; z-index:80; background:var(--bg); display:flex; flex-direction:column;
@@ -678,8 +687,8 @@
     <header class="nav glass">
       <div class="l">
         <button type="button" id="account"><span id="miniAv">@</span><span id="miniName">প্রোফাইল</span></button>
-        <button id="friendsBtn" class="icon-btn" type="button" aria-label="Friends &amp; DMs" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16.5 14.5c2 .3 3.6 1.5 4 4"/></svg>
+        <button id="friendsBtn" class="icon-btn" type="button" aria-label="Messages" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 01-8 7.5 8.4 8.4 0 01-3.2-.6L4 20l1.3-3.4A7.2 7.2 0 014 11.5 7.5 7.5 0 0112 4a7.5 7.5 0 018 7.5z"/><path d="M8 11h8M8 14h5"/></svg>
           <span id="friendsDot" class="u-badge" hidden>0</span>
         </button>
       </div>
@@ -767,8 +776,8 @@
         <button id="saveBtn" class="icon-btn" aria-label="Save chat as image">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5A2.5 2.5 0 016.5 6h1.2l1.2-1.8h6.2L16.3 6h1.2A2.5 2.5 0 0120 8.5v8a2.5 2.5 0 01-2.5 2.5h-11A2.5 2.5 0 014 16.5z"/><circle cx="12" cy="12.5" r="3.4"/></svg>
         </button>
-        <button id="chatFriendsBtn" class="icon-btn" type="button" aria-label="Friends &amp; DMs" hidden>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5"/><circle cx="17" cy="9.5" r="2.5"/><path d="M16.5 14.5c2 .3 3.6 1.5 4 4"/></svg>
+        <button id="chatFriendsBtn" class="icon-btn" type="button" aria-label="Messages" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5a7.5 7.5 0 01-8 7.5 8.4 8.4 0 01-3.2-.6L4 20l1.3-3.4A7.2 7.2 0 014 11.5 7.5 7.5 0 0112 4a7.5 7.5 0 018 7.5z"/><path d="M8 11h8M8 14h5"/></svg>
           <span id="chatFriendsDot" class="u-badge" hidden>0</span>
         </button>
       </div>
@@ -935,6 +944,12 @@
         <span class="soc-pill">Pending: <b id="socPendingN">0</b></span>
         <span class="soc-pill">Followers: <b id="socFollowersN">0</b></span>
       </div>
+      <button id="supportOpen" class="support-entry" type="button">
+        <span class="support-icon">✉</span>
+        <span class="support-meta"><b>অ্যাডমিনকে মেসেজ</b><small>সাহায্য নিন, রিপোর্টের উত্তর দেখুন</small></span>
+        <span id="supportUnread" class="funread" hidden>0</span>
+      </button>
+      <button id="pushEnable" class="push-enable" type="button">🔔 নোটিফিকেশন চালু করুন</button>
       <form id="socAddForm" class="soc-add" autocomplete="off">
         <input id="socAddInput" class="pfield" type="text" maxlength="20" placeholder="ইউজারনেম দিয়ে ফলো করুন…">
         <button id="socAddBtn" type="submit">Follow</button>
@@ -1696,7 +1711,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   }
 
   /* ---------- State ---------- */
-  var appConfig = { archive: false, db: false, requireProfile: false };
+  var appConfig = { archive: false, db: false, requireProfile: false, pushKey: '' };
   var myProfile = null;
   var partnerGender = '', partnerFollowState = 'none', partnerUsername = ''; // none | pending | mutual
   var followBtn = $('followBtn');
@@ -2395,6 +2410,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
 
   // If localStorage already has a saved profile and the server doesn't have it yet (e.g. first reconnect), sync silently.
   socket.on('connect', function () {
+    refreshSupportUnread();
     if (myProfile && myProfile.username && myProfile.gender) {
       socket.emit('profile-set', { ...myProfile,edit:false }, function (res) {
         if (res && res.ok && res.profile) {
@@ -2422,12 +2438,13 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   });
 
   /* ---------- Mutual Follow & Friends / Social Drawer ---------- */
-  var socialData = { friends: [], pending: 0, followers: 0 };
+  var socialData = { friends: [], pending: 0, followers: 0, supportUnread: 0 };
   var unfollowArmed = {};
 
   function updateUnreadBadges() {
     var total = 0;
     (socialData.friends || []).forEach(function (f) { total += Number(f.unread) || 0; });
+    total += Number(socialData.supportUnread) || 0;
     ['friendsDot', 'chatFriendsDot'].forEach(function (id) {
       var b = $(id);
       b.textContent = total > 99 ? '99+' : String(total);
@@ -2440,6 +2457,8 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     $('socFriendsN').textContent = (socialData.friends || []).length;
     $('socPendingN').textContent = socialData.pending || 0;
     $('socFollowersN').textContent = socialData.followers || 0;
+    $('supportUnread').textContent = Number(socialData.supportUnread) > 99 ? '99+' : String(socialData.supportUnread || 0);
+    $('supportUnread').hidden = !(Number(socialData.supportUnread) > 0);
     var host = $('socList');
     host.textContent = '';
     for(const name of (site.follow===false?[]:socialData.requests||[])){const req=node('div',null,'setting');req.append(node('span','@'+name),action(tr('ফলো ফেরত','Follow back'),()=>{$('socAddInput').value=name;$('socAddForm').requestSubmit();}));host.append(req);}
@@ -2510,7 +2529,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
         if (!silent) toast(uiText("ফ্রেন্ড লিস্ট লোড করা যায়নি","Could not load friends"));
         return;
       }
-      socialData = { requests:res.requests, friends: res.friends || [], pending: res.pending || 0, followers: res.followers || 0 };
+      socialData = { requests:res.requests, friends: res.friends || [], pending: res.pending || 0, followers: res.followers || 0, supportUnread: res.supportUnread || 0 };
       updateUnreadBadges();
       if (!$('socialBg').hidden) renderSocialList();
       if (dmWith) {
@@ -2519,16 +2538,28 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       }
     });
   }
+  function refreshSupportUnread() {
+    if (!appConfig.db || !socket.connected) return;
+    socket.timeout(5000).emit('support-unread', function (err, res) {
+      if (err || !res || !res.ok) return;
+      socialData.supportUnread = Number(res.count) || 0;
+      updateUnreadBadges();
+      if (!$('socialBg').hidden) renderSocialList();
+    });
+  }
 
   function openSocialSheet() {
     if (!appConfig.db) { toast(uiText("ফ্রেন্ডস ও DM ফিচারটি এখন চালু নেই","Friends and DMs unavailable")); return; }
-    if (!myProfile) { openProfileSheet(openSocialSheet); return; }
     renderSocialList();
     openSheet($('socialBg'));
-    refreshSocial();
+    if (myProfile) refreshSocial();
   }
   $('friendsBtn').addEventListener('click', openSocialSheet);
   $('chatFriendsBtn').addEventListener('click', openSocialSheet);
+  $('supportOpen').addEventListener('click', function () {
+    closeSheet($('socialBg'));
+    openSupportDm();
+  });
   $('socClose').addEventListener('click', function () { closeSheet($('socialBg')); });
   $('socialBg').addEventListener('click', function (e) { if (e.target === $('socialBg')) closeSheet($('socialBg')); });
 
@@ -2549,6 +2580,50 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       toast(res.mutual ? uiText("নতুন বন্ধু: @","New friend: @") + res.username + uiText("!","!") : uiText("ফলো রিকোয়েস্ট পাঠানো হয়েছে","Follow request sent"));
       refreshSocial();
     });
+  });
+
+  function pushKeyBytes(base64) {
+    var padding = '='.repeat((4 - base64.length % 4) % 4);
+    var raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, function (ch) { return ch.charCodeAt(0); });
+  }
+  function syncPushButton() {
+    var b = $('pushEnable');
+    if (!appConfig.pushKey) { b.textContent = '🔔 Render-এ Push key সেট করতে হবে'; b.disabled = true; return; }
+    if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+      b.textContent = 'এই ব্রাউজারে Push notification নেই'; b.disabled = true; return;
+    }
+    b.disabled = false;
+    b.textContent = Notification.permission === 'granted' ? '🔔 নোটিফিকেশন চালু আছে' : '🔔 নোটিফিকেশন চালু করুন';
+  }
+  async function ensurePushSubscription(requestPermission) {
+    if (!appConfig.pushKey || !('serviceWorker' in navigator) || !('PushManager' in window)) throw new Error('unavailable');
+    if (requestPermission && Notification.permission !== 'granted') {
+      var permission = await Notification.requestPermission();
+      if (permission !== 'granted') throw new Error('denied');
+    }
+    if (Notification.permission !== 'granted') throw new Error('denied');
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: pushKeyBytes(appConfig.pushKey) });
+    var result = await socket.timeout(7000).emitWithAck('push-subscribe', { subscription: sub.toJSON() });
+    if (!result || !result.ok) throw new Error('save_failed');
+    syncPushButton();
+    return true;
+  }
+  $('pushEnable').addEventListener('click', async function () {
+    try {
+      await ensurePushSubscription(true);
+      toast(uiText('✅ Lock screen notification চালু হয়েছে','✅ Lock screen notifications are enabled'));
+    } catch (e) {
+      toast(e.message === 'denied' ? uiText('নোটিফিকেশনের অনুমতি দিন','Allow notifications in your browser') :
+        uiText('Push notification চালু করা যায়নি','Could not enable push notifications'));
+    }
+  });
+  socket.on('connect', function () {
+    if (appConfig.pushKey && 'Notification' in window && Notification.permission === 'granted') {
+      ensurePushSubscription(false).catch(function () {});
+    }
   });
 
   // Follow / Unfollow button inside active random chat
@@ -2621,10 +2696,11 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
 
   socket.on('social-changed', function () {
     refreshSocial(true);
+    refreshSupportUnread();
   });
 
   /* ---------- 1-on-1 DM View ---------- */
-  var dmWith = '', dmSeenEl = null, dmLastMineWrap = null, dmUnfArmed = false, dmUnfT = null;
+  var dmWith = '', supportMode = false, dmSeenEl = null, dmLastMineWrap = null, dmUnfArmed = false, dmUnfT = null;
   var dmView = $('dmView'), dmBox = $('dmMsgs'), dmInput = $('dmInput'), dmForm = $('dmForm');
 
   function setDmStatus(online) {
@@ -2679,11 +2755,12 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
 
   function openDm(username, online) {
     if(site.dm===false)return toast(tr('বার্তা আপাতত বন্ধ','DMs are paused'));
+    supportMode = false;
     dmWith = username;
     syncImgBtns();
     dmLastMineWrap = null; dmSeenEl = null;
     dmUnfArmed = false; clearTimeout(dmUnfT);
-    $('dmUnfollow').classList.remove('armed'); $('dmUnfollow').textContent = uiText("আনফলো","Unfollow");
+    $('dmUnfollow').hidden = false; $('dmUnfollow').classList.remove('armed'); $('dmUnfollow').textContent = uiText("আনফলো","Unfollow");
     $('dmTitle').textContent = '@' + username;
     setDmStatus(!!online);
     dmBox.textContent = '';
@@ -2712,8 +2789,36 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     });
     setTimeout(function () { dmInput.focus(); }, 350);
   }
+  function openSupportDm() {
+    if (!appConfig.db) { toast(uiText("অ্যাডমিন ইনবক্স এখন বন্ধ আছে","Admin inbox is unavailable")); return; }
+    supportMode = true; dmWith = '__support__';
+    dmLastMineWrap = null; dmSeenEl = null;
+    $('dmUnfollow').hidden = true; $('dmTitle').textContent = 'RU Strangers · Admin';
+    $('dmSub').textContent = uiText('সাহায্য ও রিপোর্টের উত্তর','Support and report replies');
+    $('dmSub').classList.remove('on');
+    dmBox.textContent = '';
+    var loading = document.createElement('div'); loading.className = 'dm-empty';
+    loading.textContent = uiText('লোড হচ্ছে…','Loading…'); dmBox.appendChild(loading);
+    dmView.hidden = false; syncImgBtns(); void dmView.offsetWidth; dmView.classList.add('in');
+    socket.timeout(6000).emit('support-history', function (err, res) {
+      if (!supportMode || dmWith !== '__support__') return;
+      dmBox.textContent = '';
+      if (err || !res || !res.ok) { addDmSys(uiText('ইনবক্স লোড করা যায়নি।','Could not load inbox.')); return; }
+      var list = res.messages || [];
+      if (!list.length) {
+        var empty = document.createElement('div'); empty.className = 'dm-empty';
+        empty.textContent = uiText('অ্যাডমিনকে মেসেজ করুন—রিপোর্টের উত্তরও এখানে পাবেন।','Message admin here; replies to your reports will also appear here.');
+        dmBox.appendChild(empty);
+      } else list.forEach(appendDmMsg);
+      refreshSocial(true);
+      refreshSupportUnread();
+    });
+    setTimeout(function () { dmInput.focus(); }, 350);
+  }
   function closeDm() {
     dmWith = '';
+    supportMode = false;
+    $('dmUnfollow').hidden = false;
     syncImgBtns();
     dmView.classList.remove('in');
     setTimeout(function () { if (!dmView.classList.contains('in')) dmView.hidden = true; }, 420);
@@ -2755,6 +2860,14 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     dmInput.value = '';
     dmForm.classList.remove('has-text');
     var target = dmWith;
+    if (supportMode) {
+      socket.timeout(6000).emit('support-send', { text: f.text }, function (err, res) {
+        if (err || !res || !res.ok) { addDmSys(uiText('মেসেজ পাঠানো যায়নি।','Could not send message.')); return; }
+        if (supportMode && dmWith === target && res.message) appendDmMsg(res.message);
+      });
+      dmInput.focus();
+      return;
+    }
     socket.timeout(6000).emit('dm-send', { username: target, text: f.text }, function (err, res) {
       if (err || !res) { addDmSys(uiText("মেসেজ পাঠানো যায়নি।","Could not send message.")); return; }
       if (!res.ok) {
@@ -2793,13 +2906,25 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   socket.on('dm-seen', function (d) {
     if (d && d.with && d.with === dmWith && !dmView.hidden) renderDmSeen(true);
   });
+  socket.on('support-message', function (d) {
+    if (!d) return;
+    if (supportMode && dmWith === '__support__' && !dmView.hidden) {
+      appendDmMsg({ id: d.id, mine: false, text: d.text, at: d.at, seen: false });
+      return;
+    }
+    if (d.from === 'admin') {
+      socialData.supportUnread = (Number(socialData.supportUnread) || 0) + 1;
+      updateUnreadBadges();
+      toast(uiText('অ্যাডমিন আপনার রিপোর্টে উত্তর দিয়েছেন','Admin replied to your message'));
+    }
+  });
 
   /* ---------- Privacy wording & feature flags follow the server ---------- */
   fetch('/config', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (c) {
     if (!c) return;
     appConfig.archive = !!c.archive;
     appConfig.db = !!c.db;
-    appConfig.requireProfile = !!c.requireProfile;appConfig.images = !!c.images;syncImgBtns();
+    appConfig.requireProfile = !!c.requireProfile;appConfig.images = !!c.images;appConfig.pushKey=String(c.pushKey||'');syncImgBtns();syncPushButton();
     moderationCopy();
     renderProfileUi();
     if (myProfile) refreshSocial(true);
@@ -2956,7 +3081,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     return b;
   }
   let imgScope='dm',imgBlob=null,imgPrevUrl='';
-  function syncImgBtns(){$('imgBtn').hidden=true;$('dmImgBtn').hidden=!appConfig.images||!dmWith||dmView.hidden;}
+  function syncImgBtns(){$('imgBtn').hidden=true;$('dmImgBtn').hidden=!appConfig.images||!dmWith||supportMode||dmView.hidden;}
   function imgOpen(scope){
     if(scope!=='dm'||!dmWith||dmView.hidden)return;
     imgScope=scope;openSheet($('imgSheet'));
