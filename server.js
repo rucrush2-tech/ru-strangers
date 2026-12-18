@@ -2758,6 +2758,29 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Declines a follow request: the follower is removed, nothing is sent to them.
+  socket.on('follow-decline', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      if (!col) return ack({ ok: false, reason: 'db_off' });
+      if (!socket.data.profile) return ack({ ok: false, reason: 'no_profile' });
+      if (!windowAllowed(socket, 'socialTimes', SOCIAL_WINDOW_MS, SOCIAL_MAX)) return ack({ ok: false, reason: 'slow' });
+      const mySid = socket.data.sid;
+      const key = nameKey(p && p.username);
+      if (!key) return ack({ ok: false, reason: 'invalid' });
+      const f = await col.follows.findOne({ to: mySid, fromKey: key });
+      if (!f) return ack({ ok: false, reason: 'not_found' });
+      const mine = await col.follows.findOne({ from: mySid, to: f.from }, { projection: { _id: 1 } });
+      if (mine) return ack({ ok: false, reason: 'already_friends' });
+      await col.follows.deleteOne({ _id: f._id });
+      refreshPair(mySid, f.from);
+      emitToSid(mySid, 'social-changed', {});
+      ack({ ok: true });
+    } catch (e) {
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
   // Friends (mutual follows) with online state and unread DM counts.
   socket.on('social-list', async (cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
@@ -2768,26 +2791,47 @@ io.on('connection', (socket) => {
       const sid = socket.data.sid;
       const [mine, incoming, unread, supportUnread] = await Promise.all([
         col.follows.find({ from: sid }).limit(MAX_FOLLOWS).toArray(),
-        col.follows.find({ to: sid }, { projection: { from: 1,fromName:1 } }).limit(MAX_FOLLOWS * 2).toArray(),
+        col.follows.find({ to: sid }, { projection: { from: 1, fromName: 1, fromGender: 1, at: 1 } }).limit(MAX_FOLLOWS * 2).toArray(),
         col.dms.aggregate([{ $match: { to: sid, seen: false } }, { $group: { _id: '$from', n: { $sum: 1 } } }]).toArray(),
         col.supportMessages.countDocuments({ sid, from: 'admin', seen: false })
       ]);
       const inSet = new Set(incoming.map((x) => x.from));
       const unreadMap = new Map(unread.map((u) => [u._id, u.n]));
-      const friends = mine
-        .filter((f) => inSet.has(f.to) && !blockedSids(sid,f.to))
-        .slice(0, FRIENDS_LIST_MAX)
-        .map((f) => ({
+      const mineSet = new Set(mine.map((m) => m.to));
+      const friendDocs = mine.filter((f) => inSet.has(f.to) && !blockedSids(sid, f.to)).slice(0, FRIENDS_LIST_MAX);
+      const reqDocs = incoming.filter((i) => !mineSet.has(i.from) && !blockedSids(sid, i.from) && i.fromName);
+      const sentDocs = mine.filter((m) => !inSet.has(m.to) && !blockedSids(sid, m.to));
+      // Last message per conversation and avatars, so the inbox can look like a messenger list.
+      const pairKeys = friendDocs.map((f) => pairKey(sid, f.to));
+      const wantSids = [...new Set([...friendDocs.map((f) => f.to), ...reqDocs.map((r) => r.from)])];
+      const [lastDocs, userDocs] = await Promise.all([
+        pairKeys.length ? col.dms.aggregate([
+          { $match: { pair: { $in: pairKeys } } },
+          { $sort: { at: -1 } },
+          { $group: { _id: '$pair', text: { $first: '$text' }, image: { $first: '$image.url' }, voice: { $first: '$voice.url' }, from: { $first: '$from' }, at: { $first: '$at' } } }
+        ]).toArray() : [],
+        wantSids.length ? col.users.find({ sid: { $in: wantSids } }, { projection: { sid: 1, avatar: 1, gender: 1 } }).toArray() : []
+      ]);
+      const lastMap = new Map(lastDocs.map((d) => [d._id, d]));
+      const avMap = new Map(userDocs.map((u) => [u.sid, u]));
+      const friends = friendDocs.map((f) => {
+        const last = lastMap.get(pairKey(sid, f.to));
+        return {
           username: f.toName,
           gender: f.toGender,
+          avatar: (avMap.get(f.to) || {}).avatar || 0,
           online: !!sidSockets.get(f.to) && !profileCache.get(f.to)?.invisible,
-          unread: unreadMap.get(f.to) || 0
-        }));
+          unread: unreadMap.get(f.to) || 0,
+          last: last ? { text: String(last.text || '').slice(0, 80), kind: last.image ? 'image' : last.voice ? 'voice' : 'text', mine: last.from === sid, at: last.at ? last.at.getTime() : 0 } : null
+        };
+      });
       ack({
         ok: true,
         me,
         friends,
-        requests:incoming.filter(i=>!mine.some(m=>m.to===i.from)&&!blockedSids(sid,i.from)).map(i=>i.fromName).filter(Boolean),
+        requests: reqDocs.map((i) => i.fromName),
+        requestList: reqDocs.map((i) => ({ username: i.fromName, gender: i.fromGender || (avMap.get(i.from) || {}).gender || '', avatar: (avMap.get(i.from) || {}).avatar || 0, at: i.at ? i.at.getTime() : 0 })),
+        sent: sentDocs.map((m) => ({ username: m.toName, gender: m.toGender || '' })),
         pending: Math.max(0, mine.length - friends.length),
         followers: Math.max(0, incoming.length - friends.length),
         supportUnread
