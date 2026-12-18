@@ -646,6 +646,17 @@
   #messages time,.dm-time{display:block;font-size:11px;color:var(--label2);padding:2px 5px}.row.me time{text-align:right}.end-card .choices{justify-content:center;margin:8px auto}.end-card .rating{width:42px}#picker{max-width:96%;gap:0}#picker button{min-width:0;flex:1;max-width:12vw}
   @media(prefers-reduced-motion:reduce){#pair{display:none}.ambient::before,.ambient::after,.radar *{animation:none!important}}
   #siteBanner{position:absolute;z-index:65;top:calc(65px + env(safe-area-inset-top));left:12px;right:12px;background:var(--card);border:1px solid var(--blue);padding:15px 45px 15px 15px;overflow:auto;max-height:38%;border-radius:18px;box-shadow:var(--shadow);font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}#siteBanner button{position:absolute;right:5px;top:5px}#pauseText,#extraRules{padding:12px 16px;color:var(--label);font-size:15px;white-space:pre-wrap}#pauseText{text-align:center;background:var(--card)}.ban{overflow:auto;justify-content:safe center}#appealText{width:min(100%,310px);margin-top:12px}.large-title{overflow-wrap:anywhere}.large-title>*{min-width:0}.large-title svg,.large-title img{flex:none}#socialLink{text-align:center}
+  #landing .lead{font-size:clamp(22px,5vw,29px);font-weight:650;color:var(--label);line-height:1.38;margin:24px 18px;padding:23px 20px;border:1px solid var(--glass-border);border-radius:24px;background:radial-gradient(circle at 95% 12%,#26bca827,transparent 55%),linear-gradient(135deg,#7771ed26,#477add09);text-wrap:balance}
+  #landing .large-title{letter-spacing:-.035em}#landing .shortcuts{display:flex;justify-content:flex-end}#landing .option{color:var(--blue)}
+  #hallOpen{width:100%;margin-top:9px;border-color:var(--blue);font-size:16px;min-height:48px}#hallOpen:after{content:'  ↗'}
+  #hall{margin:auto;width:min(100%,590px);height:100dvh;max-height:100%;max-width:100%;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:var(--bg);color:var(--label);border:1px solid var(--glass-border)}
+  #hall[open]{display:flex;flex-direction:column}#hall::backdrop{background:#06091caa}
+  #hall header,#hallForm{display:flex;align-items:center;gap:10px;padding:12px;background:var(--glass-card)}#hallCount{margin-left:auto;color:var(--cyan);font-size:14px}
+  #hall button{color:var(--blue);background:transparent;border:0;padding:8px;font-weight:650;min-height:36px}#hall #hallExit{font-size:23px}
+  #hallFeed{flex:1;overflow:auto;padding:16px;overscroll-behavior:contain}#hallFeed:empty:after{content:attr(data-empty);display:block;text-align:center;margin-top:18vh;color:var(--label2)}
+  #hall article{width:fit-content;max-width:90%;padding:12px 14px 3px;margin-bottom:12px;background:var(--glass-card);border:1px solid var(--glass-border);border-radius:19px 19px 19px 4px;overflow-wrap:anywhere}
+  #hall article.own{margin-left:auto;background:#7572ea23;border-radius:19px 19px 4px}#hall p{margin:5px 0;white-space:pre-wrap;line-height:1.5;touch-action:manipulation}#hall small{color:var(--label2)}#hall blockquote{border-left:3px solid var(--cyan);padding-left:9px;margin:6px 0;color:var(--label2)}
+  #hallText{flex:1;min-width:0;background:var(--bg);color:var(--label);font-size:16px;border:1px solid var(--glass-border);border-radius:16px;padding:13px}#hall #hallSend{background:#5046cc;color:white;padding:12px 16px;border-radius:16px}#hallHint{padding-inline:14px;color:var(--label2)}#hall .flag{color:var(--red)}
 </style>
 </head>
 <body>
@@ -673,7 +684,7 @@
     </header>
 
     <h1 class="large-title"><svg aria-hidden="true" width="42" height="42" viewBox="0 0 48 48"><path fill="#625ee9" d="M4 17Q4 4 18 4H29Q42 4 42 18V20Q42 34 28 34H18L7 42L9 30Q4 26 4 17"/><path fill="#2dd4bf" d="M21 28Q21 19 32 19H35Q46 19 46 30L43 37L45 44L36 40H32Q21 40 21 28"/><path d="M13 17H29M29 29H38" stroke="white" stroke-width="3" stroke-linecap="round"/></svg>RU <span>Strangers</span></h1>
-    <p class="lead">রাজশাহী বিশ্ববিদ্যালয়ের শিক্ষার্থীদের জন্য অ্যানোনিমাস চ্যাট</p>
+    <p class="lead">রাজশাহী বিশ্ববিদ্যালয়ের নতুন কারও সঙ্গে পরিচিত হোন।</p>
 
     <div id="install" class="install" hidden>
       <img class="ai" src="/icon-192.png" alt="" width="44" height="44">
@@ -694,7 +705,7 @@
     </div>
 
     <div class="shortcuts"><button id="settings" class="option"></button></div>
-    <div class="sec-h" id="rulesH">কমিউনিটি নিয়ম</div>
+    <div hidden id="rulesSource"><div class="sec-h" id="rulesH">কমিউনিটি নিয়ম</div>
     <div class="group">
       <div class="cell rule"><span class="n">১</span><p>কাউকে হয়রানি, গালিগালাজ, হুমকি বা অশালীন আচরণ করা যাবে না।</p></div>
       <div class="cell rule"><span class="n">২</span><p>ব্যক্তিগত তথ্য (নাম, ফোন নম্বর, আইডি, ঠিকানা) শেয়ার করবেন না। কোনো লিংক পাঠানো নিষেধ।</p></div>
@@ -703,7 +714,7 @@
       <div class="cell rule mod"><span class="n">🛡</span><p id="modTx">নিরাপত্তার জন্য মডারেটররা চ্যাট পর্যালোচনা করতে পারেন।</p></div>
     </div>
 
-    <div class="sec-h"></div>
+    </div>
     <div class="group">
       <label class="cell agree-cell">
         <span class="tx"><b style="font-weight:500;font-size:16px">নিয়মগুলো মেনে চলবো • আমার বয়স ১৮+</b></span>
@@ -715,11 +726,16 @@
     <a class="textLink" id="socialLink" hidden target="_blank" rel="noopener noreferrer">Facebook</a>
     <footer class="foot glass"><div id="pauseText" hidden></div>
       <button id="startBtn" class="btn-primary" disabled>Start Chatting</button>
+      <button id="hallOpen" class="option" type="button">গ্রুপ চ্যাট</button>
       <p class="credit">Developed by <b>RU Crush &amp; Confession</b></p>
     </footer>
   </section>
 
-  <!-- ===================== Chat ===================== -->
+  <dialog id="hall" aria-labelledby="hallTitle">
+    <header><button id="hallExit">←</button><strong id="hallTitle"></strong><span id="hallCount"></span></header>
+    <div id="hallFeed" role="log"></div><div role="status" id="hallHint"></div><button id="quoteBar" hidden></button>
+    <form id="hallForm"><input id="hallText" maxlength="1000" autocomplete="off" required><button id="hallSend"></button></form>
+  </dialog>
   <section id="chat" class="screen" hidden>
     <header id="chatHead" class="chat-head glass">
       <div>
@@ -1031,10 +1047,10 @@
     var node=Array.from(document.querySelector(selector).childNodes).find(function(n){return n.nodeType===3 && n.textContent.trim();});
     if(node) copies.push(function(){ node.textContent=uiText(bn,en); });
   }
-label('#settings','সেটিংস','Settings');label('#privacyLink','গোপনীয়তা ও শর্তাবলি','Privacy & terms');
+label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট','Campus group chat');label('#settings','সেটিংস','Settings');label('#privacyLink','গোপনীয়তা ও শর্তাবলি','Terms & Conditions · Privacy');
   label('#language','EN' ,'বাংলা'); label('#language','Switch to English','বাংলায় দেখুন','aria-label');
   fragment('#island > span',' অনলাইন',' Online');
-  label('.lead','রাজশাহী বিশ্ববিদ্যালয়ের শিক্ষার্থীদের জন্য পরিচয় গোপন রেখে আড্ডা','Anonymous chat for University of Rajshahi students');
+  label('.lead','রাজশাহী বিশ্ববিদ্যালয়ের নতুন কারও সঙ্গে পরিচিত হোন।','Meet someone new from the University of Rajshahi.');
   label('#install b','অ্যাপ হিসেবে ইনস্টল করুন','Install the app');label('#install .tx span','হোম স্ক্রিন থেকে এক ট্যাপে খুলুন','Open from your home screen');label('#installGo','ইনস্টল','Install');
   label('#rulesH','কমিউনিটির নিয়ম','Community rules');
   label('.rule:nth-child(1) p','হয়রানি, গালিগালাজ, হুমকি বা অশালীন আচরণ করবেন না।','No harassment, threats or abusive language.');
@@ -1209,9 +1225,9 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   }
 
   var agree = $('agree'), startBtn = $('startBtn');
-  let ruleVersion='campus-2';
+  let ruleVersion='campus-v3-0';
   agree.checked=getStored('ru_rules')===ruleVersion;startBtn.disabled=!agree.checked;
-  agree.addEventListener('change', function () { applyAvailability();setStored('ru_rules',agree.checked?ruleVersion:''); });
+  agree.addEventListener('change', function () { const requested=agree.checked;agree.checked=false;setStored('ru_rules','');applyAvailability();if(requested)confirmRules(); });
 
   /* ---------- Messages ---------- */
   var msgs = new Map();
@@ -1785,7 +1801,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   startBtn.addEventListener('click', function () {
     if (!agree.checked||startBtn.disabled) return;
     ensureAudio();
-    if (!myProfile) {
+    if (!myProfile && appConfig.requireProfile) {
       openProfileSheet(function () {
         showScreen('chat');
         startSearch();
@@ -1887,7 +1903,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
   /* ---------- Share sheet: Share to Facebook / Save Image / Copy Link ---------- */
   var shareBlob = null, shareFile = null, shareName = '', shareUrl = '';
   var SITE_URL = location.origin + '/';
-  var SHARE_TEXT = 'RU Strangers — রাজশাহী বিশ্ববিদ্যালয়ের শিক্ষার্থীদের জন্য অ্যানোনিমাস চ্যাট';
+  var SHARE_TEXT = 'RU Strangers — রাজশাহী বিশ্ববিদ্যালয়ের নতুন কারও সঙ্গে পরিচিত হোন।';
   function openSheet(bg) { bg.hidden = false; void bg.offsetWidth; bg.classList.add('in'); }
   function closeSheet(bg) {
     bg.classList.remove('in');
@@ -2871,7 +2887,7 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
       setStored('ru_notify',on?'on':'off');
     });
     if(myProfile)toggle(tr('বন্ধুদের কাছে অনলাইন দেখান','Show friends when online'),!myProfile.invisible,async on=>!!await request('privacy-mode',{hidden:!on}));
-    content.append(action(tr('ব্লক তালিকা','Blocked users'),blocked),action(tr('গোপনীয়তা ও শর্তাবলি','Privacy & terms'),policy),action(tr('অ্যাপ ইনস্টল','Install app'),()=>{closePanel();$('installGo').click()}));
+    content.append(action(tr('ব্লক তালিকা','Blocked users'),blocked),action(tr('গোপনীয়তা ও শর্তাবলি','Terms & Conditions · Privacy'),policy),action(tr('অ্যাপ ইনস্টল','Install app'),()=>{closePanel();$('installGo').click()}));
     if(myProfile)content.append(action(tr('অ্যাকাউন্ট মুছুন','Delete account'),erase,'option dangerText'));
   }
   $('settings').onclick=settings;
@@ -2880,7 +2896,9 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
     action(tr('ফিরে যান','Cancel'),settings),action(tr('স্থায়ীভাবে মুছুন','Delete permanently'),async e=>{e.target.disabled=true;if(await request('delete-account',{confirm:true}))clearAccount();else e.target.disabled=false;},'option dangerText'));}
   function clearAccount(){socket.disconnect();setRt('');try{localStorage.removeItem('ru_profile');localStorage.removeItem('ru_rules');}catch{}location.reload();}
   socket.on('profile-deleted',clearAccount);
-  function policy(){dialog(tr('গোপনীয়তা ও শর্তাবলি','Privacy & terms'));
+  function policy(){dialog(tr('গোপনীয়তা ও শর্তাবলি','Terms & Conditions · Privacy'));
+    for(const el of document.querySelectorAll('#rulesSource .rule p,#extraRules'))if(el.textContent)content.append(node('p',el.textContent));
+    content.append(node('p',tr('গ্রুপের শেষ ৫০টি বার্তা নতুন সদস্যরাও দেখতে পান।','The last 50 group messages are visible to new participants.')));
     for(const k of ['privacy','terms'])if(languageValue(k))content.append(node('p',languageValue(k)));
     content.append(node('p',tr('শুধু ১৮+ শিক্ষার্থীদের জন্য। কাউকে হয়রানি করবেন না। পরিচয়, যোগাযোগের তথ্য বা লিংক দেবেন না। নিয়ম ভাঙলে অ্যাক্সেস বন্ধ হতে পারে।','For students 18+ only. No harassment, personal details, contact information or links. Violations may result in suspension.')),
       node('p',tr('এই ব্রাউজারেই আপনার ছদ্মনাম ও পছন্দ মনে রাখা হয়। ব্রাউজারের ডেটা মুছলে অ্যাকাউন্টে প্রবেশ হারাতে পারেন।','Your alias and preferences are tied to this browser. Clearing browser data may lose account access.')),
@@ -2888,6 +2906,75 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
       node('p',appConfig.db||appConfig.archive?tr('চ্যাট সংরক্ষণ চালু। সংরক্ষিত চ্যাট ও ব্যক্তিগত বার্তা অ্যাডমিন পর্যালোচনা করতে পারেন। নির্দিষ্ট মেয়াদ নেই। স্টোরেজের সীমা অনুযায়ী পুরোনো তথ্য সরানো হতে পারে।','Chat storage is on. Admins can review stored chats and DMs. There is no fixed retention period. Older data may be pruned for storage limits.'):tr('বর্তমানে স্থায়ী চ্যাট স্টোরেজ বন্ধ। রিপোর্টে চ্যাটের অংশ রাখা হতে পারে।','Persistent chat storage is currently off. Reports can contain message excerpts.')));
   }
   $('privacyLink').onclick=policy;
+  function confirmRules(next){
+    const version=ruleVersion;
+    dialog(tr('চ্যাটের আগে নিশ্চিত করুন','Before you chat'));
+    content.append(node('p',tr('বয়স ১৮+। হয়রানি, ব্যক্তিগত তথ্য ও লিংক নিষিদ্ধ। নিরাপত্তার জন্য চ্যাট পর্যালোচনা হতে পারে। গ্রুপের সাম্প্রতিক বার্তা সবাই দেখতে পাবেন।','18+ only. No harassment, personal details or links. Chats may be reviewed. Recent group messages are public to participants.')),
+      action(tr('সব শর্ত পড়ুন','Read all terms'),policy),
+      action(tr('আমার বয়স ১৮+ এবং আমি সম্মত','I’m 18+ and agree'),()=>{
+        if(version!==ruleVersion)return confirmRules(next);
+        agree.checked=true;setStored('ru_rules',version);applyAvailability();closePanel();if(next)next();
+      },'btn-primary'),action(tr('বাতিল','Cancel'),closePanel));
+  }
+  const hall=$('hall'),feed=$('hallFeed'),draft=$('hallText'),hint=$('hallHint');
+  let replyId='',activeRoom=false;
+  function hallReplyTo(m){replyId=m?.id||'';$('quoteBar').hidden=!m;$('quoteBar').textContent=m?'×  '+m.text.slice(0,55):'';}
+  $('quoteBar').onclick=()=>hallReplyTo();
+  async function roomAction(op,props={}){
+    hint.textContent='';
+    try{
+      if(socket.connected && agree.checked){
+        const res=await socket.timeout(6000).emitWithAck('campus:action',{op,version:ruleVersion,...props});
+        if(res.ok)return true;
+      }
+    }catch{}
+    hint.textContent=tr('ব্যর্থ হয়েছে। লিংক বা ব্যক্তিগত তথ্য বাদ দিয়ে একটু পরে চেষ্টা করুন।','Action failed. Avoid links or contact details and try again shortly.');return false;
+  }
+  function bubble(m){
+    const b=node('article',null,m.mine?'own':'');b.id='cm-'+m.id;
+    b.append(node('small',(m.mine?tr('আপনি','You'):m.name)+' · '+new Date(m.t).toLocaleTimeString(english?'en':'bn',{hour:'2-digit',minute:'2-digit'})));
+    if(m.quote)b.append(node('blockquote',m.quote));
+    const text=node('p',m.text);b.append(text);
+    const heart=()=>roomAction('heart',{id:m.id});
+    if(site.reactions!==false){text.ondblclick=heart;b.append(action((m.liked?'♥ ':'♡ ')+m.hearts,heart,'reaction'));}
+    b.append(action(tr('উত্তর','Reply'),()=>{hallReplyTo(m);draft.focus()},'reply'));
+    if(!m.mine)b.append(action(tr('রিপোর্ট','Report'),async()=>{
+      if(confirm(tr('মেসেজটি রিপোর্ট করবেন?','Report this message?'))&&await roomAction('report',{id:m.id}))hint.textContent=tr('রিপোর্ট পাঠানো হয়েছে','Report sent');
+    },'flag'));
+    return b;
+  }
+  function appendMessage(m){
+    if(!hall.open)return;
+    const bottom=feed.scrollHeight-feed.scrollTop-feed.clientHeight<70;
+    feed.append(bubble(m));if(feed.childElementCount>50)feed.firstChild.remove();
+    if(bottom||m.mine)feed.scrollTop=feed.scrollHeight;
+  }
+  socket.on('campus:list',items=>{if(hall.open){feed.replaceChildren(...items.map(bubble));feed.scrollTop=feed.scrollHeight;hallReplyTo();}});
+  socket.on('campus:new',appendMessage);
+  socket.on('campus:update',m=>$('cm-'+m.id)?.replaceWith(bubble(m)));
+  socket.on('campus:count',n=>$('hallCount').textContent=n+tr(' জন',' here'));
+  async function joinHall(){
+    if(!hall.open)hall.showModal();
+    $('hallTitle').textContent=tr('ক্যাম্পাস গ্রুপ চ্যাট','Campus group chat');
+    $('hallText').placeholder=tr('সবার জন্য লিখুন…','Message everyone…');
+    $('hallSend').textContent=tr('পাঠান','Send');$('hallExit').ariaLabel=tr('ফিরে যান','Back');
+    feed.dataset.empty=tr('প্রথম মেসেজটি আপনিই দিন!','Start the conversation!');
+    activeRoom=await roomAction('join',{agreed:true});draft.disabled=!activeRoom;
+  }
+  $('hallOpen').onclick=()=>agree.checked?joinHall():confirmRules(joinHall);
+  $('hallExit').onclick=()=>hall.close();
+  hall.onclose=()=>{if(socket.connected)socket.emit('campus:leave');activeRoom=false;feed.replaceChildren();hallReplyTo();draft.value='';};
+  socket.on('disconnect',()=>{activeRoom=false;if(hall.open)hint.textContent=tr('আবার সংযোগ হচ্ছে…','Reconnecting…');});
+  socket.on('connect',()=>{if(hall.open)joinHall();});
+  socket.on('banned',()=>hall.close());
+  socket.on('site',c=>{if(hall.open&&(c.maintenance||!agree.checked))hall.close();});
+  $('hallForm').onsubmit=async e=>{
+    e.preventDefault();if(!activeRoom||!draft.value.trim()||$('hallSend').disabled)return;
+    const text=draft.value;$('hallSend').disabled=true;
+    if(await roomAction('send',{text,id:replyId})){if(draft.value===text)draft.value='';hallReplyTo();}
+    $('hallSend').disabled=false;draft.focus();
+  };
+
   async function blocked(){dialog(tr('ব্লক তালিকা','Blocked users'));const host=node('div');content.append(host);const data=await request('blocked-list');if(!data)return;
     if(!appConfig.db)host.append(node('p',tr('ডেটাবেস বন্ধ থাকলে ব্লক সাময়িক।','Blocks are temporary without a database.')));
     if(!data.items.length)host.append(node('p',tr('কাউকে ব্লক করেননি','No blocked users')));
@@ -2941,9 +3028,9 @@ label('#settings','সেটিংস','Settings');label('#privacyLink','গো�
     credit.textContent=site.credit||originalCredit;
     $('socialLink').hidden=!site.facebook;if(site.facebook)$('socialLink').href=site.facebook;
     document.documentElement.style.setProperty('--blue',site.color||'');$('startBtn').style.background=site.color||'';
-    if(languageValue('description'))document.querySelector('.lead').textContent=languageValue('description');
+
     $('extraRules').textContent=languageValue('rules');$('extraRules').hidden=!$('extraRules').textContent;
-    ruleVersion=site.revision?'rules-'+site.revision:'campus-2';agree.checked=getStored('ru_rules')===ruleVersion;
+    ruleVersion='campus-v3-'+(site.revision||0);agree.checked=getStored('ru_rules')===ruleVersion;
     applyAvailability();
     ICE_POOL=languageValue('questions').split('\n').map(x=>x.trim()).filter(Boolean);if(!ICE_POOL.length)ICE_POOL=icePool();
     if(!$('iceRow').hidden)renderIceChips();

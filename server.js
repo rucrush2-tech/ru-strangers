@@ -1307,7 +1307,7 @@ function sanitizeSite(p){
   if(c.color&&!/^#[a-f0-9]{6}$/i.test(c.color))throw Error();
   if(c.logo&&!/^https:\/\//i.test(c.logo))throw Error();
   if(c.facebook&&!/^https:\/\/(?:www\.|m\.)?facebook\.com\//i.test(c.facebook))throw Error();
-  if(c.rulesbn!==controls.rulesbn||c.rulesen!==controls.rulesen)c.revision=Date.now();
+  if(['rulesbn','rulesen','termsbn','termsen','privacybn','privacyen'].some(k=>c[k]!==controls[k]))c.revision=Date.now();
   return c;
 }
 function noticeTick(){
@@ -1436,7 +1436,7 @@ function featureGuard(socket){
   if(shown&&scheduled&&!scheduled.online)socket.emit('site-notice',scheduled);
   socket.use(([event,...args],next)=>{
     const key={follow:'follow','dm-send':'dm','dm-history':'dm','dm-read':'dm',react:'reactions'}[event];
-    if((controls.maintenance&&!['stop','report','block','unfollow','delete-account'].includes(event))||controls[key]===false||(!controls.random&&event==='find')){
+    if((controls.maintenance&&!['campus:leave','stop','report','block','unfollow','delete-account'].includes(event))||controls[key]===false||(!controls.random&&event==='find')){
       const cb=args.at(-1);if(typeof cb==='function')cb({ok:false,reason:'disabled'});
       if(['find','next'].includes(event))socket.emit('paused');return;
     }next();
@@ -1999,6 +1999,12 @@ adminNs.on('connection', (socket) => {
 
   // Ban the reported user straight from a report. Works even after the room has ended,
   // because the report keeps the session and IP it captured from the live socket.
+  socket.on('campus:delete',(id,ack)=>{
+    if(typeof ack!=='function')return;
+    const r=reports.get(id);
+    if(!r?.campusId||!['owner','admin'].includes(socket.data.role))return ack({ok:false});
+    campus.remove(r.campusId,ack);
+  });
   socket.on('report-ban', (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     const rp = p && typeof p.id === 'string' ? reports.get(p.id) : null;
@@ -2098,6 +2104,17 @@ adminNs.on('connection', (socket) => {
 });
 
 /* ------------------------------ User sockets ------------------------------ */
+const campus=require('./campus')({io,config:()=>controls,store:()=>mongoDb?.collection('campus'),
+  rate:checkMsgRate,allowed:windowAllowed,clean:cleanText,inspect:inspectText,blocked:blockedSids,fail:failOps,
+  async report(m){
+    const target=[...io.sockets.sockets.values()].find(s=>s.data.sid===m.sid)||{data:{sid:m.sid,ip:''},connected:false};
+    const r=createReport({id:'Campus',b:target,startedAt:m.t,count:1,buf:[{...m,reply:null,from:'B'}]},'A','other');
+    r.campusId=m.id;r.reported.username=m.name;r.status='pending';
+    if(!target.connected)r.reported.ip='';
+    try{await persistCase(r);}catch(e){reports.delete(r.id);throw e;}
+    pushReports();
+  }
+});
 io.on('connection', (socket) => {
   const ip = getIp(socket);
   const rawSid = socket.handshake.auth && socket.handshake.auth.sid;
@@ -2153,7 +2170,7 @@ io.on('connection', (socket) => {
 
   // Reuse the profile of another open tab of the same session, otherwise load it from the database.
   featureGuard(socket);visit(socket.data.sid);
-  communityUser(socket);
+  communityUser(socket);campus.attach(socket);
   const cached = profileCache.get(socket.data.sid);
   if (cached) {
     socket.data.profile = cached;
