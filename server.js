@@ -1868,11 +1868,13 @@ adminNs.on('connection', (socket) => {
           partnerName: '',
           partnerGender: '',
           warned: warnCount.get(sid) || 0,
-          banned: banSid.has(sid)
+          banned: banSid.has(sid),
+          dmWith: ''
         };
         bySid.set(sid, cur);
       }
       cur.tabCount += 1;
+      if (s.data.dmWith && !cur.dmWith) cur.dmWith = s.data.dmWith;
       if (prof && !cur.username) { cur.username = prof.username; cur.gender = prof.gender; }
       if (r) {
         cur.status = 'chatting';
@@ -1882,6 +1884,12 @@ adminNs.on('connection', (socket) => {
         cur.partnerGender = pProf ? pProf.gender : '';
       } else if (waiting && cur.status !== 'chatting') {
         cur.status = 'waiting';
+      }
+    });
+    bySid.forEach((u) => {
+      if (u.status === 'idle' && u.dmWith) {
+        if (u.dmWith === '__support__') u.status = 'support';
+        else { u.status = 'dm'; u.partnerName = u.dmWith; }
       }
     });
     const list = Array.from(bySid.values()).sort((a, b) => {
@@ -3143,6 +3151,10 @@ io.on('connection', (socket) => {
   });
 
   /* ---- Messenger-style extras: typing indicator and message reactions (mutual-follow DMs only) ---- */
+  socket.on('dm-presence', (p) => {
+    const w = p && typeof p.with === 'string' ? p.with.trim().slice(0, 40) : '';
+    socket.data.dmWith = w === '__support__' ? w : w.toLowerCase();
+  });
   socket.on('dm-typing', async (p) => {
     try {
       const me = socket.data.profile;

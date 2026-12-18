@@ -3243,6 +3243,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     loading.textContent = uiText("লোড হচ্ছে…","Loading…");
     dmBox.appendChild(loading);
     dmView.hidden = false; syncImgBtns(); void dmView.offsetWidth; dmView.classList.add('in');
+    sendPresence();
     socket.timeout(6000).emit('dm-history', { username: username }, function (err, res) {
       if (dmWith !== username) return;
       dmBox.textContent = '';
@@ -3275,6 +3276,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     var loading = document.createElement('div'); loading.className = 'dm-empty';
     loading.textContent = uiText('লোড হচ্ছে…','Loading…'); dmBox.appendChild(loading);
     dmView.hidden = false; syncImgBtns(); void dmView.offsetWidth; dmView.classList.add('in');
+    sendPresence();
     socket.timeout(6000).emit('support-history', function (err, res) {
       if (!supportMode || dmWith !== '__support__') return;
       dmBox.textContent = '';
@@ -3290,6 +3292,11 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     });
     setTimeout(function () { dmInput.focus(); }, 350);
   }
+  function sendPresence() {
+    if (!socket.connected) return;
+    socket.emit('dm-presence', { with: dmView.hidden ? '' : (dmWith || '') });
+  }
+  socket.on('connect', function () { setTimeout(sendPresence, 400); });
   function closeDm() {
     setTimeout(function () { refreshSocial(true); }, 400);
     clearTimeout(dmTypOff); sendTyping(false); hideTyping();
@@ -3297,6 +3304,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     if (typeof curVoice !== 'undefined' && curVoice) { try { curVoice.pause(); } catch (e) {} }
     dmWith = '';
     supportMode = false;
+    sendPresence();
     $('dmUnfollow').hidden = false;
     syncImgBtns();
     dmView.classList.remove('in');
