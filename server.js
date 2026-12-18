@@ -9,9 +9,9 @@ let webPush = null;
 try { webPush = require('web-push'); } catch (e) { /* optional until dependencies are installed */ }
 
 // MongoDB is optional at runtime: if the package or the connection is missing, the random chat still works.
-let MongoClient = null;
+let MongoClient = null, ObjectId = null;
 try {
-  ({ MongoClient } = require('mongodb'));
+  ({ MongoClient, ObjectId } = require('mongodb'));
 } catch (e) {
   console.warn('[db] "mongodb" package is not installed. Run npm install. Continuing without a database.');
 }
@@ -1348,6 +1348,12 @@ async function resolveFriend(mySid, uname) {
   return { sid: f.to, username: f.toName, gender: f.toGender };
 }
 
+// What one side of a DM sees as reactions on a message: { me, them }.
+function rxView(doc, viewerSid) {
+  const mine = doc.from === viewerSid;
+  return { me: (mine ? doc.reactFrom : doc.reactTo) || '', them: (mine ? doc.reactTo : doc.reactFrom) || '' };
+}
+
 function pairKey(a, b) {
   return a < b ? a + '|' + b : b + '|' + a;
 }
@@ -2356,6 +2362,9 @@ io.on('connection', (socket) => {
   socket.data.reportTimes = [];
   socket.data.socialTimes = [];
   socket.data.dmTimes = [];
+  socket.data.voiceTimes = [];
+  socket.data.typingTimes = [];
+  socket.data.dmReactTimes = [];
   socket.data.supportTimes = [];
   socket.data.strikes = 0;
   socket.data.mutedUntil = 0;
@@ -3056,6 +3065,48 @@ io.on('connection', (socket) => {
     }
   });
 
+  /* ---- Messenger-style extras: typing indicator and message reactions (mutual-follow DMs only) ---- */
+  socket.on('dm-typing', async (p) => {
+    try {
+      const me = socket.data.profile;
+      if (!col || !me || controls.dm === false || controls.maintenance || !p) return;
+      if (!windowAllowed(socket, 'typingTimes', 10000, 8)) return;
+      const friend = await resolveFriend(socket.data.sid, p.username);
+      if (!friend || blockedSids(socket.data.sid, friend.sid)) return;
+      emitToSid(friend.sid, 'dm-typing', { with: me.username, on: !!p.on });
+    } catch (e) { /* typing is best effort */ }
+  });
+
+  const DM_REACTIONS = ['❤️', '😂', '😮', '😢', '😡', '👍'];
+  socket.on('dm-react', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      const me = socket.data.profile, mySid = socket.data.sid;
+      if (!col || !ObjectId || !me || controls.dm === false || controls.maintenance) return ack({ ok: false, reason: 'disabled' });
+      if (!p || typeof p.id !== 'string' || !/^[a-f0-9]{24}$/.test(p.id)) return ack({ ok: false, reason: 'invalid' });
+      const emoji = p.emoji === '' || p.emoji == null ? '' : p.emoji;
+      if (emoji !== '' && !DM_REACTIONS.includes(emoji)) return ack({ ok: false, reason: 'invalid' });
+      if (!windowAllowed(socket, 'dmReactTimes', 10000, 12)) return ack({ ok: false, reason: 'rate' });
+      const friend = await resolveFriend(mySid, p.username);
+      if (!friend || blockedSids(mySid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
+      const doc = await col.dms.findOne({ _id: new ObjectId(p.id), pair: pairKey(mySid, friend.sid) });
+      if (!doc) return ack({ ok: false, reason: 'invalid' });
+      const field = doc.from === mySid ? 'reactFrom' : 'reactTo';
+      if (emoji) await col.dms.updateOne({ _id: doc._id }, { $set: { [field]: emoji } });
+      else await col.dms.updateOne({ _id: doc._id }, { $unset: { [field]: '' } });
+      const upd = { ...doc };
+      if (emoji) upd[field] = emoji; else delete upd[field];
+      emitToSid(friend.sid, 'dm-react', { with: me.username, id: p.id, rx: rxView(upd, friend.sid) });
+      emitToSid(mySid, 'dm-react', { with: friend.username, id: p.id, rx: rxView(upd, mySid) }, socket);
+      if (emoji && doc.from !== mySid) {
+        pushToSid(friend.sid, { title: 'নতুন রিঅ্যাকশন', body: '@' + me.username + ' আপনার মেসেজে ' + emoji + ' দিয়েছেন', url: '/', tag: 'dm-' + mySid }).catch(() => {});
+      }
+      ack({ ok: true, rx: rxView(upd, mySid) });
+    } catch (e) {
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
   socket.on('dm-history', async (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     try {
@@ -3069,7 +3120,8 @@ io.on('connection', (socket) => {
       ack({
         ok: true,
         username: friend.username,
-        messages: docs.map((m) => ({ id: String(m._id), mine: m.from === mySid, text: m.text, image: m.image || null, voice: m.voice || null, at: m.at.getTime(), seen: !!m.seen }))
+        online: sidSockets.has(friend.sid),
+        messages: docs.map((m) => ({ id: String(m._id), mine: m.from === mySid, text: m.text, image: m.image || null, voice: m.voice || null, at: m.at.getTime(), seen: !!m.seen, rx: rxView(m, mySid) }))
       });
     } catch (e) {
       ack({ ok: false, reason: 'error' });

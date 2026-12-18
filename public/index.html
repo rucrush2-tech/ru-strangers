@@ -675,6 +675,67 @@
   #imgPrevImg{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:18px;background:#0004;margin:12px 0 4px}#imgPrev .sub{text-align:center;margin:2px 0 10px}
 
   .pushask{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:200;display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:12px 14px;border-radius:20px;background:var(--glass-card);border:1px solid var(--glass-border);box-shadow:0 14px 40px #0006;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:var(--label);transform:translateY(130%);transition:transform .4s cubic-bezier(.2,.9,.2,1);max-width:460px;margin:0 auto}.pushask.in{transform:none}.pushask div{display:grid;gap:2px;font-size:13px}.pushask div span{color:var(--label2)}.pushask button{border:0;border-radius:999px;padding:9px 16px;font:inherit;font-weight:650}.pa-ok{background:linear-gradient(130deg,var(--chat1),var(--chat2));color:#fff}.pa-no{background:none;color:var(--label2)}
+
+  /* ===== Messenger-style DMs ===== */
+  #imgSheet,#imgPrev{z-index:95}
+  .dmrec .send{transform:scale(1);opacity:1;pointer-events:auto;width:38px;height:38px;flex:none;box-shadow:0 4px 14px #0004;animation:sendPop .35s var(--spring) both}
+  @keyframes sendPop{from{transform:scale(.3);opacity:0}}
+  .dm-view{background:var(--bg)}
+  .dm-head{grid-template-columns:1fr auto;padding-bottom:9px}
+  .dm-head .l{min-width:0;gap:8px}.dm-head .title{align-items:flex-start;min-width:0}.dm-head .nm{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+  .dm-head .sub.typing{color:var(--blue)}.dm-head .sub.typing::after{content:"…";display:inline-block;animation:dotw 1.1s steps(4,end) infinite;overflow:hidden;width:0;vertical-align:bottom}@keyframes dotw{to{width:1em}}
+  .dmav,.mav{--h:210;position:relative;flex:none;display:grid;place-items:center;border-radius:50%;color:#fff;font-weight:700;background:linear-gradient(135deg,hsl(var(--h) 75% 58%),hsl(calc(var(--h) + 40) 70% 42%))}
+  .dmav{width:40px;height:40px;font-size:17px}.dmav i{position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#8e8e93;border:2.5px solid var(--bg);transition:background .3s,transform .3s;transform:scale(.9)}
+  .dmav.on i{background:#31d158;transform:scale(1);animation:onl 2.4s infinite}@keyframes onl{0%{box-shadow:0 0 0 0 #31d15866}70%,100%{box-shadow:0 0 0 7px #31d15800}}
+  .dm-msgs{padding:12px 10px 16px;gap:2px;scroll-behavior:auto}
+  #dmMsgs .row{align-items:flex-end;gap:6px;animation:rowIn .38s var(--spring) both;flex:none}
+  @keyframes rowIn{from{opacity:0;transform:translateY(14px) scale(.96)}}
+  #dmMsgs .row.g-single,#dmMsgs .row.g-first{margin-top:9px}
+  .mav{width:28px;height:28px;font-size:12.5px;align-self:flex-end;margin-bottom:2px}.mav.tiny{width:14px;height:14px;font-size:8px}
+  #dmMsgs .row.them:not(.g-last):not(.g-single) .mav{visibility:hidden}
+  #dmMsgs .wrap{max-width:76%;display:flex;flex-direction:column}
+  #dmMsgs .row.me .wrap{align-items:flex-end}#dmMsgs .row.them .wrap{align-items:flex-start}
+  #dmMsgs .bubble{animation:none;font-size:16px;padding:9px 14px;position:relative;transition:transform .15s}
+  #dmMsgs .bubble:active{transform:scale(.97)}
+  #dmMsgs .row.me .bubble{border-radius:20px;background:linear-gradient(135deg,var(--chat1),var(--chat2))}
+  #dmMsgs .row.them .bubble{border-radius:20px}
+  #dmMsgs .row.me.g-first .bubble{border-radius:20px 20px 5px 20px}#dmMsgs .row.me.g-mid .bubble{border-radius:20px 5px 5px 20px}#dmMsgs .row.me.g-last .bubble{border-radius:20px 5px 20px 20px}
+  #dmMsgs .row.them.g-first .bubble{border-radius:20px 20px 20px 5px}#dmMsgs .row.them.g-mid .bubble{border-radius:5px 20px 20px 5px}#dmMsgs .row.them.g-last .bubble{border-radius:5px 20px 20px 20px}
+  #dmMsgs .bubble.emoji{background:none!important;padding:0 2px;font-size:44px;line-height:1.15;box-shadow:none}
+  #dmMsgs .bubble.media{padding:3px}#dmMsgs .bubble.vbub{padding:8px 12px 8px 8px}
+  #dmMsgs .row.pending .bubble{opacity:.6}#dmMsgs .row.failed .bubble{background:#ff453a33!important;color:var(--label);box-shadow:inset 0 0 0 1px #ff453a88}
+  #dmMsgs .dm-time{max-height:0;opacity:0;overflow:hidden;margin:0;padding:0 8px;transition:max-height .25s,opacity .25s,margin .25s}
+  #dmMsgs .row.show-time .dm-time{max-height:20px;opacity:1;margin-top:3px}
+  .dm-sep{align-self:center;margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--label2);letter-spacing:.2px;animation:rowIn .4s both}
+  .dm-status{display:flex;align-items:center;justify-content:flex-end;gap:4px;padding:3px 4px 0;font-size:11.5px;font-weight:500;color:var(--label2);animation:rowIn .35s both}
+  .dm-status.seen{color:var(--label2)}.dm-status.fail{color:#ff453a}
+  .rx{position:absolute;bottom:-13px;display:flex;align-items:center;gap:1px;padding:2px 6px;border-radius:999px;background:var(--bg);box-shadow:0 0 0 2px var(--bg),0 2px 8px #0005;font-size:13px;line-height:1.2;animation:rxPop .45s var(--spring) both;z-index:2}
+  .rx small{font-size:10.5px;color:var(--label2);margin-left:2px}.row.me .rx{right:8px}.row.them .rx{left:8px}
+  #dmMsgs .row.has-rx{margin-bottom:12px}#dmMsgs .row.has-rx .dm-status{margin-top:12px}
+  .dm-msgs::before{content:"";flex:1 0 0}@keyframes rxPop{from{transform:scale(0)}}
+  #dmMsgs .wrap{position:relative}
+  .rxpick{position:absolute;z-index:96;display:flex;gap:2px;padding:6px 8px;border-radius:999px;background:var(--glass-card,#222);border:1px solid var(--glass-border);box-shadow:0 12px 36px #0007;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);opacity:0;transform:scale(.7) translateY(10px);transform-origin:bottom center;transition:opacity .18s,transform .28s var(--spring)}
+  .rxpick.in{opacity:1;transform:none}.rxpick button{border:0;background:none;font-size:26px;line-height:1;padding:4px 5px;border-radius:50%;transition:transform .18s var(--spring);animation:rxIn .4s var(--spring) both}
+  .rxpick button:hover,.rxpick button:active{transform:scale(1.35) translateY(-4px)}.rxpick button.cur{background:#ffffff22}@keyframes rxIn{from{transform:scale(0) translateY(14px)}}
+  .bubble.typing{display:flex;gap:4px;align-items:center;padding:13px 15px!important;border-radius:20px!important}
+  .bubble.typing i{width:8px;height:8px;border-radius:50%;background:var(--label2);animation:tdot 1.2s infinite ease-in-out}.bubble.typing i:nth-child(2){animation-delay:.18s}.bubble.typing i:nth-child(3){animation-delay:.36s}
+  @keyframes tdot{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-5px);opacity:1}}
+  .dm-jump{position:absolute;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:5;width:40px;height:40px;border:0;border-radius:50%;display:grid;place-items:center;color:var(--label);background:var(--glass-card);border:1px solid var(--glass-border);box-shadow:0 6px 20px #0005;opacity:0;transform:scale(.5) translateY(10px);pointer-events:none;transition:opacity .2s,transform .3s var(--spring)}
+  .dm-jump.in{opacity:1;transform:none;pointer-events:auto}.dm-jump svg{width:20px;height:20px}.dm-jump[data-n]:not([data-n="0"])::after{content:attr(data-n);position:absolute;top:-6px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+  /* composer */
+  .dm-bot{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  #dmForm{padding:3px 4px 3px 4px;border-radius:26px;min-height:46px;gap:2px}
+  #dmForm .imgbtn{margin:0;background:none;box-shadow:none;color:var(--chat1);width:38px;height:38px;transition:width .25s var(--ease-ios),opacity .2s,transform .15s;overflow:hidden}
+  #dmForm .imgbtn svg{width:24px;height:24px}#dmForm .micbtn{color:#f43f5e}
+  #dmForm.has-text .imgbtn{width:0;opacity:0;pointer-events:none;padding:0}
+  #dmForm input{padding-left:6px}
+  #dmForm .send{width:38px;height:38px;transition:transform .3s var(--spring),opacity .2s}
+  .dmrec{min-height:46px;padding:4px 5px}.dmrec b{color:var(--label)}.dmrec.live .recwave u{animation:none;transition:height .08s}
+  /* voice bubbles */
+  .vmsg{min-width:min(60vw,230px);gap:9px}.vmsg .vwave{flex:1;display:flex;align-items:center;gap:2px;height:30px}
+  .vmsg .vwave u{flex:1;min-width:2px;border-radius:2px;background:currentColor;opacity:.35;transition:opacity .12s}.vmsg .vwave u.on{opacity:1}
+  .vmsg.playing .vp{animation:vpp 1.4s infinite}@keyframes vpp{50%{transform:scale(1.08)}}
+  #dmMsgs .row.me .vmsg .vp svg{fill:var(--chat2)}#dmMsgs .row.me .vmsg .vp{background:#fff}#dmMsgs .row.them .vmsg .vp{background:var(--chat1)}#dmMsgs .row.them .vmsg .vp svg{fill:#fff}
   .micbtn{background:linear-gradient(135deg,#f43f5e,#f59e0b);box-shadow:0 4px 12px #f43f5e55;margin-left:0}
   .dmrec{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 8px;border-radius:999px;background:var(--glass-card);border:1px solid var(--glass-border)}.dmrec[hidden]{display:none}
   .recx{width:34px;height:34px;border:0;border-radius:50%;display:grid;place-items:center;background:#ff453a22;color:#ff453a}.recx svg{width:19px;height:19px}
@@ -981,16 +1042,18 @@
         <button id="dmBack" class="icon-btn" type="button" aria-label="Back">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
         </button>
-      </div>
-      <div class="title">
-        <span id="dmTitle" class="nm">@friend</span>
-        <span id="dmSub" class="sub"></span>
+        <span id="dmAv" class="dmav"><b id="dmAvT">?</b><i></i></span>
+        <div class="title">
+          <span id="dmTitle" class="nm">@friend</span>
+          <span id="dmSub" class="sub"></span>
+        </div>
       </div>
       <div class="r">
         <button id="dmUnfollow" class="funf" type="button">Unfollow</button>
       </div>
     </header>
     <div id="dmMsgs" class="dm-msgs" aria-live="polite"></div>
+    <button id="dmJump" class="dm-jump" type="button" aria-label="Latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="dm-bot glass">
       <form id="dmForm" class="pill" autocomplete="off">
         <button id="dmImgBtn" class="imgbtn" type="button" aria-label="Photo" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.7"/><path d="M4.5 17l4.6-4.6a1.6 1.6 0 012.2 0L15 16l1.6-1.6a1.6 1.6 0 012.2 0l1.7 1.7"/></svg></button>
@@ -2753,55 +2816,214 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   var dmWith = '', supportMode = false, dmSeenEl = null, dmLastMineWrap = null, dmUnfArmed = false, dmUnfT = null;
   var dmView = $('dmView'), dmBox = $('dmMsgs'), dmInput = $('dmInput'), dmForm = $('dmForm');
 
+  /* ---------- Messenger-style DM thread ---------- */
+  var dmG = { prevRow: null, prevMine: null, prevAt: 0, lastDay: '' }, dmBulk = false, dmOnline = false, dmTypT = null, dmTypSent = 0, dmTypOff = null, dmUnreadJump = 0;
+  function dmResetGroup() { dmG = { prevRow: null, prevMine: null, prevAt: 0, lastDay: '' }; dmUnreadJump = 0; var j = $('dmJump'); if (j) j.classList.remove('in'); }
+  function dmHue(name) { var h = 0, n = String(name || '?'); for (var i = 0; i < n.length; i++) h = (h * 31 + n.charCodeAt(i)) % 360; return h; }
+  function dmAvatarEl(name, cls) {
+    var a = document.createElement('span'); a.className = cls || 'mav';
+    a.style.setProperty('--h', dmHue(name));
+    a.textContent = String(name || '?').replace(/^@/, '').charAt(0).toUpperCase() || '?';
+    return a;
+  }
+  function dmPeerName() { return supportMode ? 'Admin' : dmWith; }
   function setDmStatus(online) {
+    dmOnline = !!online;
     var s = $('dmSub');
+    s.classList.remove('typing');
     s.textContent = online ? uiText("অনলাইন","Online") : uiText("অফলাইন","Offline");
     s.classList.toggle('on', !!online);
+    $('dmAv').classList.toggle('on', !!online);
+  }
+  function setDmHeaderAvatar(name) {
+    var av = $('dmAv'); av.style.setProperty('--h', dmHue(name));
+    $('dmAvT').textContent = String(name || '?').replace(/^@/, '').charAt(0).toUpperCase() || '?';
   }
   function fmtDmTime(ts) {
     try { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
   }
+  function dmDayLabel(ts) {
+    var d = new Date(ts), now = new Date(), y = new Date(now.getTime() - 864e5);
+    if (d.toDateString() === now.toDateString()) return uiText('আজ', 'Today');
+    if (d.toDateString() === y.toDateString()) return uiText('গতকাল', 'Yesterday');
+    try { return d.toLocaleDateString(english ? 'en' : 'bn', { day: 'numeric', month: 'short', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' }); } catch (e) { return d.toDateString(); }
+  }
+  function dmSep(text) { var s = document.createElement('div'); s.className = 'dm-sep'; s.textContent = text; return s; }
+  function dmPlace(node) { var t = $('dmTyping'); dmBox.insertBefore(node, t && t.parentNode === dmBox ? t : null); }
+  function dmNearBottom() { return dmBox.scrollHeight - dmBox.scrollTop - dmBox.clientHeight < 140; }
+  function dmScrollBottom(smooth) {
+    if (smooth && dmBox.scrollTo) dmBox.scrollTo({ top: dmBox.scrollHeight, behavior: 'smooth' }); else dmBox.scrollTop = dmBox.scrollHeight;
+    dmUnreadJump = 0; $('dmJump').classList.remove('in');
+  }
   function renderDmSeen(show) {
     if (dmSeenEl) { dmSeenEl.remove(); dmSeenEl = null; }
-    if (!show || !dmLastMineWrap) return;
+    if (!dmLastMineWrap) return;
     dmSeenEl = document.createElement('div');
-    dmSeenEl.className = 'seen';
-    dmSeenEl.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12.5l4 4 8-9"/><path d="M11 16.5l1.5 1.5 9-10.5"/></svg>';
-    dmSeenEl.appendChild(document.createTextNode(uiText("দেখেছেন","Seen")));
+    dmSeenEl.className = 'dm-status' + (show ? ' seen' : '');
+    if (show && !supportMode) {
+      dmSeenEl.appendChild(dmAvatarEl(dmPeerName(), 'mav tiny'));
+      dmSeenEl.appendChild(document.createTextNode(uiText("দেখেছেন", "Seen")));
+    } else if (show) {
+      dmSeenEl.appendChild(document.createTextNode('✓✓ ' + uiText("দেখেছেন", "Seen")));
+    } else {
+      dmSeenEl.appendChild(document.createTextNode('✓ ' + uiText("পাঠানো হয়েছে", "Sent")));
+    }
     dmLastMineWrap.appendChild(dmSeenEl);
+  }
+  var EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\u200d|\ufe0f|\s){1,6}$/u;
+  function setRx(row, rx) {
+    var old = row.querySelector('.rx'); if (old) old.remove();
+    var list = []; if (rx && rx.them) list.push(rx.them); if (rx && rx.me && rx.me !== (rx && rx.them)) list.push(rx.me);
+    row._rx = { me: (rx && rx.me) || '', them: (rx && rx.them) || '' };
+    row.classList.toggle('has-rx', list.length > 0);
+    if (!list.length) return;
+    var c = document.createElement('div'); c.className = 'rx';
+    list.forEach(function (e) { var s = document.createElement('span'); s.textContent = e; c.appendChild(s); });
+    if (rx.me && rx.them && rx.me === rx.them) { var n = document.createElement('small'); n.textContent = '2'; c.appendChild(n); }
+    row.querySelector('.bubble').appendChild(c);
   }
   function appendDmMsg(m) {
     var emp = dmBox.querySelector('.dm-empty');
     if (emp) emp.remove();
+    var at = Number(m.at) || Date.now(), mine = !!m.mine;
+    var near = dmNearBottom();
+    var typ = $('dmTyping');
+    if (!mine && typ && typ.parentNode === dmBox) { typ.remove(); $('dmSub').classList.remove('typing'); setDmStatus(true); }
+    var day = new Date(at).toDateString(), broke = false;
+    if (day !== dmG.lastDay) { dmPlace(dmSep(dmDayLabel(at))); dmG.lastDay = day; broke = true; }
+    else if (dmG.prevAt && at - dmG.prevAt > 20 * 60 * 1000) { dmPlace(dmSep(fmtDmTime(at))); broke = true; }
+    var grouped = !broke && dmG.prevRow && dmG.prevMine === mine && at - dmG.prevAt < 3 * 60 * 1000;
     var row = document.createElement('div');
-    row.className = 'row ' + (m.mine ? 'me' : 'them');
+    row.className = 'row ' + (mine ? 'me' : 'them') + (m.pending ? ' pending' : '');
+    if (m.id) row.dataset.id = String(m.id);
+    if (grouped) {
+      var pc = dmG.prevRow.classList;
+      if (pc.contains('g-single')) { pc.remove('g-single'); pc.add('g-first'); } else if (pc.contains('g-last')) { pc.remove('g-last'); pc.add('g-mid'); }
+      row.classList.add('g-last');
+    } else row.classList.add('g-single');
+    if (!mine) row.appendChild(dmAvatarEl(dmPeerName(), 'mav'));
     var wrap = document.createElement('div');
     wrap.className = 'wrap';
     var b = document.createElement('div');
-    b.className = 'bubble tail';
-    if (okImg(m.image)) { b.classList.add('media'); b.appendChild(imageNode(m.image, !!m.mine)); }
-    if (okVoice(m.voice)) { b.appendChild(voiceNode(m.voice)); }
-    if (m.text || (!okImg(m.image) && !okVoice(m.voice))) { var dt = document.createElement('div'); dt.textContent = String(m.text || ''); b.appendChild(dt); }
+    b.className = 'bubble';
+    if (okImg(m.image)) { b.classList.add('media'); b.appendChild(imageNode(m.image, mine)); }
+    if (okVoice(m.voice)) { b.classList.add('vbub'); b.appendChild(voiceNode(m.voice)); }
+    if (m.text || (!okImg(m.image) && !okVoice(m.voice))) {
+      var dt = document.createElement('div'); dt.className = 'btxt'; dt.textContent = String(m.text || ''); b.appendChild(dt);
+      if (EMOJI_ONLY.test(String(m.text || ''))) b.classList.add('emoji');
+    }
     var tm = document.createElement('div');
     tm.className = 'dm-time';
-    tm.textContent = fmtDmTime(m.at);
+    tm.textContent = fmtDmTime(at);
     wrap.appendChild(b);
     wrap.appendChild(tm);
     row.appendChild(wrap);
-    dmBox.appendChild(row);
-    if (m.mine) {
-      dmLastMineWrap = wrap;
-      if (m.seen) renderDmSeen(true);
-      else renderDmSeen(false);
+    if (m.rx) setRx(row, m.rx);
+    dmPlace(row);
+    dmG.prevRow = row; dmG.prevMine = mine; dmG.prevAt = at;
+    if (mine && !m.pending) { dmLastMineWrap = wrap; renderDmSeen(!!m.seen); }
+    else if (mine) { dmLastMineWrap = wrap; if (dmSeenEl) { dmSeenEl.remove(); dmSeenEl = null; } }
+    if (!dmBulk) {
+      if (near || mine) dmScrollBottom(true);
+      else { dmUnreadJump++; $('dmJump').dataset.n = dmUnreadJump; $('dmJump').classList.add('in'); }
     }
-    dmBox.scrollTop = dmBox.scrollHeight;
+    return row;
+  }
+  // tap a message to show its time; long-press or double-tap to react
+  (function () {
+    var holdT = null, sx = 0, sy = 0, held = false, lastTap = 0;
+    function rowOf(t) { return t && t.closest ? t.closest('#dmMsgs .row') : null; }
+    function closePick() { var p = $('dmPick'); if (p) { p.classList.remove('in'); setTimeout(function () { p.remove(); }, 200); } }
+    function openPick(row) {
+      if (supportMode || !row.dataset.id || row.classList.contains('pending')) return;
+      closePick();
+      var bub = row.querySelector('.bubble'), br = bub.getBoundingClientRect(), vr = dmView.getBoundingClientRect();
+      var p = document.createElement('div'); p.id = 'dmPick'; p.className = 'rxpick';
+      var cur = row._rx ? row._rx.me : '';
+      ['❤️', '😂', '😮', '😢', '😡', '👍'].forEach(function (e, i) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.style.animationDelay = (i * 35) + 'ms';
+        if (e === cur) b.className = 'cur';
+        b.onclick = function (ev) { ev.stopPropagation(); closePick(); sendReact(row, e === cur ? '' : e); };
+        p.appendChild(b);
+      });
+      dmView.appendChild(p);
+      var pw = p.offsetWidth, left = row.classList.contains('me') ? br.right - vr.left - pw : br.left - vr.left;
+      left = Math.max(8, Math.min(left, vr.width - pw - 8));
+      var top = br.top - vr.top - 54; if (top < 70) top = br.bottom - vr.top + 8;
+      p.style.left = left + 'px'; p.style.top = top + 'px';
+      void p.offsetWidth; p.classList.add('in');
+      if (navigator.vibrate) navigator.vibrate(15);
+    }
+    function sendReact(row, emoji) {
+      var prev = row._rx || { me: '', them: '' }, target = dmWith;
+      setRx(row, { me: emoji, them: prev.them });
+      socket.timeout(6000).emit('dm-react', { id: row.dataset.id, username: target, emoji: emoji }, function (err, res) {
+        if (err || !res || !res.ok) { setRx(row, prev); toast(uiText('রিঅ্যাকশন দেওয়া যায়নি', 'Could not react')); }
+      });
+    }
+    dmBox.addEventListener('pointerdown', function (e) {
+      var row = rowOf(e.target); if (!row || !e.target.closest('.bubble')) return;
+      sx = e.clientX; sy = e.clientY; held = false;
+      clearTimeout(holdT);
+      holdT = setTimeout(function () { held = true; openPick(row); }, 420);
+    });
+    function cancel() { clearTimeout(holdT); }
+    dmBox.addEventListener('pointermove', function (e) { if (Math.abs(e.clientX - sx) > 8 || Math.abs(e.clientY - sy) > 8) cancel(); });
+    dmBox.addEventListener('pointerup', cancel); dmBox.addEventListener('pointercancel', cancel); dmBox.addEventListener('scroll', cancel, { passive: true });
+    dmBox.addEventListener('contextmenu', function (e) { if (e.target.closest && e.target.closest('.bubble')) e.preventDefault(); });
+    dmBox.addEventListener('click', function (e) {
+      if (held) { held = false; return; }
+      var row = rowOf(e.target);
+      if (row && row.classList.contains('failed')) { row.remove(); return; }
+      if (!row || e.target.closest('.imgmsg') || e.target.closest('.vmsg') || !e.target.closest('.bubble')) { closePick(); return; }
+      var now = Date.now();
+      if (now - lastTap < 320) { lastTap = 0; openPick(row); return; }
+      lastTap = now;
+      row.classList.toggle('show-time');
+    });
+    document.addEventListener('pointerdown', function (e) { if (!e.target.closest || !e.target.closest('#dmPick')) closePick(); });
+    socket.on('dm-react', function (d) {
+      if (!d || d.with !== dmWith || dmView.hidden || !d.id) return;
+      var row = dmBox.querySelector('.row[data-id="' + String(d.id).replace(/[^a-f0-9]/g, '') + '"]');
+      if (row) setRx(row, d.rx);
+      if (d.rx && d.rx.them && !document.hidden) beep('msg');
+    });
+  })();
+  $('dmJump').onclick = function () { dmScrollBottom(true); };
+  dmBox.addEventListener('scroll', function () { if (dmNearBottom()) { dmUnreadJump = 0; $('dmJump').classList.remove('in'); } else if (dmBox.scrollHeight - dmBox.scrollTop - dmBox.clientHeight > 320) $('dmJump').classList.add('in'); }, { passive: true });
+  // typing indicator
+  function showTyping() {
+    var t = $('dmTyping');
+    if (!t) {
+      t = document.createElement('div'); t.id = 'dmTyping'; t.className = 'row them g-single typing-row';
+      t.appendChild(dmAvatarEl(dmPeerName(), 'mav'));
+      var w = document.createElement('div'); w.className = 'wrap'; var b = document.createElement('div'); b.className = 'bubble typing'; b.innerHTML = '<i></i><i></i><i></i>'; w.appendChild(b); t.appendChild(w);
+    }
+    var near = dmNearBottom();
+    if (t.parentNode !== dmBox) dmBox.appendChild(t);
+    var s = $('dmSub'); s.classList.add('typing'); s.classList.remove('on'); s.textContent = uiText('লিখছেন', 'typing');
+    if (near) dmScrollBottom(true);
+    clearTimeout(dmTypT); dmTypT = setTimeout(hideTyping, 5000);
+  }
+  function hideTyping() {
+    clearTimeout(dmTypT);
+    var t = $('dmTyping'); if (t) t.remove();
+    if ($('dmSub').classList.contains('typing')) setDmStatus(dmOnline);
+  }
+  socket.on('dm-typing', function (d) {
+    if (!d || d.with !== dmWith || dmView.hidden || supportMode) return;
+    if (d.on) showTyping(); else hideTyping();
+  });
+  function sendTyping(on) {
+    if (!dmWith || supportMode || !socket.connected) return;
+    socket.emit('dm-typing', { username: dmWith, on: !!on });
   }
   function addDmSys(text) {
     var d = document.createElement('div');
     d.className = 'sys';
     d.textContent = text;
-    dmBox.appendChild(d);
-    dmBox.scrollTop = dmBox.scrollHeight;
+    dmPlace(d);
+    dmScrollBottom(true);
   }
 
   function openDm(username, online) {
@@ -2809,10 +3031,11 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     supportMode = false;
     dmWith = username;
     syncImgBtns();
-    dmLastMineWrap = null; dmSeenEl = null;
+    dmLastMineWrap = null; dmSeenEl = null; dmResetGroup(); hideTyping();
     dmUnfArmed = false; clearTimeout(dmUnfT);
     $('dmUnfollow').hidden = false; $('dmUnfollow').classList.remove('armed'); $('dmUnfollow').textContent = uiText("আনফলো","Unfollow");
     $('dmTitle').textContent = '@' + username;
+    setDmHeaderAvatar(username);
     setDmStatus(!!online);
     dmBox.textContent = '';
     var loading = document.createElement('div');
@@ -2828,13 +3051,14 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
         return;
       }
       var list = res.messages || [];
+      if (typeof res.online === 'boolean') setDmStatus(res.online);
       if (!list.length) {
         var emp = document.createElement('div');
         emp.className = 'dm-empty';
         emp.textContent = '@' + username + uiText(" এর সাথে এখনো কোনো মেসেজ নেই। হ্যালো বলুন!"," — no messages yet. Say hello!");
         dmBox.appendChild(emp);
       } else {
-        list.forEach(appendDmMsg);
+        dmBulk = true; list.forEach(function (m) { appendDmMsg(m); }); dmBulk = false; dmScrollBottom(false);
       }
       socket.emit('dm-read', { username: username }, function () { refreshSocial(true); });
     });
@@ -2843,7 +3067,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   function openSupportDm() {
     if (!appConfig.db) { toast(uiText("অ্যাডমিন ইনবক্স এখন বন্ধ আছে","Admin inbox is unavailable")); return; }
     supportMode = true; dmWith = '__support__';
-    dmLastMineWrap = null; dmSeenEl = null;
+    dmLastMineWrap = null; dmSeenEl = null; dmResetGroup(); hideTyping(); setDmHeaderAvatar('Admin'); $('dmAv').classList.remove('on');
     $('dmUnfollow').hidden = true; $('dmTitle').textContent = 'RU Strangers · Admin';
     $('dmSub').textContent = uiText('সাহায্য ও রিপোর্টের উত্তর','Support and report replies');
     $('dmSub').classList.remove('on');
@@ -2860,13 +3084,14 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
         var empty = document.createElement('div'); empty.className = 'dm-empty';
         empty.textContent = uiText('অ্যাডমিনকে মেসেজ করুন—রিপোর্টের উত্তরও এখানে পাবেন।','Message admin here; replies to your reports will also appear here.');
         dmBox.appendChild(empty);
-      } else list.forEach(appendDmMsg);
+      } else { dmBulk = true; list.forEach(function (m) { appendDmMsg(m); }); dmBulk = false; dmScrollBottom(false); }
       refreshSocial(true);
       refreshSupportUnread();
     });
     setTimeout(function () { dmInput.focus(); }, 350);
   }
   function closeDm() {
+    clearTimeout(dmTypOff); sendTyping(false); hideTyping();
     if (typeof recCleanup === 'function') recCleanup();
     if (typeof curVoice !== 'undefined' && curVoice) { try { curVoice.pause(); } catch (e) {} }
     dmWith = '';
@@ -2900,6 +3125,10 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
 
   dmInput.addEventListener('input', function () {
     dmForm.classList.toggle('has-text', dmInput.value.trim().length > 0);
+    if (!dmWith || supportMode) return;
+    if (!dmInput.value.trim()) { clearTimeout(dmTypOff); if (dmTypSent) { dmTypSent = 0; sendTyping(false); } return; }
+    if (Date.now() - dmTypSent > 2500) { dmTypSent = Date.now(); sendTyping(true); }
+    clearTimeout(dmTypOff); dmTypOff = setTimeout(function () { dmTypSent = 0; sendTyping(false); }, 3500);
   });
   dmForm.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -2913,6 +3142,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     dmInput.value = '';
     dmForm.classList.remove('has-text');
     var target = dmWith;
+    clearTimeout(dmTypOff); if (dmTypSent) { dmTypSent = 0; sendTyping(false); }
     if (supportMode) {
       socket.timeout(6000).emit('support-send', { text: f.text }, function (err, res) {
         if (err || !res || !res.ok) { addDmSys(uiText('মেসেজ পাঠানো যায়নি।','Could not send message.')); return; }
@@ -2921,15 +3151,25 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       dmInput.focus();
       return;
     }
+    var pend = appendDmMsg({ mine: true, text: f.text, at: Date.now(), pending: true });
+    function dmFail(msg) {
+      pend.classList.remove('pending'); pend.classList.add('failed');
+      var st = document.createElement('div'); st.className = 'dm-status fail'; st.textContent = '⚠ ' + uiText('পাঠানো যায়নি · ট্যাপ করে সরান', 'Not sent · tap to remove');
+      pend.querySelector('.wrap').appendChild(st);
+      if (msg) addDmSys(msg);
+    }
     socket.timeout(6000).emit('dm-send', { username: target, text: f.text }, function (err, res) {
-      if (err || !res) { addDmSys(uiText("মেসেজ পাঠানো যায়নি।","Could not send message.")); return; }
+      if (err || !res) { dmFail(uiText("মেসেজ পাঠানো যায়নি।","Could not send message.")); return; }
       if (!res.ok) {
         var dmErr = { not_friends: uiText("আপনারা এখন আর মিউচুয়াল ফ্রেন্ড নন।","You are no longer friends."), muted: REASONS.muted, rate: REASONS.rate, too_long: REASONS.too_long };
-        addDmSys(dmErr[res.reason] || REASONS.invalid);
+        dmFail(dmErr[res.reason] || REASONS.invalid);
         return;
       }
       if (dmWith === target) {
-        appendDmMsg({ id: res.id, mine: true, text: res.text, at: res.at, seen: false });
+        pend.classList.remove('pending'); pend.dataset.id = String(res.id);
+        var bt = pend.querySelector('.btxt'); if (bt && typeof res.text === 'string') bt.textContent = res.text;
+        var tmEl = pend.querySelector('.dm-time'); if (tmEl && res.at) tmEl.textContent = fmtDmTime(res.at);
+        dmLastMineWrap = pend.querySelector('.wrap'); renderDmSeen(false);
         if (res.warn === 'privacy') addDmSys(uiText("⚠️ এই ধরনের ব্যক্তিগত তথ্য শেয়ার করা থেকে বিরত থাকুন। আপনার ID ban হতে পারে।","Please do not share personal information like this. Your ID may be banned."));
         else if (res.warn === 'privacy_muted') addDmSys(uiText("⛔ এই ধরনের ব্যক্তিগত তথ্য শেয়ার করা থেকে বিরত থাকুন। আপনার ID ban হতে পারে; বারবার চেষ্টা করায় ৩০ সেকেন্ড মেসেজ বন্ধ।","Do not share personal information. Your ID may be banned; messaging is paused for 30 seconds."));
         if (res.warn === 'link') addDmSys(uiText("⚠️ লিংক, ফোন নম্বর বা ইমেইল পাঠানো নিষেধ — তাই সরিয়ে দেওয়া হয়েছে।","Links, numbers and emails are not allowed and were removed."));
@@ -3208,26 +3448,29 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   function voiceNode(v){
     const b=document.createElement('button');b.type='button';b.className='vmsg';b.setAttribute('aria-label',tr('ভয়েস মেসেজ','Voice message'));
     const PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
-    b.innerHTML='<span class="vp">'+PLAY+'</span><span class="vbar"><i></i></span><small>'+fmtDur(v.dur)+'</small>';
-    const vp=b.querySelector('.vp'),bar=b.querySelector('i'),tm=b.querySelector('small');let au=null;
-    const reset=()=>{vp.innerHTML=PLAY;bar.style.width='0';tm.textContent=fmtDur(v.dur);};
+    const N=30;let seed=0;const key=String(v.publicId||v.url);for(let i=0;i<key.length;i++)seed=(seed*31+key.charCodeAt(i))>>>0;
+    let bars='';for(let i=0;i<N;i++){seed=(seed*1103515245+12345)>>>0;const h=22+Math.round(((seed>>>8)%100)/100*68)*(0.55+0.45*Math.sin(i/N*Math.PI));bars+='<u style="height:'+Math.max(14,Math.round(h))+'%"></u>';}
+    b.innerHTML='<span class="vp">'+PLAY+'</span><span class="vwave">'+bars+'</span><small>'+fmtDur(v.dur)+'</small>';
+    const vp=b.querySelector('.vp'),us=[...b.querySelectorAll('u')],tm=b.querySelector('small');let au=null;
+    const paint=p=>{const n=Math.round(p*N);us.forEach((u,i)=>u.classList.toggle('on',i<n));};
+    const reset=()=>{vp.innerHTML=PLAY;paint(0);tm.textContent=fmtDur(v.dur);b.classList.remove('playing');};
     b.addEventListener('click',()=>{
-      if(au&&!au.paused){au.pause();vp.innerHTML=PLAY;return;}
+      if(au&&!au.paused){au.pause();vp.innerHTML=PLAY;b.classList.remove('playing');return;}
       if(curVoice&&curVoice!==au){curVoice.pause();}
       if(!au){
         au=new Audio();au.preload='auto';au.src=v.url;
-        au.addEventListener('timeupdate',()=>{const d=au.duration&&isFinite(au.duration)?au.duration:v.dur||1;bar.style.width=Math.min(100,au.currentTime/d*100)+'%';tm.textContent=fmtDur(au.currentTime);});
-        au.addEventListener('ended',reset);au.addEventListener('pause',()=>{if(au.ended||au.currentTime===0)return;vp.innerHTML=PLAY;});
-        au.addEventListener('error',()=>{vp.innerHTML=PLAY;toast(tr('ভয়েস চালানো যায়নি','Could not play this voice message'));au=null;});
+        au.addEventListener('timeupdate',()=>{const d=au.duration&&isFinite(au.duration)?au.duration:v.dur||1;paint(Math.min(1,au.currentTime/d));tm.textContent=fmtDur(au.currentTime);});
+        au.addEventListener('ended',reset);au.addEventListener('pause',()=>{if(au.ended||au.currentTime===0)return;vp.innerHTML=PLAY;b.classList.remove('playing');});
+        au.addEventListener('error',()=>{reset();toast(tr('ভয়েস চালানো যায়নি','Could not play this voice message'));au=null;});
       }
-      curVoice=au;vp.innerHTML=PAUSE;au.play().catch(()=>{vp.innerHTML=PLAY;});
+      curVoice=au;vp.innerHTML=PAUSE;b.classList.add('playing');au.play().catch(()=>reset());
     });
     return b;
   }
   let rec=null;
   const REC_TYPES=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'];
   function recCleanup(){
-    if(!rec)return;clearInterval(rec.tick);clearTimeout(rec.cap);
+    if(!rec)return;clearInterval(rec.tick);clearTimeout(rec.cap);cancelAnimationFrame(rec.raf);try{rec.ac&&rec.ac.close();}catch{}$('dmRec').classList.remove('live');
     try{if(rec.mr.state!=='inactive')rec.mr.stop();}catch{}
     rec.stream.getTracks().forEach(t=>t.stop());rec=null;
     $('dmRec').hidden=true;document.querySelector('.dm-bot').classList.remove('recording');
@@ -3243,6 +3486,11 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     const chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
     rec={mr,stream,chunks,peer:dmWith,t0:Date.now(),type:mr.mimeType||type||'audio/webm'};
     mr.start(250);
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext,ac=new AC(),an=ac.createAnalyser();an.fftSize=64;ac.createMediaStreamSource(stream).connect(an);
+      const data=new Uint8Array(an.frequencyBinCount),us=[...document.querySelectorAll('#dmRec .recwave u')];rec.ac=ac;$('dmRec').classList.add('live');
+      const loop=()=>{if(!rec||rec.ac!==ac)return;an.getByteFrequencyData(data);us.forEach((u,i)=>{u.style.height=Math.max(6,Math.min(26,data[i*2+1]/255*30))+'px';});rec.raf=requestAnimationFrame(loop);};loop();
+    }catch{}
     $('dmRec').hidden=false;document.querySelector('.dm-bot').classList.add('recording');$('dmRecT').textContent='0:00';
     rec.tick=setInterval(()=>{$('dmRecT').textContent=fmtDur((Date.now()-rec.t0)/1000);},250);
     rec.cap=setTimeout(()=>recFinish(),60000);
@@ -3251,7 +3499,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     const r=rec;if(!r)return;
     const dur=(Date.now()-r.t0)/1000;
     const done=new Promise(ok=>{r.mr.onstop=ok;});
-    clearInterval(r.tick);clearTimeout(r.cap);
+    clearInterval(r.tick);clearTimeout(r.cap);cancelAnimationFrame(r.raf);try{r.ac&&r.ac.close();}catch{}$('dmRec').classList.remove('live');
     try{if(r.mr.state!=='inactive')r.mr.stop();}catch{}
     await done;r.stream.getTracks().forEach(t=>t.stop());rec=null;
     $('dmRec').hidden=true;document.querySelector('.dm-bot').classList.remove('recording');
