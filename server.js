@@ -561,7 +561,7 @@ async function pushToSid(sid, payload) {
   const subs = await col.pushSubscriptions.find({ sid }).toArray();
   await Promise.all(subs.map(async row => {
     try {
-      await webPush.sendNotification(row.subscription, JSON.stringify(payload), { TTL: 60, urgency: 'normal' });
+      await webPush.sendNotification(row.subscription, JSON.stringify(payload), { TTL: 24 * 60 * 60, urgency: 'high' });
     } catch (e) {
       if (e && (e.statusCode === 404 || e.statusCode === 410)) {
         await col.pushSubscriptions.deleteOne({ endpoint: row.endpoint }).catch(() => {});

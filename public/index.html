@@ -674,6 +674,7 @@
   .imgopts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.filein{position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none}.imgopts button,.imgopts label{cursor:pointer;-webkit-tap-highlight-color:transparent;display:grid;justify-items:center;gap:3px;padding:20px 8px;border:1px solid var(--glass-border);border-radius:20px;background:var(--glass-card);color:var(--label);font:inherit}.imgopts .ic{font-size:34px}.imgopts b{font-size:16px}.imgopts small{color:var(--label2)}.imgopts button:active,.imgopts label:active{transform:scale(.96)}
   #imgPrevImg{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:18px;background:#0004;margin:12px 0 4px}#imgPrev .sub{text-align:center;margin:2px 0 10px}
 
+  .pushask{position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:200;display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:12px 14px;border-radius:20px;background:var(--glass-card);border:1px solid var(--glass-border);box-shadow:0 14px 40px #0006;backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);color:var(--label);transform:translateY(130%);transition:transform .4s cubic-bezier(.2,.9,.2,1);max-width:460px;margin:0 auto}.pushask.in{transform:none}.pushask div{display:grid;gap:2px;font-size:13px}.pushask div span{color:var(--label2)}.pushask button{border:0;border-radius:999px;padding:9px 16px;font:inherit;font-weight:650}.pa-ok{background:linear-gradient(130deg,var(--chat1),var(--chat2));color:#fff}.pa-no{background:none;color:var(--label2)}
   .micbtn{background:linear-gradient(135deg,#f43f5e,#f59e0b);box-shadow:0 4px 12px #f43f5e55;margin-left:0}
   .dmrec{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 8px;border-radius:999px;background:var(--glass-card);border:1px solid var(--glass-border)}.dmrec[hidden]{display:none}
   .recx{width:34px;height:34px;border:0;border-radius:50%;display:grid;place-items:center;background:#ff453a22;color:#ff453a}.recx svg{width:19px;height:19px}
@@ -2646,6 +2647,35 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     }
   });
 
+  // Ask for notification permission as soon as someone opens the site. A small card first, because
+  // iOS/Safari only show the browser prompt after a tap, and a dismissed card is not shown again for 3 days.
+  var pushAsked = false;
+  function maybeAskPush() {
+    if (pushAsked || !appConfig.pushKey || !('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (Notification.permission !== 'default') return;
+    var last = Number(getStored('ru_push_ask') || 0);
+    if (last && Date.now() - last < 3 * 24 * 3600 * 1000) return;
+    pushAsked = true;
+    var card = document.createElement('div');
+    card.className = 'pushask';
+    card.setAttribute('role', 'dialog');
+    var t = document.createElement('div');
+    t.innerHTML = '<b>🔔 ' + uiText('নতুন মেসেজ মিস করবেন না', 'Never miss a message') + '</b><span>' + uiText('অ্যাপ বন্ধ থাকলেও ফোনের লক স্ক্রিনে নোটিফিকেশন পাবেন।', 'Get notified on your lock screen even when the app is closed.') + '</span>';
+    var allow = document.createElement('button'); allow.type = 'button'; allow.className = 'pa-ok'; allow.textContent = uiText('Allow', 'Allow');
+    var no = document.createElement('button'); no.type = 'button'; no.className = 'pa-no'; no.textContent = uiText('পরে', 'Later');
+    card.append(t, allow, no);
+    document.body.append(card);
+    requestAnimationFrame(function () { card.classList.add('in'); });
+    function close() { card.classList.remove('in'); setTimeout(function () { card.remove(); }, 400); }
+    no.onclick = function () { setStored('ru_push_ask', String(Date.now())); close(); };
+    allow.onclick = async function () {
+      close();
+      try { await ensurePushSubscription(true); toast(uiText('✅ নোটিফিকেশন চালু হয়েছে', '✅ Notifications are on')); }
+      catch (e) { setStored('ru_push_ask', String(Date.now())); }
+    };
+  }
+  setTimeout(function () { maybeAskPush(); }, 2500);
+
   // Follow / Unfollow button inside active random chat
   followBtn.addEventListener('click', function (event) {
     event.preventDefault(); event.stopPropagation();
@@ -2956,7 +2986,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     if (!c) return;
     appConfig.archive = !!c.archive;
     appConfig.db = !!c.db;
-    appConfig.requireProfile = !!c.requireProfile;appConfig.images = !!c.images;appConfig.voice=!!c.voice;appConfig.pushKey=String(c.pushKey||'');syncImgBtns();syncPushButton();
+    appConfig.requireProfile = !!c.requireProfile;appConfig.images = !!c.images;appConfig.voice=!!c.voice;appConfig.pushKey=String(c.pushKey||'');syncImgBtns();syncPushButton();setTimeout(function(){if(typeof maybeAskPush==='function')maybeAskPush();},2500);
     moderationCopy();
     renderProfileUi();
     if (myProfile) refreshSocial(true);
