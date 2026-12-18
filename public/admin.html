@@ -294,6 +294,7 @@
   #modPresets .chip{font-size:15px;line-height:1.45;padding:11px 14px;border-radius:14px;text-align:left;width:100%}
   #modReason{font-size:17px;min-height:96px}
   .chatimg{display:block;max-width:min(240px,100%);max-height:280px;border-radius:12px;cursor:zoom-in;margin-bottom:4px;background:#0003}
+.chatvoice{display:block;width:100%;max-width:280px;height:36px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -824,7 +825,7 @@
     const form=el('form','opout');box.append(form);
     const add=(name,label,type='text')=>setting(form,label,field(name,type,c[name]));
     if(key==='controls'){
-      for(const [k,v] of Object.entries({random:'র‍্যান্ডম চ্যাট',follow:'ফলো',dm:'ব্যক্তিগত বার্তা',reactions:'রিঅ্যাকশন',images:'চ্যাট ইমেজ সেভ',edit:'প্রোফাইল পরিবর্তন',moods:'মুড ম্যাচিং',interests:'আগ্রহ ম্যাচিং',signup:'নতুন প্রোফাইল',maintenance:'মেইনটেন্যান্স মোড'}))add(k,v,'checkbox');
+      for(const [k,v] of Object.entries({random:'র‍্যান্ডম চ্যাট',follow:'ফলো',dm:'ব্যক্তিগত বার্তা',reactions:'রিঅ্যাকশন',images:'DM ছবি পাঠানো',voice:'DM ভয়েস মেসেজ',edit:'প্রোফাইল পরিবর্তন',moods:'মুড ম্যাচিং',interests:'আগ্রহ ম্যাচিং',signup:'নতুন প্রোফাইল',maintenance:'মেইনটেন্যান্স মোড'}))add(k,v,'checkbox');
       for(const [k,v,min,max]of [['length','মেসেজের অক্ষর',20,1000],['grace','রিকানেক্ট (সেকেন্ড)',5,60],['friends','সর্বোচ্চ ফলো',1,300],['rename','নাম বদলের বিরতি (দিন)',0,365]]){const n=add(k,v,'number');n.min=min;n.max=max;n.required=true;}
       setting(form,'ডিফল্ট ভাষা',pick('lang',{bn:'বাংলা',en:'English'},c.lang));setting(form,'ডিফল্ট থিম',pick('theme',{dark:'Dark',light:'Light',system:'System'},c.theme));
     }else{
@@ -1231,7 +1232,12 @@
       im.addEventListener('click', function () { window.open(m.image.url, '_blank', 'noopener'); });
       tx.appendChild(im);
     }
-    if (m.text || !m.image) tx.appendChild(el('div', '', m.text || ''));
+    if (m.voice && typeof m.voice.url === 'string' && /^https:\/\/res\.cloudinary\.com\/[^?#]+\/video\/upload\//.test(m.voice.url)) {
+      var au = el('audio', 'chatvoice'); au.controls = true; au.preload = 'none'; au.src = m.voice.url;
+      tx.appendChild(el('div', '', '🎤 ভয়েস মেসেজ' + (m.voice.dur ? ' · ' + m.voice.dur + 's' : '')));
+      tx.appendChild(au);
+    }
+    if (m.text || (!m.image && !m.voice)) tx.appendChild(el('div', '', m.text || ''));
     wrap.appendChild(tx);
     return wrap;
   }
@@ -1473,6 +1479,10 @@
     $('supportBody').replaceChildren(el('div', 'empty', 'মেসেজ লোড হচ্ছে…'));
     renderSupportFooter();
     openDrawer('supportDrawer');
+    loadSupportThread(sid, username);
+  }
+  // Reloads only the message list, so a reply the admin is typing is not erased by a new incoming message.
+  function loadSupportThread(sid, username) {
     socket.timeout(7000).emit('support-history', { sid: sid }, function (err, res) {
       if (currentSupportSid !== sid) return;
       var body = $('supportBody'); body.textContent = '';
@@ -1507,7 +1517,7 @@
         input.value = '';
         toast('রিপ্লাই পাঠানো হয়েছে।');
         refreshSupportInbox();
-        openSupportDrawer(sid, $('supportTitle').textContent.replace(/^@/, ''));
+        loadSupportThread(sid, $('supportTitle').textContent.replace(/^@/, ''));
       });
     });
     foot.appendChild(form);
@@ -1649,15 +1659,17 @@
       refreshSupportInbox();
       if (d && !d.read && d.sid && currentSupportSid === d.sid) {
         var thread = supportData.find(function (t) { return t.sid === d.sid; });
-        openSupportDrawer(d.sid, thread && thread.username || '');
+        loadSupportThread(d.sid, thread && thread.username || '');
       }
     });
+    // Moderators cannot open DM threads, so they are not shown photo alerts they could not act on.
     socket.on('dm-image-alerts', function (list) {
+      if (operator === 'moderator') return;
       pendingPhotoAlerts = Array.isArray(list) ? list : [];
       if (pendingPhotoAlerts.length) showDmPhotoAlert(pendingPhotoAlerts[0], pendingPhotoAlerts.length);
     });
     socket.on('dm-image-alert', function (alert) {
-      if (!alert || !alert.pair) return;
+      if (!alert || !alert.pair || operator === 'moderator') return;
       pendingPhotoAlerts = [alert].concat(pendingPhotoAlerts.filter(function (item) { return item.id !== alert.id; }));
       showDmPhotoAlert(alert, 1);
     });

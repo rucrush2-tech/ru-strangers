@@ -1,5 +1,9 @@
 'use strict';
 
+// New versions take over right away instead of waiting for every tab to close.
+self.addEventListener('install', () => { self.skipWaiting(); });
+self.addEventListener('activate', (event) => { event.waitUntil(self.clients.claim()); });
+
 self.addEventListener('push', (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
@@ -8,9 +12,14 @@ self.addEventListener('push', (event) => {
     body: String(data.body || 'আপনার নতুন মেসেজ এসেছে').slice(0, 140),
     tag: String(data.tag || 'ru-strangers').slice(0, 120),
     data: { url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/' },
-    renotify: false
+    renotify: true
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    // The app is open on screen: it already shows the message itself, so skip the system notification.
+    const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (open.some((client) => client.visibilityState === 'visible')) return;
+    await self.registration.showNotification(title, options);
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {
@@ -19,10 +28,12 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil((async () => {
     const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const client of clientsList) {
-      if ('focus' in client) {
-        if ('navigate' in client && new URL(client.url).origin === self.location.origin) await client.navigate(url);
-        return client.focus();
-      }
+      if (!('focus' in client)) continue;
+      // Reloading would drop a running chat, so only navigate when the open page is somewhere else.
+      const here = new URL(client.url);
+      const target = new URL(url, self.location.origin);
+      if (here.origin === target.origin && here.pathname !== target.pathname && 'navigate' in client) await client.navigate(target.href);
+      return client.focus();
     }
     return self.clients.openWindow ? self.clients.openWindow(url) : undefined;
   })());

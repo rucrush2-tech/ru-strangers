@@ -129,7 +129,7 @@ app.use((req, res, next) => {
   res.setHeader(
     'Content-Security-Policy',
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-      "font-src https://fonts.gstatic.com; connect-src 'self' ws: wss: https://api.cloudinary.com; img-src 'self' data: blob: https://res.cloudinary.com; manifest-src 'self'; base-uri 'none'; " +
+      "font-src https://fonts.gstatic.com; connect-src 'self' ws: wss: https://api.cloudinary.com; img-src 'self' data: blob: https://res.cloudinary.com; media-src 'self' blob: https://res.cloudinary.com; manifest-src 'self'; base-uri 'none'; " +
       "form-action 'none'; frame-ancestors 'none'"
   );
   next();
@@ -140,7 +140,7 @@ app.get('/health', (req, res) => res.type('text').send('ok'));
 // Lets the client show truthful privacy wording and know which features are live.
 app.get('/config', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE, images: IMAGES_ON, pushKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : '' });
+  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE, images: IMAGES_ON, voice: IMAGES_ON, pushKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : '' });
 });
 
 app.get('/admin', (req, res) => {
@@ -1288,6 +1288,22 @@ function validUsername(v) {
   return USERNAME_RE.test(t) ? t : '';
 }
 
+// Usernames may contain "_" and digits (e.g. ru_owl24), so they skip the chat-text ID / number masking.
+// Only profanity and link / phone lookalikes are refused.
+function usernameAllowed(name) {
+  // "_" counts as a word character, so check each part of the name separately too.
+  for (const part of [name, ...name.split(/[_.]+/)]) {
+    if (part.replace(latinRe, mask).replace(banglaRe, mask) !== part) return false;
+  }
+  return !hitsPattern(URL_RE, name) && !hitsPattern(PHONE_RE, name);
+}
+function hitsPattern(re, text) {
+  re.lastIndex = 0;
+  const found = re.test(text);
+  re.lastIndex = 0;
+  return found;
+}
+
 function nameKey(v) {
   return typeof v === 'string' ? v.normalize('NFC').trim().toLowerCase() : '';
 }
@@ -1344,7 +1360,7 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(sha(a), sha(b));
 }
 // Operations console: the dashboard uses Dhaka calendar days, never message text.
-const flags={random:true,follow:true,dm:true,reactions:true,images:true,edit:true,moods:true,interests:true,signup:true,maintenance:false};
+const flags={random:true,follow:true,dm:true,reactions:true,images:true,voice:true,edit:true,moods:true,interests:true,signup:true,maintenance:false};
 const limits={length:[20,1000],grace:[5,60],friends:[1,300],rename:[0,365]};
 const copyKeys=['description','rules','privacy','terms','search','questions'];
 const defaults={...flags,length:1000,grace:12,friends:300,rename:0,theme:'dark',lang:'bn',brand:'',logo:'',color:'',credit:'',facebook:'',revision:0};
@@ -1444,7 +1460,7 @@ function guardAdmin(socket){
   socket.emit('identity',{actor,role});
   socket.use(([event,...args],next)=>{
     const ownerOnly=['guard-clear','clear-bans','report-clear'];
-    const moderatorEvents=['warn-user','report-review','support-reply','dm-image-seen','ops','unwatch'];
+    const moderatorEvents=['warn-user','report-review','support-list','support-history','support-reply','dm-image-seen','ops','unwatch'];
     if(!tokenValid(socket.data.token)||(role!=='owner'&&ownerOnly.includes(event))||(role==='moderator'&&!moderatorEvents.includes(event))){
       const ack=args.at(-1);if(typeof ack==='function')ack({ok:false,reason:'denied'});return;
     }
@@ -1551,7 +1567,7 @@ function featureGuard(socket){
   socket.emit('site',controls);
   if(shown&&scheduled&&!scheduled.online)socket.emit('site-notice',scheduled);
   socket.use(([event,...args],next)=>{
-    const key={follow:'follow','dm-send':'dm','dm-history':'dm','dm-read':'dm',react:'reactions'}[event];
+    const key={follow:'follow','dm-send':'dm','dm-history':'dm','dm-read':'dm','img-sign':'images','img-send':'images','voice-sign':'voice','voice-send':'voice',react:'reactions'}[event];
     if((controls.maintenance&&!['campus:leave','stop','report','block','unfollow','delete-account'].includes(event))||controls[key]===false||(!controls.random&&event==='find')){
       const cb=args.at(-1);if(typeof cb==='function')cb({ok:false,reason:'disabled'});
       if(['find','next'].includes(event))socket.emit('paused');return;
@@ -1670,7 +1686,7 @@ adminNs.on('connection', (socket) => {
       const entry = { _id: id, sid, from: 'admin', text, at, seen: false, reportId, actor: socket.data.actor || '' };
       await col.supportMessages.insertOne(entry);
       emitToSid(sid, 'support-message', { id, from: 'admin', mine: false, text, at: at.getTime(), reportId });
-      pushToSid(sid, { title: 'RU Strangers', body: 'আপনার রিপোর্টের বিষয়ে admin উত্তর দিয়েছেন', url: '/', tag: 'support-' + id });
+      pushToSid(sid, { title: 'RU Strangers', body: 'আপনার রিপোর্টের বিষয়ে admin উত্তর দিয়েছেন', url: '/', tag: 'support-' + id }).catch(() => {});
       adminNs.emit('support-inbox-updated', { sid });
       audit(socket, 'support reply', sid, reportId);
       ack({ ok: true, id, at: at.getTime() });
@@ -1900,7 +1916,7 @@ adminNs.on('connection', (socket) => {
           .aggregate([
             { $match: { $or: [{ from: sid }, { to: sid }] } },
             { $sort: { at: -1 } },
-            { $group: { _id: '$pair', lastAt: { $first: '$at' }, lastText: { $first: '$text' }, count: { $sum: 1 }, from: { $first: '$from' }, to: { $first: '$to' }, fromName: { $first: '$fromName' }, toName: { $first: '$toName' } } },
+            { $group: { _id: '$pair', lastAt: { $first: '$at' }, lastText: { $first: '$text' }, lastImage: { $first: '$image.url' }, lastVoice: { $first: '$voice.url' }, count: { $sum: 1 }, from: { $first: '$from' }, to: { $first: '$to' }, fromName: { $first: '$fromName' }, toName: { $first: '$toName' } } },
             { $sort: { lastAt: -1 } },
             { $limit: 15 }
           ])
@@ -1908,7 +1924,7 @@ adminNs.on('connection', (socket) => {
         recentDms = dDocs.map((d) => ({
           id: d._id,
           lastAt: d.lastAt ? d.lastAt.getTime() : 0,
-          lastText: d.lastText || '',
+          lastText: d.lastText || (d.lastImage ? '📷 ছবি' : d.lastVoice ? '🎤 ভয়েস' : ''),
           count: d.count || 0,
           fromName: d.fromName || '',
           toName: d.toName || ''
@@ -1997,6 +2013,8 @@ adminNs.on('connection', (socket) => {
                   lastAt: { $first: '$at' },
                   firstAt: { $last: '$at' },
                   lastText: { $first: '$text' },
+                  lastImage: { $first: '$image.url' },
+                  lastVoice: { $first: '$voice.url' },
                   count: { $sum: 1 },
                   from: { $first: '$from' },
                   to: { $first: '$to' },
@@ -2025,7 +2043,7 @@ adminNs.on('connection', (socket) => {
               reported: false,
               flood: 0,
               link: 0,
-              lastText: d.lastText || ''
+              lastText: d.lastText || (d.lastImage ? '📷 ছবি' : d.lastVoice ? '🎤 ভয়েস' : '')
             });
           });
         }
@@ -2081,6 +2099,7 @@ adminNs.on('connection', (socket) => {
               username: m.fromName || (m.from === parts[0] ? uA.username : uB.username) || '',
               text: m.text,
               image: m.image || null,
+              voice: m.voice || null,
               t: m.at ? m.at.getTime() : 0,
               reply: null
             }))
@@ -2580,7 +2599,7 @@ io.on('connection', (socket) => {
       if (!username) return ack({ ok: false, reason: 'bad_username' });
       if (!gender) return ack({ ok: false, reason: 'bad_gender' });
       const key = username.toLowerCase();
-      if (RESERVED_NAMES.has(key) || cleanText(username) !== username) return ack({ ok: false, reason: 'bad_username' });
+      if (RESERVED_NAMES.has(key) || !usernameAllowed(username)) return ack({ ok: false, reason: 'bad_username' });
 
       const sid = socket.data.sid;
       const old=socket.data.profile;
@@ -2974,6 +2993,69 @@ io.on('connection', (socket) => {
     }
   });
 
+  /* ---- Voice notes (mutual-follow DMs only): same signed direct-to-Cloudinary flow as photos ---- */
+  const VOICE_MAX_SEC = 60;
+  function voiceUrl(publicId) {
+    return 'https://res.cloudinary.com/' + CLOUD.name + '/video/upload/' + publicId + '.mp3';
+  }
+  socket.on('voice-sign', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    if (!IMAGES_ON || controls.maintenance) return ack({ ok: false, reason: 'disabled' });
+    if (!col || !socket.data.profile || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
+    if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
+    try {
+      const friend = await resolveFriend(socket.data.sid, p && p.username);
+      if (!friend || blockedSids(socket.data.sid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
+      if (!windowAllowed(socket, 'voiceTimes', 60000, 8)) return ack({ ok: false, reason: 'rate' });
+      const pending = socket.data.voicePending = socket.data.voicePending || new Map();
+      const now = Date.now();
+      for (const [k, exp] of pending) if (exp < now) pending.delete(k);
+      if (pending.size >= 5) return ack({ ok: false, reason: 'rate' });
+      const publicId = 'ru-strangers/voice/' + crypto.randomBytes(9).toString('hex');
+      pending.set(publicId, now + 10 * 60 * 1000);
+      const timestamp = Math.floor(now / 1000);
+      const formats = 'webm,ogg,oga,opus,mp4,m4a,mp3,wav,aac,3gp,mka';
+      const toSign = 'allowed_formats=' + formats + '&public_id=' + publicId + '&timestamp=' + timestamp;
+      const signature = crypto.createHash('sha1').update(toSign + CLOUD.secret).digest('hex');
+      ack({ ok: true, cloud: CLOUD.name, apiKey: CLOUD.key, timestamp, publicId, signature, formats });
+    } catch (e) {
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
+  socket.on('voice-send', async (p, cb) => {
+    const ack = typeof cb === 'function' ? cb : () => {};
+    try {
+      const pending = socket.data.voicePending;
+      const publicId = p && p.publicId;
+      if (!IMAGES_ON || !pending || typeof publicId !== 'string' || !(pending.get(publicId) > Date.now())) return ack({ ok: false, reason: 'invalid' });
+      const me = socket.data.profile, mySid = socket.data.sid;
+      if (!col || !me || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
+      if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
+      if (!windowAllowed(socket, 'dmTimes', DM_WINDOW_MS, DM_MAX)) return ack({ ok: false, reason: 'rate' });
+      const friend = await resolveFriend(mySid, p.username);
+      if (!friend || blockedSids(mySid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
+      pending.delete(publicId);
+      const dur = Math.max(1, Math.min(VOICE_MAX_SEC, Math.round(Number(p.dur) || 1)));
+      const voice = { url: voiceUrl(publicId), publicId, dur };
+      const at = new Date();
+      const r = await col.dms.insertOne({
+        pair: pairKey(mySid, friend.sid), from: mySid, to: friend.sid,
+        fromName: me.username, fromGender: me.gender, toName: friend.username, toGender: friend.gender,
+        text: '', voice, at, seen: false
+      });
+      metric('dm'); visit(mySid);
+      const id = String(r.insertedId);
+      emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: '', voice, at: at.getTime() });
+      emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: '', voice, at: at.getTime() }, socket);
+      pushToSid(friend.sid, { title: 'নতুন ভয়েস মেসেজ', body: '@' + me.username + ' আপনাকে ভয়েস মেসেজ পাঠিয়েছেন', url: '/', tag: 'dm-' + mySid }).catch(() => {});
+      ack({ ok: true, id, text: '', voice, at: at.getTime() });
+    } catch (e) {
+      console.warn('[voice] send failed: ' + (e && e.message ? e.message : e));
+      ack({ ok: false, reason: 'error' });
+    }
+  });
+
   socket.on('dm-history', async (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     try {
@@ -2987,7 +3069,7 @@ io.on('connection', (socket) => {
       ack({
         ok: true,
         username: friend.username,
-        messages: docs.map((m) => ({ id: String(m._id), mine: m.from === mySid, text: m.text, image: m.image || null, at: m.at.getTime(), seen: !!m.seen }))
+        messages: docs.map((m) => ({ id: String(m._id), mine: m.from === mySid, text: m.text, image: m.image || null, voice: m.voice || null, at: m.at.getTime(), seen: !!m.seen }))
       });
     } catch (e) {
       ack({ ok: false, reason: 'error' });
