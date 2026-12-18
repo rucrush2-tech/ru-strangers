@@ -14,8 +14,8 @@ module.exports=function campus({io,config,store,rate,allowed,clean,inspect,block
   }
   function visible(s,m){return !blocked(s.data.sid,m.sid);}
   function view(s,m){
-    const {id,text,name,t}=m, parent=messages.find(x=>x.id===m.reply);
-    return {id,text,name,t,mine:s.data.sid===m.sid,hearts:m.likes.length,liked:m.likes.includes(s.data.sid),
+    const {id,text,name,t,gender,avatar}=m, parent=messages.find(x=>x.id===m.reply);
+    return {id,text,name,t,gender,avatar,mine:s.data.sid===m.sid,hearts:m.likes.length,liked:m.likes.includes(s.data.sid),
       quote:parent&&visible(s,parent)?parent.text.slice(0,80):''};
   }
   function count(){const n=new Set([...members].map(s=>s.data.sid)).size;for(const s of members)s.emit('campus:count',n);}
@@ -42,7 +42,7 @@ module.exports=function campus({io,config,store,rate,allowed,clean,inspect,block
           if(rate(s)||typeof p.text!=='string'||p.text.length>Math.min(c.length,1000)||inspect(p.text))return no();
           const text=clean(p.text.trim()).trim(),t=Date.now();
           if(!text||messages.some(m=>m.sid===sid&&t-m.t<5000&&m.text===text))return no();
-          const m={id:randomUUID(),name:alias(sid),sid,text,t,likes:[],reply:target?.id||''};
+          const prof=data.profile,m={id:randomUUID(),name:prof?.username||alias(sid),gender:prof?.gender||'',avatar:prof?.avatar||0,sid,text,t,likes:[],reply:target?.id||''};
           await save(db,[...messages.slice(-49),m]);
           for(const u of members)if(visible(u,m))u.emit('campus:new',view(u,m));
         }else if(target&&p.op==='heart'&&c.reactions!==false){
