@@ -287,6 +287,9 @@
   body[data-role=moderator] :is([data-tab=Online],[data-tab=Chats],#quickBroadcast,#cardOnline,#cardChats,#cardRooms,#safetyActions button,.privileged),body:not([data-role=owner]) .ownerOnly{display:none!important}
   .brand h2{min-width:0;text-overflow:ellipsis;overflow:hidden}.brand small{display:block;margin-left:0;font-size:11px}.modal{max-height:88dvh;overflow-y:auto}.opcard .opgrid{flex:none}.opmetric{min-width:0;overflow-wrap:anywhere}#roleTag{overflow:hidden;text-overflow:ellipsis}#actor{margin-bottom:6px}
   @media(max-width:470px){.brand h2{font-size:14px}.brand .mark,#connTxt{display:none}.conn{padding:4px}.tabbar .tbtn{font-size:11px}.opcard{padding:12px}.opmetric{padding:10px}.opmetric b{font-size:16px}}
+  #modPresets{flex-direction:column;flex-wrap:nowrap;max-height:36vh;overflow-y:auto;overscroll-behavior:contain}
+  #modPresets .chip{font-size:15px;line-height:1.45;padding:11px 14px;border-radius:14px;text-align:left;width:100%}
+  #modReason{font-size:17px;min-height:96px}
 </style>
 </head>
 <body>
@@ -545,7 +548,7 @@
     <p id="modSub"></p>
     <div class="chips" id="modPresets"></div>
     <select id="duration" class="field" aria-label="সময়সীমা"></select><input type="number" id="minutes" min="1" class="field" placeholder="সময় (মিনিট)" hidden>
-    <input id="modReason" class="field" type="text" maxlength="140" placeholder="কারণ লিখুন (ইউজারকে দেখানো হবে)">
+    <textarea id="modReason" class="field" rows="3" maxlength="140" placeholder="কারণ লিখুন বা উপরের কারণ বেছে নিন (ইউজারকে দেখানো হবে)"></textarea>
     <div style="display:flex;gap:8px">
       <button id="modConfirm" class="btn danger" style="flex:1" type="button">নিশ্চিত করুন</button>
       <button id="modCancel" class="btn" type="button">বাতিল</button>
@@ -578,7 +581,22 @@
   var currentUserSid = null;
   var currentReportId = null;
 
-  var PRESETS = ['অশালীন / আপত্তিকর ভাষা', 'হয়রানি বা হুমকি', 'স্প্যাম / বিজ্ঞাপন', 'ব্যক্তিগত তথ্য চাওয়া'];
+  var BAN_PRESETS = [
+    'আপনি ব্যক্তিগত তথ্য share করেছেন যার কারণে আপনাকে ban করা হয়েছে।',
+    'আপনি অন্যের কাছে ব্যক্তিগত তথ্য চেয়েছেন, তাই আপনাকে ban করা হয়েছে।',
+    'আপনি লিংক, ফোন নম্বর বা ঠিকানা পাঠিয়েছেন, তাই আপনাকে ban করা হয়েছে।',
+    'আপনি অশালীন বা আপত্তিকর ভাষা ব্যবহার করেছেন, তাই আপনাকে ban করা হয়েছে।',
+    'আপনি অন্যকে হয়রানি বা হুমকি দিয়েছেন, তাই আপনাকে ban করা হয়েছে।',
+    'আপনি স্প্যাম বা বিজ্ঞাপন পাঠিয়েছেন, তাই আপনাকে ban করা হয়েছে।',
+    'আপনি ভুয়া পরিচয় ব্যবহার করেছেন, তাই আপনাকে ban করা হয়েছে।',
+    'আপনি বারবার নিয়ম ভেঙেছেন, তাই আপনাকে ban করা হয়েছে।'
+  ];
+  var WARN_PRESETS = [
+    'ব্যক্তিগত তথ্য share করবেন না। আবার করলে আপনাকে ban করা হবে।',
+    'অশালীন ভাষা ব্যবহার করবেন না। আবার করলে আপনাকে ban করা হবে।',
+    'কাউকে হয়রানি বা হুমকি দেবেন না। আবার করলে আপনাকে ban করা হবে।',
+    'লিংক বা স্প্যাম পাঠাবেন না। আবার করলে আপনাকে ban করা হবে।'
+  ];
   var GUARD_TXT = {
     rate: 'খুব দ্রুত মেসেজ পাঠাচ্ছে',
     muted: 'ফ্লাডের কারণে ১৫ সেকেন্ড মিউট',
@@ -852,7 +870,7 @@
     $('modConfirm').style.flex = '1';
     $('modReason').value = '';
     var pBox = $('modPresets'); pBox.textContent = '';
-    PRESETS.forEach(function (txt) {
+    (isBan ? BAN_PRESETS : WARN_PRESETS).forEach(function (txt) {
       var c = el('button', 'chip', txt); c.type = 'button';
       c.addEventListener('click', function () { $('modReason').value = txt; $('modReason').focus(); });
       pBox.appendChild(c);
