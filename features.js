@@ -45,14 +45,15 @@ async function audioInfo(cloud,id,fallbackDur){
   try{
     const encoded=String(id).split('/').map(encodeURIComponent).join('/');
     const url='https://api.cloudinary.com/v1_1/'+cloud.name+'/resources/video/upload/'+encoded+'?media_metadata=true';
-    const response=await fetch(url,{headers:{Authorization:'Basic '+Buffer.from(cloud.key+':'+cloud.secret).toString('base64')},signal:AbortSignal.timeout(6000),redirect:'error'});
+    const response=await fetch(url,{headers:{Authorization:'Basic '+Buffer.from(cloud.key+':'+cloud.secret).toString('base64')},signal:AbortSignal.timeout(1800),redirect:'error'});
     if(!response.ok)return {dur:safeDur,bytes:0};
     const d=await response.json();
     const meta=d.video_metadata||{};
     const video=d.has_video||meta.has_video||d.video?.codec||meta.video?.codec||d.width>0||d.height>0;
-    if(d.public_id!==id||video||d.is_audio===false||meta.is_audio===false||(Number.isInteger(d.bytes)&&d.bytes>3145728))return null;
+    if(d.public_id!==id||video||d.has_audio===false||meta.has_audio===false||d.is_audio===false||meta.is_audio===false||(Number.isInteger(d.bytes)&&d.bytes>3145728))return null;
     const seconds=Number(d.duration??meta.duration);
-    const dur=seconds>=0.9&&seconds<=61?Math.min(60,Math.round(seconds)):safeDur;
+    if(!(seconds>=0.9&&seconds<=61))return null;
+    const dur=Math.min(60,Math.round(seconds));
     return {dur,bytes:Number.isInteger(d.bytes)&&d.bytes>0?d.bytes:0};
   }catch{
     return {dur:safeDur,bytes:0};

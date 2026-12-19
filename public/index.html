@@ -1001,6 +1001,7 @@
         </button>
       </div>
       <div class="actions">
+        <button id="chatGameBtn" class="chip" type="button" aria-label="Tic Tac Toe">❌⭕ <span>Tic-Tac-Toe</span></button>
         <button id="nextBtn" class="chip" type="button">
           <svg class="c-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
           <span class="c-tx">Next</span>
@@ -1139,7 +1140,7 @@
         </div>
       </div>
       <div class="r">
-        <button type="button" class="icon-btn" id="dmTools" aria-label="Chat settings">•••</button><button id="dmUnfollow" class="funf" type="button">Unfollow</button>
+        <button type="button" class="icon-btn" id="dmGameBtn" aria-label="Tic Tac Toe">❌⭕</button><button type="button" class="icon-btn" id="dmTools" aria-label="Chat settings">•••</button><button id="dmUnfollow" class="funf" type="button">Unfollow</button>
       </div>
     </header>
     <div id="dmMsgs" class="dm-msgs" aria-live="polite"></div>
@@ -3514,7 +3515,7 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
   let avatarChoice=0,moodChoice='',picks=[],partnerData={},started=0,total=0,searchTimer;
   function node(tag,text,cls){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;}
   function action(text,fn,cls='option') {const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;}
-  function closePanel(){closeSheet(panel);}
+  function closePanel(){if(ticGame){const g=ticGame;ticGame=null;socket.emit('ttt:leave',{id:g.id});}closeSheet(panel);}
   function dialog(title){$('panelTitle').textContent=title;content.replaceChildren();openSheet(panel);$('panel').querySelector('.sheet').scrollTop=0;$('closePanel').focus({preventScroll:true});}
   $('closePanel').onclick=closePanel;panel.onclick=e=>{if(e.target===panel)closePanel();};
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)closePanel()});
@@ -3633,17 +3634,19 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
     const N=30;let seed=0;const key=String(v.publicId||v.url);for(let i=0;i<key.length;i++)seed=(seed*31+key.charCodeAt(i))>>>0;
     let bars='';for(let i=0;i<N;i++){seed=(seed*1103515245+12345)>>>0;const h=22+Math.round(((seed>>>8)%100)/100*68)*(0.55+0.45*Math.sin(i/N*Math.PI));bars+='<u style="height:'+Math.max(14,Math.round(h))+'%"></u>';}
     b.innerHTML='<span class="vp">'+PLAY+'</span><span class="vwave">'+bars+'</span><small>'+fmtDur(v.dur)+'</small>';
-    const vp=b.querySelector('.vp'),us=[...b.querySelectorAll('u')],tm=b.querySelector('small');let au=null;
+    const vp=b.querySelector('.vp'),us=[...b.querySelectorAll('u')],tm=b.querySelector('small');let au=null,raf=0;
     let rate=1;b.rate=v=>{rate=v;if(au)au.playbackRate=v};
     const paint=p=>{const n=Math.round(p*N);us.forEach((u,i)=>u.classList.toggle('on',i<n));};
-    const reset=()=>{vp.innerHTML=PLAY;paint(0);tm.textContent=fmtDur(v.dur);b.classList.remove('playing');};
+    const update=()=>{if(!au)return;const d=au.duration&&isFinite(au.duration)?au.duration:v.dur||1;paint(Math.min(1,au.currentTime/d));tm.textContent=fmtDur(au.currentTime);};
+    const animate=()=>{if(!au||au.paused)return;update();raf=requestAnimationFrame(animate);};
+    const reset=()=>{cancelAnimationFrame(raf);raf=0;vp.innerHTML=PLAY;paint(0);tm.textContent=fmtDur(v.dur);b.classList.remove('playing');};
     b.addEventListener('click',()=>{
       if(au&&!au.paused){au.pause();vp.innerHTML=PLAY;b.classList.remove('playing');return;}
       if(curVoice&&curVoice!==au){curVoice.pause();}
       if(!au){
         au=new Audio();au.preload='auto';au.src=v.url;
-        au.addEventListener('timeupdate',()=>{const d=au.duration&&isFinite(au.duration)?au.duration:v.dur||1;paint(Math.min(1,au.currentTime/d));tm.textContent=fmtDur(au.currentTime);});
-        au.addEventListener('ended',reset);au.addEventListener('pause',()=>{if(au.ended||au.currentTime===0)return;vp.innerHTML=PLAY;b.classList.remove('playing');});
+        au.addEventListener('timeupdate',update);au.addEventListener('play',animate);
+        au.addEventListener('ended',reset);au.addEventListener('pause',()=>{cancelAnimationFrame(raf);raf=0;update();if(au.ended||au.currentTime===0)return;vp.innerHTML=PLAY;b.classList.remove('playing');});
         au.addEventListener('error',()=>{reset();toast(tr('ভয়েস চালানো যায়নি','Could not play this voice message'));au=null;});
       }
       au.playbackRate=rate;curVoice=au;vp.innerHTML=PAUSE;b.classList.add('playing');au.play().catch(()=>reset());
@@ -3680,6 +3683,18 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
   function pinned(name){return getStored('pin:'+name)==='1';}
   function wall(peer){const key='wall:'+(peer||'room');const el=peer?dmBox:box;el.dataset.wall=getStored(key)||'plain';}
   function wallpaper(peer){const key='wall:'+(peer||'room');select(tr('চ্যাটের পটভূমি','Wallpaper'),{plain:tr('সাধারণ','Plain'),stars:tr('তারা','Stars'),tide:tr('ঢেউ','Waves'),mist:tr('কুয়াশা','Mist')},getStored(key)||'plain',v=>{setStored(key,v);wall(peer)});}
+  let ticGame=null;
+  function showTicGame(g){
+    dialog(tr('Tic-Tac-Toe','Tic-Tac-Toe'));ticGame=g;
+    const me=g.mine?'O':'X',status=node('p',g.status==='won'?tr(g.winner+' জিতেছেন!',''+g.winner+' wins!'):g.status==='draw'?tr('ড্র হয়েছে','It is a draw'):g.turn===g.mine?tr('আপনার চাল','Your turn'):(g.players[g.mine?0:1]+'-এর চাল'),'ttt-status');
+    const board=node('div',null,'ttt-board');board.setAttribute('role','grid');
+    g.board.forEach((v,i)=>{const b=node('button',v||'','ttt-cell');b.type='button';b.disabled=!!v||g.status!=='playing'||g.turn!==g.mine;b.setAttribute('aria-label',tr('ঘর '+(i+1),'Square '+(i+1)));b.onclick=async()=>{b.disabled=true;const r=await socket.timeout(4000).emitWithAck('ttt:move',{id:g.id,index:i});if(!r.ok)b.disabled=false;};board.append(b);});
+    content.append(status,board,action(tr('খেলা বন্ধ','Close game'),()=>{socket.emit('ttt:leave',{id:g.id});ticGame=null;closePanel();}));
+  }
+  socket.on('tic-state',showTicGame);
+  socket.on('tic-closed',()=>{if(ticGame){ticGame=null;closeSheet(panel);}});
+  $('chatGameBtn').onclick=async()=>{const r=await socket.timeout(4000).emitWithAck('ttt:invite',{scope:'room',started});if(!r.ok)toast(tr('গেম শুরু করা যায়নি—আবার চেষ্টা করুন।','Could not start game; try again.'));};
+  $('dmGameBtn').onclick=async()=>{if(!dmWith||supportMode)return;const r=await socket.timeout(4000).emitWithAck('ttt:invite',{scope:'dm',username:dmWith});if(!r.ok)toast(tr('গেম শুরু করা যায়নি—আবার চেষ্টা করুন।','Could not start game; try again.'));};
   function dmTools(){
     const username=dmWith;if(!username||supportMode)return;
     dialog('@'+username);wallpaper(username);
@@ -3702,7 +3717,6 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
       if(!mine){const note=node('textarea');note.placeholder=tr('কারণ লিখুন','Reason');note.maxLength=300;let kind='other';reportCategory(x=>kind=x);content.append(note,action(tr('রিপোর্ট করুন','Report'),()=>note.value.trim().length>=3?send('report',note.value,kind):note.focus()));return;}
       const txt=row.querySelector('.btxt');
       if(txt){const edit=node('textarea');edit.value=txt.textContent;edit.maxLength=1000;content.append(edit,action(tr('সম্পাদনা · ৫ মিনিটের মধ্যে','Edit within 5 minutes'),()=>{if(edit.value.trim()&&!contactWarning(edit.value))send('edit',edit.value)}));}
-      content.append(action(tr('সবার জন্য মুছুন','Delete for everyone'),()=>{if(confirm(tr('দুজনের চ্যাট থেকে মুছবেন? রিপোর্ট, ব্যাকআপ ও ক্লাউড ফাইল থেকে যেতে পারে।','Remove from both chats? Reports, backups and cloud files may remain.')))send('delete')},'option dangerText'));
     },'moreMsg');button.setAttribute('aria-label',tr('মেসেজের অপশন','Message options'));row.append(button);
   }
   function reportCategory(set){select(tr('ধরন','Category'),{other:tr('অন্যান্য','Other'),abuse:tr('হয়রানি','Abuse'),sexual:tr('যৌন হয়রানি','Sexual harassment'),fraud:tr('প্রতারণা','Fraud'),spam:tr('স্প্যাম','Spam')},'other',set);}
@@ -3727,7 +3741,7 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
   function signal(r,on){if(socket.connected)socket.timeout(4000).emit('recording',{scope:r.scope,username:r.username,started:r.started,on},()=>{});}
   function stopInput(r){clearInterval(r.tick);cancelAnimationFrame(r.raf);r.ac?.close().catch(()=>{});r.ac=null;r.stream?.getTracks().forEach(t=>t.stop());if(r.mr)signal(r,false);}
   function recCleanup(scope){
-    const r=rec;if(!r||(scope&&scope!==r.scope))return;rec=null;r.abort.abort();
+    const r=rec;if(!r||(scope&&scope!==r.scope))return;rec=null;clearTimeout(r.uploadTimer);r.abort.abort();
     if(r.mr&&r.mr.state!=='inactive')try{r.mr.stop()}catch{}
     stopInput(r);
     r.bar.hidden=true;r.bar.classList.remove('live','frozen');r.bar.parentElement.classList.remove('recording');r.send.disabled=false;
@@ -3757,10 +3771,10 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
     const r=rec;if(!r||r.sending||!r.mr||!validRecording(r))return;
     r.sending=true;r.send.disabled=true;
     const ms=performance.now()-r.t0;
-    const stopped=r.mr.state==='inactive'?Promise.resolve():new Promise(ok=>{r.mr.onstop=ok;try{r.mr.stop();}catch{ok();}});
-    stopInput(r);
+    const stopped=new Promise(ok=>{if(r.mr.state==='inactive')return ok();r.mr.addEventListener('stop',ok,{once:true});try{r.mr.stop();}catch{ok();}});
     await stopped;
     if(rec!==r)return;
+    stopInput(r);
     const blob=new Blob(r.chunks,{type:r.mimeType});
     if(ms<1000||!blob.size||blob.size>3145728){recCleanup();return toast(tr('১–৬০ সেকেন্ড রেকর্ড করুন','Record 1–60 seconds'));}
     const {scope,started:match,username}=r;
@@ -3770,7 +3784,8 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
       const sg=await socket.timeout(8000).emitWithAck('voice-sign',target);if(!sg.ok||!validRecording(r))throw sg;
       const fd=new FormData();fd.append('file',blob,'voice.'+(/mp4/.test(blob.type)?'m4a':/ogg/.test(blob.type)?'ogg':'webm'));
       for(const [k,v] of Object.entries({api_key:sg.apiKey,timestamp:sg.timestamp,signature:sg.signature,public_id:sg.publicId,allowed_formats:sg.formats}))fd.append(k,v);
-      const up=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(sg.cloud)+'/video/upload',{method:'POST',body:fd,signal:r.abort.signal});if(!up.ok||!validRecording(r))throw Error();
+      r.uploadTimer=setTimeout(()=>r.abort.abort(),20000);
+      const up=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(sg.cloud)+'/video/upload',{method:'POST',body:fd,signal:r.abort.signal});clearTimeout(r.uploadTimer);r.uploadTimer=0;if(!up.ok||!validRecording(r))throw Error();
       const dur=Math.max(1,Math.min(60,Math.round(ms/1000)));
       const res=await socket.timeout(16000).emitWithAck('voice-send',{...target,publicId:sg.publicId,dur});if(!res.ok)throw res;
       if(!validRecording(r))return;

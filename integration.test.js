@@ -48,6 +48,14 @@ test('chat lifecycle on disposable MongoDB', {timeout:100000},async t=>{
   for(const [c,username] of [[a,'Maple'],[b,'Cedar']])assert.ok((await ask(c,'profile-set',{username,gender:'Male'})).ok,'profile');
   assert.equal((await ask(a,'img-sign',{scope:'dm'})).ok,false);
   const matched=once(a,'matched',{signal:AbortSignal.timeout(6000)});a.emit('find',{agreed:true});b.emit('find',{agreed:true});const [{startedAt:started}]=await matched;console.log('matched');
+  const gameA=once(a,'tic-state'),gameB=once(b,'tic-state');
+  assert.ok((await ask(a,'ttt:invite',{scope:'room',started})).ok);
+  const [firstA,firstB]=await Promise.all([gameA,gameB]);assert.equal(firstA.mine,0);assert.equal(firstB.mine,1);
+  const moveA=once(a,'tic-state'),moveB=once(b,'tic-state');
+  assert.ok((await ask(a,'ttt:move',{id:firstA.id,index:0})).ok);
+  const [afterA,afterB]=await Promise.all([moveA,moveB]);assert.equal(afterA.board[0],'X');assert.equal(afterB.turn,1);
+  assert.equal((await ask(a,'ttt:move',{id:firstA.id,index:1})).ok,false,'cannot move out of turn');
+  assert.ok((await ask(b,'ttt:move',{id:firstB.id,index:4})).ok);
   const signed=await ask(a,'voice-sign',{scope:'room',started});assert.ok(signed.ok);
   assert.ok((await ask(b,'preferences',{mode:'text'})).ok);
   assert.equal((await ask(a,'voice-sign',{scope:'room',started})).ok,false);

@@ -174,6 +174,13 @@ features.recovery(io,()=>col);
 const queue = [];                 // sockets waiting for a partner
 const rooms = new Map();          // roomId -> room
 const roomOf = new Map();         // socket.id -> { room, side: 'A' | 'B' }
+const ticGames = new Map();
+function ticState(g){
+  return {id:g.id,scope:g.scope,started:g.started,players:g.names,board:g.board,turn:g.turn,status:g.status,winner:g.winner||''};
+}
+function ticBroadcast(g){
+  for(let i=0;i<g.sids.length;i++)for(const s of sidSockets.get(g.sids[i])||[])s.emit('tic-state',{...ticState(g),mine:i});
+}
 const resumeIndex = new Map();    // resume token -> { room, side }
 const blocks = new Map();         // sid -> Set(blocked sids)
 const blockTimers = new Map();    // sid -> cleanup timer
@@ -2638,6 +2645,57 @@ io.on('connection', (socket) => {
 
   socket.on('stop', () => {
     endChat(socket);
+  });
+
+  socket.on('ttt:invite', async (p, cb) => {
+    const ack=typeof cb==='function'?cb:()=>{};
+    try{
+      if(controls.maintenance||Date.now()<mutedUntil(socket))return ack({ok:false});
+      const scope=p?.scope==='dm'?'dm':'room';let sids,names,started=0,key='';
+      if(scope==='room'){
+        const r=roomOf.get(socket.id),other=partnerOf(socket);
+        if(!r||!other||!controls.random||r.room.startedAt!==p.started||!features.canTalk(socket,other,r.room))return ack({ok:false});
+        sids=[socket.data.sid,other.data.sid];names=[socket.data.profile?.username||guestName(sids[0]),other.data.profile?.username||guestName(sids[1])];
+        started=r.room.startedAt;key='room:'+r.room.id;
+      }else{
+        if(!col||!socket.data.profile||!controls.dm)return ack({ok:false});
+        const friend=await resolveFriend(socket.data.sid,p.username);
+        if(!friend||blockedSids(socket.data.sid,friend.sid)||!sidSockets.get(friend.sid)?.size)return ack({ok:false});
+        sids=[socket.data.sid,friend.sid];names=[socket.data.profile.username,friend.username];key='dm:'+pairKey(...sids);
+      }
+      const now=Date.now();
+      for(const [k,g] of ticGames)if(g.exp<now)ticGames.delete(k);
+      if(ticGames.size>=1000||ticGames.has(key))return ack({ok:false,reason:'active'});
+      const g={id:crypto.randomUUID(),key,scope,sids,names,started,board:Array(9).fill(''),turn:0,status:'playing',winner:'',exp:now+10*60*1000};
+      ticGames.set(key,g);ticBroadcast(g);ack({ok:true});
+    }catch{ack({ok:false});}
+  });
+  socket.on('ttt:move',async(p,cb)=>{
+    const ack=typeof cb==='function'?cb:()=>{};
+    try{
+      if(controls.maintenance||Date.now()<mutedUntil(socket))return ack({ok:false});
+      const g=[...ticGames.values()].find(x=>x.id===p?.id),index=Number(p?.index),mine=g?.sids.indexOf(socket.data.sid);
+      if(!g||mine<0||g.status!=='playing'||g.turn!==mine||!Number.isInteger(index)||index<0||index>8||g.board[index])return ack({ok:false});
+      if(g.scope==='room'){
+        const r=roomOf.get(socket.id),other=partnerOf(socket);
+        if(!r||!other||!controls.random||r.room.id!==g.key.slice(5)||r.room.startedAt!==g.started||!features.canTalk(socket,other,r.room))return ack({ok:false});
+      }else{
+        if(!controls.dm)return ack({ok:false});
+        const friend=await resolveFriend(socket.data.sid,g.names[1-mine]);
+        if(!friend||friend.sid!==g.sids[1-mine]||blockedSids(socket.data.sid,friend.sid))return ack({ok:false});
+      }
+      g.board[index]=mine?'O':'X';
+      const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+      const line=wins.find(a=>a.every(i=>g.board[i]===g.board[index]));
+      if(line){g.status='won';g.winner=g.board[index];g.exp=Date.now()+120000;}
+      else if(g.board.every(Boolean)){g.status='draw';g.exp=Date.now()+120000;}
+      else g.turn=1-mine;
+      ticBroadcast(g);ack({ok:true});
+    }catch{ack({ok:false});}
+  });
+  socket.on('ttt:leave',(p)=>{
+    const g=[...ticGames.values()].find(x=>x.id===p?.id);
+    if(g&&g.sids.includes(socket.data.sid)){ticGames.delete(g.key);for(const sid of g.sids)for(const s of sidSockets.get(sid)||[])s.emit('tic-closed');}
   });
 
   socket.on('message', (payload, cb) => {
