@@ -140,7 +140,7 @@ app.get('/health', (req, res) => res.type('text').send('ok'));
 // Lets the client show truthful privacy wording and know which features are live.
 app.get('/config', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE, images: IMAGES_ON, voice: IMAGES_ON, pushKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : '' });
+  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE, images: false, voice: IMAGES_ON, pushKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : '' });
 });
 
 app.get('/admin', (req, res) => {
@@ -846,6 +846,7 @@ function createReport(room, reporterSide, category, note='') {
       from: m.from,
       text: m.text,
       image: m.image || null,
+      voice: m.voice || null,
       t: m.t,
       reply: m.reply ? { id: m.reply.id, text: m.reply.text, from: m.reply.from } : null
     })),
@@ -1113,6 +1114,7 @@ function resumeRoom(socket, ref) {
       mine: m.from === side,
       text: m.text,
       image: m.image || null,
+      voice: m.voice || null,
       t: m.t,
       reply: m.reply ? { id: m.reply.id, text: m.reply.text, mine: m.reply.from === side } : null
     }))
@@ -1396,7 +1398,7 @@ function safeEqual(a, b) {
   return crypto.timingSafeEqual(sha(a), sha(b));
 }
 // Operations console: the dashboard uses Dhaka calendar days, never message text.
-const flags={random:true,follow:true,dm:true,reactions:true,images:true,voice:true,edit:true,moods:true,interests:true,signup:true,maintenance:false};
+const flags={random:true,follow:true,dm:true,reactions:true,images:false,voice:true,edit:true,moods:true,interests:true,signup:true,maintenance:false};
 const limits={length:[20,1000],grace:[5,60],friends:[1,300],rename:[0,365]};
 const copyKeys=['description','rules','privacy','terms','search','questions'];
 const defaults={...flags,length:1000,grace:12,friends:300,rename:0,theme:'dark',lang:'bn',brand:'',logo:'',color:'',credit:'',facebook:'',revision:0};
@@ -2239,6 +2241,7 @@ adminNs.on('connection', (socket) => {
             username: m.username || '',
             text: m.text,
             image: m.image || null,
+            voice: m.voice || null,
             t: m.t instanceof Date ? m.t.getTime() : m.t,
             reply: m.reply || null
           }))
@@ -3053,97 +3056,44 @@ io.on('connection', (socket) => {
     } catch (e) { ack({ ok: false }); }
   });
 
-  /* ---- Photos: browser compresses, uploads straight to Cloudinary with a one-time server signature ---- */
-  function imageUrl(publicId) {
-    return 'https://res.cloudinary.com/' + CLOUD.name + '/image/upload/' + publicId + '.jpg';
-  }
-  socket.on('img-sign', async (p, cb) => {
+  /* ---- Photo sending disabled ---- */
+  socket.on('img-sign', (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
-    const scope = p && p.scope;
-    if (!IMAGES_ON || controls.maintenance || scope !== 'dm') return ack({ ok: false, reason: 'disabled' });
-    if (!col || !socket.data.profile || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
-    if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
-    try {
-      const friend = await resolveFriend(socket.data.sid, p && p.username);
-      if (!friend || blockedSids(socket.data.sid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
-      socket.data.imgTimes = socket.data.imgTimes || [];
-      if (!windowAllowed(socket, 'imgTimes', 60000, 8)) return ack({ ok: false, reason: 'rate' });
-      const pending = socket.data.imgPending = socket.data.imgPending || new Map();
-      const now = Date.now();
-      for (const [k, exp] of pending) if (exp < now) pending.delete(k);
-      if (pending.size >= 5) return ack({ ok: false, reason: 'rate' });
-      const publicId = 'ru-strangers/' + crypto.randomBytes(9).toString('hex');
-      pending.set(publicId, now + 10 * 60 * 1000);
-      const timestamp = Math.floor(now / 1000);
-      const toSign = 'allowed_formats=jpg&public_id=' + publicId + '&timestamp=' + timestamp;
-      const signature = crypto.createHash('sha1').update(toSign + CLOUD.secret).digest('hex');
-      ack({ ok: true, cloud: CLOUD.name, apiKey: CLOUD.key, timestamp, publicId, signature });
-    } catch (e) {
-      ack({ ok: false, reason: 'error' });
-    }
+    ack({ ok: false, reason: 'disabled' });
   });
 
-  socket.on('img-send', async (p, cb) => {
+  socket.on('img-send', (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
-    try {
-      const pending = socket.data.imgPending;
-      const publicId = p && p.publicId;
-      if (!IMAGES_ON || !pending || !p || p.scope !== 'dm' || typeof publicId !== 'string' || !(pending.get(publicId) > Date.now())) return ack({ ok: false, reason: 'invalid' });
-      const mySid = socket.data.sid;
-      const image = { url: imageUrl(publicId), publicId };
-      {
-        const me = socket.data.profile;
-        if (!col || !me || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
-        if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
-        if (!windowAllowed(socket, 'dmTimes', DM_WINDOW_MS, DM_MAX)) return ack({ ok: false, reason: 'rate' });
-        const friend = await resolveFriend(mySid, p.username);
-        if (!friend || blockedSids(mySid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
-        pending.delete(publicId);
-        const at = new Date();
-        const r = await col.dms.insertOne({
-          pair: pairKey(mySid, friend.sid), from: mySid, to: friend.sid,
-          fromName: me.username, fromGender: me.gender, toName: friend.username, toGender: friend.gender,
-          text: '', image, at, seen: false
-        });
-        metric('dm'); metric('dm_image'); visit(mySid);
-        const id = String(r.insertedId);
-        emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: '', image, at: at.getTime() });
-        emitToSid(mySid, 'dm', { with: friend.username, mine: true, id, text: '', image, at: at.getTime() }, socket);
-        const alertId = crypto.randomUUID();
-        const imageAlert = { id: alertId, pair: pairKey(mySid, friend.sid), fromName: me.username, toName: friend.username, image, at: at.getTime(), opened: false };
-        await col.dmImageAlerts.insertOne({ _id: alertId, ...imageAlert, at: new Date(at) }).catch(() => {});
-        if (Date.now() - (socket.data.socialAt || 0) < 180000) guardFlag(DM_PSEUDO, 'U', 'link', 'img_suspect', '', socket, { pair: imageAlert.pair, from: me.username, to: friend.username, msgAt: at.getTime() });
-        adminNs.emit('dm-image-alert', imageAlert);
-        adminNs.emit('dm-media', { kind: 'image', pair: imageAlert.pair, from: me.username, to: friend.username, at: at.getTime() });
-        pushToSid(friend.sid, { title: 'নতুন ছবি', body: '@' + me.username + ' আপনাকে ছবি পাঠিয়েছেন', url: '/', tag: 'dm-' + mySid }).catch(() => {});
-        return ack({ ok: true, id, text: '', image, at: at.getTime() });
-      }
-    } catch (e) {
-      console.warn('[img] send failed: ' + (e && e.message ? e.message : e));
-      ack({ ok: false, reason: 'error' });
-    }
+    ack({ ok: false, reason: 'disabled' });
   });
 
-  /* ---- Voice notes (mutual-follow DMs only): same signed direct-to-Cloudinary flow as photos ---- */
+  /* ---- Voice notes (mutual-follow DMs & random chat rooms): signed direct-to-Cloudinary flow ---- */
   const VOICE_MAX_SEC = 60;
   function voiceUrl(publicId) {
     return 'https://res.cloudinary.com/' + CLOUD.name + '/video/upload/' + publicId + '.mp3';
   }
   socket.on('voice-sign', async (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
-    if (!IMAGES_ON || controls.maintenance) return ack({ ok: false, reason: 'disabled' });
-    if (!col || !socket.data.profile || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
+    const scope = p && p.scope === 'room' ? 'room' : 'dm';
+    if (!IMAGES_ON || controls.maintenance || controls.voice === false) return ack({ ok: false, reason: 'disabled' });
     if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
     try {
-      const friend = await resolveFriend(socket.data.sid, p && p.username);
-      if (!friend || blockedSids(socket.data.sid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
+      if (scope === 'room') {
+        const r = roomOf.get(socket.id);
+        const partner = partnerOf(socket);
+        if (!r || !partner) return ack({ ok: false, reason: 'no_partner' });
+      } else {
+        if (!col || !socket.data.profile || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
+        const friend = await resolveFriend(socket.data.sid, p && p.username);
+        if (!friend || blockedSids(socket.data.sid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
+      }
       if (!windowAllowed(socket, 'voiceTimes', 60000, 8)) return ack({ ok: false, reason: 'rate' });
       const pending = socket.data.voicePending = socket.data.voicePending || new Map();
       const now = Date.now();
-      for (const [k, exp] of pending) if (exp < now) pending.delete(k);
+      for (const [k, item] of pending) if ((item && item.exp ? item.exp : item) < now) pending.delete(k);
       if (pending.size >= 5) return ack({ ok: false, reason: 'rate' });
       const publicId = 'ru-strangers/voice/' + crypto.randomBytes(9).toString('hex');
-      pending.set(publicId, now + 10 * 60 * 1000);
+      pending.set(publicId, { exp: now + 10 * 60 * 1000, scope });
       const timestamp = Math.floor(now / 1000);
       const formats = 'webm,ogg,oga,opus,mp4,m4a,mp3,wav,aac,3gp,mka';
       const toSign = 'allowed_formats=' + formats + '&public_id=' + publicId + '&timestamp=' + timestamp;
@@ -3159,16 +3109,60 @@ io.on('connection', (socket) => {
     try {
       const pending = socket.data.voicePending;
       const publicId = p && p.publicId;
-      if (!IMAGES_ON || !pending || typeof publicId !== 'string' || !(pending.get(publicId) > Date.now())) return ack({ ok: false, reason: 'invalid' });
+      const meta = pending && typeof publicId === 'string' ? pending.get(publicId) : null;
+      const exp = meta && typeof meta === 'object' ? meta.exp : meta;
+      if (!IMAGES_ON || controls.maintenance || controls.voice === false || !meta || !(exp > Date.now())) return ack({ ok: false, reason: 'invalid' });
+      const scope = meta && typeof meta === 'object' && meta.scope === 'room' ? 'room' : 'dm';
+      if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
+      const dur = Math.max(1, Math.min(VOICE_MAX_SEC, Math.round(Number(p.dur) || 1)));
+      const voice = { url: voiceUrl(publicId), publicId, dur };
+
+      if (scope === 'room') {
+        const r = roomOf.get(socket.id);
+        const partner = partnerOf(socket);
+        if (!r || !partner) return ack({ ok: false, reason: 'no_partner' });
+        const rate = checkMsgRate(socket);
+        if (rate) {
+          if (rate !== 'muted') guardFlag(r.room, r.side, 'flood', rate === 'muted_now' ? 'muted' : 'rate', '', socket);
+          return ack({ ok: false, reason: rate === 'muted_now' ? 'muted' : rate });
+        }
+        pending.delete(publicId);
+        const room = r.room;
+        metric('messages'); metric('room_voice'); visit(socket.data.sid); room.count += 1;
+        const id = room.count;
+        const msgTime = Date.now();
+        const senderName = socket.data.profile ? socket.data.profile.username : '';
+        const entry = { id, from: r.side, sid: socket.data.sid, username: senderName, text: '', voice, t: msgTime, reply: null };
+        room.buf.push(entry);
+        if (room.buf.length > ROOM_BUFFER_MAX) room.buf.shift();
+        if (SHEET_WEBHOOK_URL && room.log.length < ARCHIVE_MSG_MAX) room.log.push(entry);
+        if (col && room.dbId) {
+          chatStore(room)
+            .updateOne(
+              { _id: room.dbId },
+              {
+                $push: { messages: entry },
+                $set: {
+                  count: room.count,
+                  userA: userMeta(room.a),
+                  userB: userMeta(room.b),
+                  updatedAt: new Date(msgTime)
+                }
+              }
+            )
+            .catch((e) => console.warn('[db] chat voice save failed: ' + (e && e.message ? e.message : e)));
+        }
+        partner.emit('message', { id, t: msgTime, text: '', voice, reply: null });
+        adminNs.to('watch:' + room.id).emit('room-msg', { roomId: room.id, msg: entry });
+        return ack({ ok: true, id, t: msgTime, text: '', voice });
+      }
+
       const me = socket.data.profile, mySid = socket.data.sid;
       if (!col || !me || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
-      if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
       if (!windowAllowed(socket, 'dmTimes', DM_WINDOW_MS, DM_MAX)) return ack({ ok: false, reason: 'rate' });
       const friend = await resolveFriend(mySid, p.username);
       if (!friend || blockedSids(mySid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
       pending.delete(publicId);
-      const dur = Math.max(1, Math.min(VOICE_MAX_SEC, Math.round(Number(p.dur) || 1)));
-      const voice = { url: voiceUrl(publicId), publicId, dur };
       const at = new Date();
       const r = await col.dms.insertOne({
         pair: pairKey(mySid, friend.sid), from: mySid, to: friend.sid,
