@@ -4,7 +4,8 @@
   "description": "Anonymous 1-on-1 text chat for Rajshahi University students. Anonymous username + gender, mutual-follow messaging, MongoDB Atlas storage.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test integration.test.js"
   },
   "engines": {
     "node": ">=20.19.0"
@@ -15,5 +16,9 @@
     "mongodb": "^7.10.1",
     "socket.io": "^4.7.5",
     "web-push": "^3.6.7"
+  },
+  "devDependencies": {
+    "mongodb-memory-server-core": "^12.1.0",
+    "socket.io-client": "^4.8.4"
   }
 }

@@ -1001,7 +1001,9 @@
       tiles(out,{'সক্রিয় ব্যবহারকারী':(m.newUsers||0)+(m.returning||0),'নতুন প্রোফাইল':m.profiles||0,'মেসেজ ও ডিএম':(m.messages||0)+(m.dm||0),'ম্যাচ':m.matches||0,'গড় সময়':avg(m.duration,m.ended),'ম্যাচের অপেক্ষা':avg(m.wait,2*m.matches),'ব্যস্ততম ম্যাচের সময়':max?max.slice(4)+':00':'—','কথা শুরু':pct(m.started,m.ended)});
       if(full){const pos=(m.rating3||0)+(m.rating4||0),neg=(m.rating1||0)+(m.rating2||0);
         tiles(out,{'নতুন':m.newUsers||0,'ফিরেছেন':m.returning||0,'১৫ সেকেন্ডে নেক্সট':pct(m.skips,m.ended),'মিউচুয়াল ফলো':m.mutual||0,'ফলো থেকে বন্ধু':pct(m.mutual,m.follows),'ইতিবাচক রেটিং':pct(pos,pos+neg),'নেতিবাচক রেটিং':pct(neg,pos+neg),'সম্পন্ন চ্যাট':m.ended||0});
-        tiles(out,{'DM ছবি':m.dm_image||0,'DM ভয়েস':m.dm_voice||0,'DM রিঅ্যাকশন':m.dm_react||0,'রিকোয়েস্ট Reject':m.follow_declined||0,'নতুন ফলো':m.follows||0});
+        tiles(out,{'র‍্যান্ডম ভয়েস':m.room_voice||0,'ভয়েস আপলোড (MB)':((m.voiceBytes||0)/1048576).toFixed(2),'DM ভয়েস':m.dm_voice||0,'DM রিঅ্যাকশন':m.dm_react||0,'রিকোয়েস্ট Reject':m.follow_declined||0,'নতুন ফলো':m.follows||0});
+        if(d.persistent)tiles(out,{'আগের সমান সময়ে নতুন':m.previousNew,'নতুন ব্যবহারকারীর পরিবর্তন':m.netNewChange});
+        if(operator!=='moderator')out.append(button('Cloudinary · মোট স্টোরেজ',async()=>{const info=await ask('storage',{},true);out.append(el('p','isub',info?'সব ফাইল · '+(info.bytes/1048576).toFixed(2)+' MB':'স্টোরেজের হিসাব পাওয়া যায়নি'));}));
         const topics=Object.keys(m).filter(k=>/^(topic|mood)_/.test(k)).sort((a,b)=>m[b]-m[a]);out.append(el('b','','ম্যাচে মুড ও আগ্রহ'));for(const k of topics)out.append(el('div','audit',k.replace('_',' · ')+' — '+m[k]));
       }else out.append(button('বিস্তারিত দেখুন',()=>openTool('stats')));
     }range.onchange=update;update();box.append(button('রিফ্রেশ',update));
@@ -1010,9 +1012,10 @@
     async function load(){const d=await ask('users',{search:f.value.trim().replace(/^@/,'')});if(!d)return;list.replaceChildren();if(!d.items.length)list.append('ফলাফল নেই');for(const u of d.items)list.append(button('@'+u.username,()=>openUserDrawer(u.sid)));}
     f.onkeydown=e=>{if(e.key==='Enter')load()};box.append(f,button('খুঁজুন',load),list);load();}
   async function person(box,sid){const d=await ask('person',{sid});if(!d||!box.isConnected)return;const u=d.user;
-    const icons=['👤','🐼','🦊','🐱','🐯','🐰','🐨','🐸','🐧','🦉','🐳','🐥','🐵','🦁','🐹','🐶','🦄','🐙'];
+    const icons=['👤','🐼','🦊','🐱','🐯','🐰','🐨','🐸','🐧','🦉','🐳','🐥','🐵','🦁','🐹','🐶','🦄','🐙','🦦','🦖','🐝','🦋','🐲','🐬','🦜','🐣','🐺','🦩','🐢','🦥'];
     box.append(el('b','',icons[u.avatar]+'  @'+(u.username||'Guest')+' · '+(u.gender||'—')),el('p','',u.bio||'—'),el('small','isub',[u.mood,...u.interests].filter(Boolean).join(' · ')));
     tiles(box,{'অবস্থা':d.banned?'Banned':d.muted?'Muted':d.online?'Online':'Offline','রিপোর্ট':d.count,'প্রোফাইল তৈরি':d.created?fmtStamp(d.created):'—','শেষ সক্রিয়':d.online?'এখন':d.last?fmtStamp(d.last):'—','সংরক্ষিত চ্যাট':d.chats.count||0,'গড় সময়':d.chats.duration?fmtDur(d.chats.duration):'—'});
+    if(u.username&&operator==='owner')box.append(button(u.verified?'যাচাই সরান':'শিক্ষার্থী যাচাই',async()=>{if(confirm(u.verified?'ব্যাজ সরাবেন?':'বিশ্ববিদ্যালয়ের পরিচয় আলাদাভাবে নিশ্চিত করেছেন?')&&await ask('verify',{sid,value:!u.verified}))loadUserActivity(sid);}));
     if(u.username)for(const k of ['bio','username'])box.append(button(k+' রিসেট',async()=>{if(confirm('@'+u.username+' · '+k+' রিসেট করবেন?')&&await ask('reset',{sid,field:k}))loadUserActivity(sid);}));
     if(d.muted)box.append(button('মিউট তুলুন',async()=>{if(await ask('sanction',{sid,minutes:-2,reason:'manual unmute'}))loadUserActivity(sid);}));
     box.append(el('b','','সাম্প্রতিক পদক্ষেপ'));historyList(box,d.history);
@@ -1021,7 +1024,7 @@
     const form=el('form','opout');box.append(form);
     const add=(name,label,type='text')=>setting(form,label,field(name,type,c[name]));
     if(key==='controls'){
-      for(const [k,v] of Object.entries({random:'র‍্যান্ডম চ্যাট',follow:'ফলো',dm:'ব্যক্তিগত বার্তা',reactions:'রিঅ্যাকশন',images:'DM ছবি পাঠানো',voice:'DM ভয়েস মেসেজ',edit:'প্রোফাইল পরিবর্তন',moods:'মুড ম্যাচিং',interests:'আগ্রহ ম্যাচিং',signup:'নতুন প্রোফাইল',maintenance:'মেইনটেন্যান্স মোড'}))add(k,v,'checkbox');
+      for(const [k,v] of Object.entries({random:'র‍্যান্ডম চ্যাট',follow:'ফলো',dm:'ব্যক্তিগত বার্তা',reactions:'রিঅ্যাকশন',voice:'ভয়েস · র‍্যান্ডম ও DM',edit:'প্রোফাইল পরিবর্তন',moods:'মুড ম্যাচিং',interests:'আগ্রহ ম্যাচিং',signup:'নতুন প্রোফাইল',maintenance:'মেইনটেন্যান্স মোড'}))add(k,v,'checkbox');
       for(const [k,v,min,max]of [['length','মেসেজের অক্ষর',20,1000],['grace','রিকানেক্ট (সেকেন্ড)',5,60],['friends','সর্বোচ্চ ফলো',1,300],['rename','নাম বদলের বিরতি (দিন)',0,365]]){const n=add(k,v,'number');n.min=min;n.max=max;n.required=true;}
       setting(form,'ডিফল্ট ভাষা',pick('lang',{bn:'বাংলা',en:'English'},c.lang));setting(form,'ডিফল্ট থিম',pick('theme',{dark:'Dark',light:'Light',system:'System'},c.theme));
     }else{
@@ -1800,7 +1803,8 @@
       if (!reportsData.length) { host.appendChild(el('div', 'empty', 'এখন কোনো রিপোর্ট নেই।')); return; }
       const filtered=reportsData.filter(r=>(category==='all'||category===(r.category||'other'))&&(statusFilter==='all'||statusFilter===statusOf(r)));
       if(!filtered.length)host.append(el('div','empty','এই ফিল্টারে রিপোর্ট নেই।'));
-      filtered.forEach(function (r) {
+      const urgent=r=>!r.reviewed&&['sexual','abuse','fraud'].includes(r.category);
+      filtered.sort((a,b)=>Number(urgent(b))-Number(urgent(a))).forEach(function (r) {
         var u = r.reported || {};
         var row = el('div', 'item' + (!r.reviewed ? ' rep' : ''));
         row.appendChild(el('span', 'av red', '🚩'));
@@ -1808,6 +1812,7 @@
         var top = el('div', 'itop');
         top.appendChild(el('b', '', (u.username ? '@' + u.username : 'User ' + u.side) + ' · #' + r.roomId));
         top.appendChild(el('span', 'pill ' + (r.reviewed ? 'on' : 'red'), statuses[statusOf(r)]));
+        if(urgent(r))top.append(el('span','pill red','জরুরি'));
         top.append(el('span','pill',reasons[r.category]||reasons.other));
         if (r.banned) top.appendChild(el('span', 'pill warn', 'BANNED'));
         main.appendChild(top);
@@ -2054,7 +2059,7 @@
     chatCard.appendChild(el('div', 'card-h', '💬 রিপোর্টের সময় মেসেজ স্ন্যাপশট (' + (r.messages ? r.messages.length : 0) + ')'));
     var stream = el('div', 'chat-stream');
     if (!r.messages || !r.messages.length) stream.appendChild(el('div', 'empty', 'কোনো মেসেজ ছিল না।'));
-    else r.messages.forEach(function (m) { stream.appendChild(buildBubble(m, null, null)); });
+    else r.messages.forEach(function (m) { if(r.focus&&r.focus===m.id)stream.append(el('b','pill red','রিপোর্ট করা বার্তা ↓'));stream.appendChild(buildBubble(m, null, null)); });
     chatCard.appendChild(stream);
     body.appendChild(chatCard);
 
