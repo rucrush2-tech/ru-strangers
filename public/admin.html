@@ -783,7 +783,6 @@
   var chatsData = [];
   var reportsData = [];
   var supportData = [];
-  var pendingPhotoAlerts = [];
   var guardData = [];
   var bansData = [];
   var bansAt = 0;
@@ -2014,22 +2013,6 @@
     });
     foot.appendChild(form);
   }
-  function openDmPhotoAlert(alert) {
-    if (!alert || !alert.pair) return;
-    if (alert.id && socket) socket.emit('dm-image-seen', { id: alert.id }, function () {});
-    pendingPhotoAlerts = pendingPhotoAlerts.filter(function (item) { return item.id !== alert.id; });
-    openChatDrawer('dm', alert.pair);
-  }
-  function showDmPhotoAlert(alert, pendingCount) {
-    if (!alert || !alert.pair) return;
-    var count = Number(pendingCount) || 1;
-    alertSound();
-    toast('📷 ' + (alert.fromName || 'একজন ইউজার') + ' → ' + (alert.toName || 'বন্ধু') +
-      (count > 1 ? ' · ' + count + 'টি নতুন ছবি' : ' · নতুন DM ছবি'), {
-      alert: true, ms: 6500, onClick: function () { openDmPhotoAlert(alert); }
-    });
-  }
-
   function openReportDrawer(id) {
     currentReportId = id;
     renderReportDrawer();
@@ -2153,17 +2136,6 @@
         var thread = supportData.find(function (t) { return t.sid === d.sid; });
         loadSupportThread(d.sid, thread && thread.username || '');
       }
-    });
-    // Moderators cannot open DM threads, so they are not shown photo alerts they could not act on.
-    socket.on('dm-image-alerts', function (list) {
-      if (operator === 'moderator') return;
-      pendingPhotoAlerts = Array.isArray(list) ? list : [];
-      if (pendingPhotoAlerts.length) showDmPhotoAlert(pendingPhotoAlerts[0], pendingPhotoAlerts.length);
-    });
-    socket.on('dm-image-alert', function (alert) {
-      if (!alert || !alert.pair || operator === 'moderator') return;
-      pendingPhotoAlerts = [alert].concat(pendingPhotoAlerts.filter(function (item) { return item.id !== alert.id; }));
-      showDmPhotoAlert(alert, 1);
     });
     socket.on('dm-media', function (m) {
       if (operator === 'moderator' || !m) return;

@@ -1849,9 +1849,6 @@ adminNs.on('connection', (socket) => {
   socket.emit('bans', banList());
   if (col) {
     getSupportThreads().then(list => socket.emit('support-inbox', list)).catch(() => {});
-    col.dmImageAlerts.find({ opened: false }).sort({ at: -1 }).limit(30).toArray()
-      .then(list => socket.emit('dm-image-alerts', list.map(a => ({ ...a, at: a.at ? a.at.getTime() : 0 }))))
-      .catch(() => {});
   }
 
   socket.on('support-list', async (cb) => {
