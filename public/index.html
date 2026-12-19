@@ -801,25 +801,26 @@
   .dm-jump.in{opacity:1;transform:none;pointer-events:auto}.dm-jump svg{width:20px;height:20px}.dm-jump[data-n]:not([data-n="0"])::after{content:attr(data-n);position:absolute;top:-6px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
   /* composer */
   .dm-bot{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
-  #dmForm{padding:3px 4px 3px 4px;border-radius:26px;min-height:46px;gap:2px}
-  #dmForm .imgbtn{margin:0;background:none;box-shadow:none;color:var(--chat1);width:38px;height:38px;transition:width .25s var(--ease-ios),opacity .2s,transform .15s;overflow:hidden}
-  #dmForm .imgbtn svg{width:24px;height:24px}#dmForm .micbtn{color:#f43f5e}
-  #dmForm.has-text .imgbtn{width:0;opacity:0;pointer-events:none;padding:0}
-  #dmForm input{padding-left:6px}
+  #dmForm,#composer{padding:3px 4px 3px 4px;border-radius:26px;min-height:46px;gap:2px}
+  #dmForm .imgbtn,#composer .imgbtn{margin:0;background:none;box-shadow:none;color:var(--chat1);width:38px;height:38px;transition:width .25s var(--ease-ios),opacity .2s,transform .15s;overflow:hidden}
+  #dmForm .imgbtn svg,#composer .imgbtn svg{width:24px;height:24px}#dmForm .micbtn,#composer .micbtn{color:#f43f5e}
+  #dmForm.has-text .imgbtn,#composer.has-text .imgbtn{width:0;opacity:0;pointer-events:none;padding:0}
+  #dmForm input,#composer input{padding-left:6px}
   #dmForm .send{width:38px;height:38px;transition:transform .3s var(--spring),opacity .2s}
   .dmrec{min-height:46px;padding:4px 5px}.dmrec b{color:var(--label)}.dmrec.live .recwave u{animation:none;transition:height .08s}
   /* voice bubbles */
   .vmsg{min-width:min(60vw,230px);gap:9px}.vmsg .vwave{flex:1;display:flex;align-items:center;gap:2px;height:30px}
   .vmsg .vwave u{flex:1;min-width:2px;border-radius:2px;background:currentColor;opacity:.35;transition:opacity .12s}.vmsg .vwave u.on{opacity:1}
   .vmsg.playing .vp{animation:vpp 1.4s infinite}@keyframes vpp{50%{transform:scale(1.08)}}
-  #dmMsgs .row.me .vmsg .vp svg{fill:var(--chat2)}#dmMsgs .row.me .vmsg .vp{background:#fff}#dmMsgs .row.them .vmsg .vp{background:var(--chat1)}#dmMsgs .row.them .vmsg .vp svg{fill:#fff}
+  #dmMsgs .row.me .vmsg .vp svg,#messages .row.me .vmsg .vp svg{fill:var(--chat2)}#dmMsgs .row.me .vmsg .vp,#messages .row.me .vmsg .vp{background:#fff}#dmMsgs .row.them .vmsg .vp,#messages .row.them .vmsg .vp{background:var(--chat1)}#dmMsgs .row.them .vmsg .vp svg,#messages .row.them .vmsg .vp svg{fill:#fff}
+  #messages .bubble.vbub{padding:8px 12px 8px 8px}
   .micbtn{background:linear-gradient(135deg,#f43f5e,#f59e0b);box-shadow:0 4px 12px #f43f5e55;margin-left:0}
   .dmrec{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 8px;border-radius:999px;background:var(--glass-card);border:1px solid var(--glass-border)}.dmrec[hidden]{display:none}
   .recx{width:34px;height:34px;border:0;border-radius:50%;display:grid;place-items:center;background:#ff453a22;color:#ff453a}.recx svg{width:19px;height:19px}
   .recdot{width:10px;height:10px;border-radius:50%;background:#ff453a;animation:recp 1s infinite}@keyframes recp{50%{opacity:.25}}
   .dmrec b{font-variant-numeric:tabular-nums;min-width:38px}.recwave{flex:1;display:flex;align-items:center;gap:4px;height:26px}.recwave u{flex:1;max-width:6px;height:6px;border-radius:3px;background:var(--label2);animation:recw 1s ease-in-out infinite}
   .recwave u:nth-child(2){animation-delay:.12s}.recwave u:nth-child(3){animation-delay:.24s}.recwave u:nth-child(4){animation-delay:.36s}.recwave u:nth-child(5){animation-delay:.48s}.recwave u:nth-child(6){animation-delay:.6s}.recwave u:nth-child(7){animation-delay:.72s}@keyframes recw{50%{height:22px}}
-  .dm-bot.recording #dmForm{display:none}
+  .dm-bot.recording #dmForm,#chatBottom.recording #composer{display:none}
   .vmsg{display:flex;align-items:center;gap:10px;min-width:min(58vw,210px);padding:2px 2px;border:0;background:none;color:inherit;font:inherit;text-align:left}
   .vmsg .vp{width:36px;height:36px;flex:none;border-radius:50%;display:grid;place-items:center;background:currentColor}.vmsg .vp svg{width:16px;height:16px;fill:var(--vbg,#fff);stroke:none}
   .vmsg .vbar{flex:1;height:5px;border-radius:3px;background:#8884;overflow:hidden}.vmsg .vbar i{display:block;height:100%;width:0;background:currentColor;border-radius:3px}
@@ -828,8 +829,9 @@
   .imgmsg.blur img{filter:blur(24px) saturate(1.1);transform:scale(1.2);min-height:140px}.imgmsg span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:8px 15px;border-radius:999px;background:#000b;color:#fff;font-size:13px;font-weight:650;white-space:nowrap}
   #imgView{position:fixed;inset:0;z-index:300;background:#000f;display:grid;place-items:center}#imgView[hidden]{display:none}#imgViewImg{max-width:100%;max-height:100%;object-fit:contain}#imgViewX{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:50%;border:0;background:#fff3;color:#fff;font-size:20px}
 </style>
+<link rel="stylesheet" href="/refresh.css">
 </head>
-<body>
+<body><div id="offline" role="status" hidden><span id="netText">সংযোগ নেই</span> <button id="retryNet">আবার চেষ্টা করুন</button></div>
 <div id="app"><aside id="siteBanner" role="status" hidden></aside>
   <div class="ambient" aria-hidden="true"></div>
 
@@ -883,7 +885,7 @@
       </div>
     </div>
 
-    <div class="shortcuts"><button id="settings" class="option"></button></div>
+    <div class="shortcuts"><button class="option" id="matchPrefs"></button><button id="settings" class="option"></button></div>
     <div hidden id="rulesSource"><div class="sec-h" id="rulesH">কমিউনিটি নিয়ম</div>
     <div class="group">
       <div class="cell rule"><span class="n">১</span><p>কাউকে হয়রানি, গালিগালাজ, হুমকি বা অশালীন আচরণ করা যাবে না।</p></div>
@@ -905,16 +907,6 @@
     </footer>
   </section>
 
-  <input id="imgCam" class="filein" type="file" accept="image/*" capture="environment" tabindex="-1">
-  <input id="imgGal" class="filein" type="file" accept="image/*,.heic,.heif,.webp" tabindex="-1">
-  <div id="imgSheet" class="sheet-bg" hidden><section class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>
-    <h3 id="imgSheetH">ছবি পাঠান</h3>
-    <div class="imgopts"><button id="imgCamBtn" type="button"><span class="ic">📷</span><b id="imgCamT">ক্যামেরা</b><small id="imgCamS">Camera</small></button>
-    <label id="imgGalBtn" for="imgGal" role="button"><span class="ic">🖼️</span><b id="imgGalT">গ্যালারি</b><small id="imgGalS">Gallery</small></label></div>
-    <button id="imgSheetX" class="sbtn plain" type="button">বাতিল</button></section></div>
-  <div id="imgPrev" class="sheet-bg" hidden><section class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>
-    <img id="imgPrevImg" alt=""><p id="imgPrevInfo" class="sub"></p>
-    <button id="imgPrevSend" class="btn-primary" type="button">পাঠান</button><button id="imgPrevX" class="sbtn plain" type="button">বাতিল</button></section></div>
   <div id="imgView" hidden><img id="imgViewImg" alt=""><button id="imgViewX" type="button" aria-label="Close">✕</button></div>
 
   <dialog id="hall" aria-labelledby="hallTitle">
@@ -1019,13 +1011,18 @@
           <span class="c-tx">Block &amp; Next</span>
         </button>
       </div>
-      <form id="composer" class="pill" autocomplete="off">
-        <button id="imgBtn" class="imgbtn" type="button" aria-label="Photo" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.7"/><path d="M4.5 17l4.6-4.6a1.6 1.6 0 012.2 0L15 16l1.6-1.6a1.6 1.6 0 012.2 0l1.7 1.7"/></svg></button>
+      <div id="chatRecording" class="voiceFlag" hidden></div><form id="composer" class="pill" autocomplete="off">
+        <button id="chatMicBtn" class="imgbtn micbtn" type="button" aria-label="Voice message" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button>
         <input id="msgInput" type="text" maxlength="1000" placeholder="মেসেজ লিখুন…" enterkeyhint="send" autocomplete="off" disabled>
         <button id="sendBtn" class="send" type="submit" aria-label="Send">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </button>
       </form>
+      <div id="chatRec" class="dmrec" hidden>
+        <button id="chatRecX" class="recx" type="button" aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+        <span class="recdot"></span><b id="chatRecT">0:00</b><i class="recwave"><u></u><u></u><u></u><u></u><u></u><u></u><u></u></i>
+        <button id="chatRecSend" class="send" type="button" aria-label="Send voice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </div>
     </div>
   </section>
 
@@ -1142,14 +1139,13 @@
         </div>
       </div>
       <div class="r">
-        <button id="dmUnfollow" class="funf" type="button">Unfollow</button>
+        <button type="button" class="icon-btn" id="dmTools" aria-label="Chat settings">•••</button><button id="dmUnfollow" class="funf" type="button">Unfollow</button>
       </div>
     </header>
     <div id="dmMsgs" class="dm-msgs" aria-live="polite"></div>
     <button id="dmJump" class="dm-jump" type="button" aria-label="Latest"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
     <div class="dm-bot glass">
-      <form id="dmForm" class="pill" autocomplete="off">
-        <button id="dmImgBtn" class="imgbtn" type="button" aria-label="Photo" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="4"/><circle cx="9" cy="10" r="1.7"/><path d="M4.5 17l4.6-4.6a1.6 1.6 0 012.2 0L15 16l1.6-1.6a1.6 1.6 0 012.2 0l1.7 1.7"/></svg></button>
+      <div id="dmRecording" class="voiceFlag" hidden></div><form id="dmForm" class="pill" autocomplete="off">
         <button id="dmMicBtn" class="imgbtn micbtn" type="button" aria-label="Voice message" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/></svg></button>
         <input id="dmInput" type="text" maxlength="1000" placeholder="মেসেজ লিখুন…" enterkeyhint="send" autocomplete="off">
         <button id="dmSend" class="send" type="submit" aria-label="Send DM">
@@ -1261,7 +1257,7 @@
     var node=Array.from(document.querySelector(selector).childNodes).find(function(n){return n.nodeType===3 && n.textContent.trim();});
     if(node) copies.push(function(){ node.textContent=uiText(bn,en); });
   }
-label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT','ক্যামেরা','Camera');label('#imgCamS','Camera','ক্যামেরা');label('#imgGalT','গ্যালারি','Gallery');label('#imgGalS','Gallery','গ্যালারি');label('#imgSheetX,#imgPrevX','বাতিল','Cancel');label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট','Campus group chat');label('#settings','সেটিংস','Settings');label('#privacyLink','গোপনীয়তা ও শর্তাবলি','Terms & Conditions · Privacy');
+label('#matchPrefs','ম্যাচের পছন্দ','Match preferences');label('#netText','সংযোগ নেই · আবার যুক্ত হচ্ছে…','Offline · reconnecting…');label('#retryNet','আবার চেষ্টা করুন','Retry');label('#hallOpen','ক্যাম্পাস গ্রুপ চ্যাট','Campus group chat');label('#settings','সেটিংস','Settings');label('#privacyLink','গোপনীয়তা ও শর্তাবলি','Terms & Conditions · Privacy');
   label('#language','EN' ,'বাংলা'); label('#language','Switch to English','বাংলায় দেখুন','aria-label');
   fragment('#island > span',' অনলাইন',' Online');
   label('.lead','রাজশাহী বিশ্ববিদ্যালয়ের নতুন কারও সঙ্গে পরিচিত হোন।','Meet someone new from the University of Rajshahi.');
@@ -1387,7 +1383,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
 
   // Auth is a function so every (re)connect sends the latest resume token.
   var guestId = '';
-  var socket = io({ auth: function (cb) { cb({ sid: sid, rt: getRt() }); } });
+  var socket = io({ auth: function (cb) { cb({ sid, rt:getRt(),prefs:preferences(),device:getStored('ru_device') }); } });
 
   /* Spring page transition between Landing and Chat */
   function showScreen(name) {
@@ -1481,7 +1477,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     }
   }
 
-  function addMsg(id, text, who, reply,at,image) {
+  function addMsg(id, text, who, reply,at,image,voice) {
     total=Math.max(total,id);
     removeSafety();
     var stick = nearBottom();
@@ -1494,7 +1490,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     b.className = 'bubble tail';
     if (reply && typeof reply === 'object') {
       var q = document.createElement('div'), qn = document.createElement('b'), qt = document.createElement('span');
-      q.className = 'quote';
+      q.className = 'quote';q.dataset.ref=reply.id;
       qn.textContent = reply.mine ? uiText("আপনি","You") : uiText("অপরিচিত","Stranger");
       qt.textContent = String(reply.text || '');
       q.appendChild(qn); q.appendChild(qt);
@@ -1502,9 +1498,10 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       b.appendChild(q);
     }
     if (okImg(image)) { b.classList.add('media'); b.appendChild(imageNode(image, who === 'me')); }
-    if (text || !okImg(image)) {
+    if (okVoice(voice)) { b.classList.add('vbub'); mountVoice(b,voice); }
+    if (text || (!okImg(image) && !okVoice(voice))) {
       var tn = document.createElement('div');
-      tn.textContent = text; // XSS-safe
+      tn.className='btxt';tn.textContent = text; // XSS-safe
       b.appendChild(tn);
     }
     wrap.appendChild(b); row.appendChild(wrap);
@@ -1515,8 +1512,8 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     rec.clock=new Date(at||Date.now()).toLocaleTimeString(english?'en-GB':'bn-BD',{hour:'2-digit',minute:'2-digit'});
     wrap.append(node('time',rec.clock+(rec.mine&&id>seenUpTo?' · '+tr('পাঠানো হয়েছে','Sent'):'')));
     if(!rec.mine)socket.emit('received',id);
-    press(rec);msgs.set(id, rec);
-    b.addEventListener('click', function () { if (!rec.dragged) onBubbleTap(rec); });
+    if(voice)rec.text='🎙';press(rec);msgs.set(id, rec);moreMessage(row,rec.mine,false);
+    b.addEventListener('click', function (ev) { if (!rec.dragged && !ev.target.closest('.vmsg')) onBubbleTap(rec); });
     attachSwipe(rec);
     trimDom();
     if (who === 'them') { if (id > lastThemId) lastThemId = id; sendSeen(); }
@@ -1910,7 +1907,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     renderPartnerAvatar(partnerGender);
     var title = partnerUsername ? partnerUsername : (partnerData && partnerData.guest) || uiText("অপরিচিত","Stranger");
     var sub = partnerGender ? uiText('সংযুক্ত · ','Connected · ') + genderLabel(partnerGender) : uiText('সংযুক্ত','Connected');
-    setStatus(title, sub, true);
+    setStatus(title+(partnerData.verified?' ✓':''), sub, true);
   }
 
   function renderFollowBtn() {
@@ -1953,6 +1950,8 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     var chatting = s === 'chatting';
     input.disabled = !chatting;
     if (!chatting) {
+      $('chatRecording').hidden=true;if(curVoice&&dmView.hidden)curVoice.pause();
+      if (typeof recCleanup === 'function') recCleanup('room');
       removeSafety();
       input.value = ''; pill.classList.remove('has-text');
       selfReconnecting = false; clearTimeout(selfT); showReconn(false);
@@ -1961,6 +1960,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       partnerGender = ''; partnerFollowState = 'none'; partnerUsername = '';
       unreadInChat = 0; updateScrollPill();
     }
+    if (typeof syncVoiceButtons === 'function') syncVoiceButtons();
     reportBtn.disabled = !chatting;
     nextBtn.disabled = s === 'waiting';
     nextBtn.classList.toggle('primary', s === 'ended');
@@ -2015,7 +2015,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   });
 
   startBtn.addEventListener('click', function () {
-    if (startBtn.disabled) return;
+    if (startBtn.disabled||!socket.connected){connection();return;}
     if (!agree.checked) { confirmRules(function () { startBtn.click(); }); return; }
     ensureAudio();
     if (!myProfile && appConfig.requireProfile) {
@@ -2030,17 +2030,18 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   });
 
   /* ---------- Report ---------- */
-  reportBtn.onclick=()=>{
+  reportBtn.onclick=()=>reportMessage();
+  function reportMessage(id){let category="other";
     if(state!=='chatting'||reportBtn.classList.contains('done'))return;
     dialog(tr('রিপোর্ট করুন','Report'));
-    const rt=getRt(), note=node('textarea',null,'reportNote');
+    reportCategory(v=>category=v);const rt=getRt(), note=node('textarea',null,'reportNote');
     note.rows=4;note.maxLength=300;note.placeholder=tr('রিপোর্টের কারণ বা অপরাধ লিখুন…','Write the reason or offence…');
     const send=action(tr('রিপোর্ট পাঠান','Send report'),async()=>{
       const text=note.value.trim();
       if(text.length<3){note.focus();return;}
       if(state!=='chatting'||rt!==getRt())return;
       send.disabled=true;closePanel();
-      if(await request('report',{category:'other',note:text})&&getRt()===rt){reportBtn.classList.add('done');toast(tr('রিপোর্ট পাঠানো হয়েছে','Report sent'));}
+      if(await request('report',{id,category,note:text})&&getRt()===rt){reportBtn.classList.add('done');toast(tr('রিপোর্ট পাঠানো হয়েছে','Report sent'));}
     },'btn-primary');
     content.append(note,send,action(tr('বাতিল','Cancel'),closePanel));
     note.focus();
@@ -2201,7 +2202,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
 
   pill.addEventListener('submit', function (e) {
     e.preventDefault();
-    if (state !== 'chatting') return;
+    if(state!=='chatting'||!socket.connected)return;
     var t = input.value.trim();
     if (!t) return;
     if (t.length > 1000) { addSys(REASONS.too_long); return; }
@@ -2214,8 +2215,11 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     stopTyping();
     clearReply();
     hideIce();
-    socket.timeout(5000).emit('message', { text: f.text, replyTo: rp }, function (err, res) {
-      if (err) { addSys(uiText("মেসেজ পাঠানো যায়নি। আবার চেষ্টা করুন।","Could not send. Try again.")); return; }
+    const original=started;
+    socket.timeout(5000).emit('message', { started:original,text:f.text,replyTo:rp }, function (err, res) {
+      if(original!==started||state!=='chatting')return;
+      if(err){const retry=action(tr('পাঠানো নিশ্চিত নয় · আবার চেষ্টা','Not confirmed · retry'),()=>{if(original!==started||input.value||!socket.connected)return;retry.remove();input.value=t;pill.requestSubmit()});box.insertBefore(retry,typingRow);scrollDown();return;}
+
       if (res && res.ok) {
         addMsg(res.id, res.text, 'me', res.reply,res.t);
         if (res.warn === 'privacy') addSys(uiText("⚠️ এই ধরনের ব্যক্তিগত তথ্য শেয়ার করা থেকে বিরত থাকুন। আপনার ID ban হতে পারে।","Please do not share personal information like this. Your ID may be banned."));
@@ -2282,8 +2286,8 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   });
 
   socket.on('partner-profile', function (p) {
-    if (state !== 'chatting' || !p || !p.username) return;
-    partnerData=p;partnerUsername = p.username;
+    if(state!=='chatting'||!p)return;
+    partnerData=p;partnerUsername=p.username||'';syncVoiceButtons();
     partnerGender = p.gender;
     renderPartnerHeader();
   });
@@ -2322,7 +2326,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     if (state !== 'chatting' || !d) return;
     hideTyping();
     hideIce();
-    addMsg(Number(d.id), String(d.text || ''), 'them', d.reply,d.t,d.image);
+    addMsg(Number(d.id), String(d.text || ''), 'them', d.reply,d.t,d.image,d.voice);
     notify();beep('msg');
     bumpUnread();
   });
@@ -2375,7 +2379,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     }
     (d.buf || []).forEach(function (m) {
       var id = Number(m.id);
-      if (!msgs.has(id)) addMsg(id, String(m.text || ''), m.mine ? 'me' : 'them', m.reply,m.t,m.image);
+      if (!msgs.has(id)) addMsg(id, String(m.text || ''), m.mine ? 'me' : 'them', m.reply,m.t,m.image,m.voice);if(m.deleted||m.edited){const x=msgs.get(id);if(x){x.text=m.text;updateMessage(x.row,m)}}
     });
     if (msgs.size) hideIce(true); else showSafety();
     if (Number(d.seen) > seenUpTo) seenUpTo = Number(d.seen);
@@ -2492,7 +2496,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     if (myProfile) {
       avatar($('profAv'),myProfile);
       avatar($('miniAv'),myProfile);
-      $('miniName').textContent = $('profTitle').textContent = '@' + myProfile.username;
+      $('miniName').textContent = $('profTitle').textContent = '@' + myProfile.username+(myProfile.verified?' ✓':'');
       $('profSub').textContent = genderLabel(myProfile.gender) + ' · '+uiText('আমার প্রোফাইল','My profile');
       $('profOpenBtn').textContent = uiText('সম্পাদনা','Edit');
     } else {
@@ -2605,7 +2609,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   // If localStorage already has a saved profile and the server doesn't have it yet (e.g. first reconnect), sync silently.
   socket.on('connect', function () {
     refreshSupportUnread();
-    if (myProfile && myProfile.username && myProfile.gender) {
+    if (!getStored('ru_device') && myProfile && myProfile.username && myProfile.gender) {
       socket.emit('profile-set', { ...myProfile,edit:false }, function (res) {
         if (res && res.ok && res.profile) {
           myProfile = res.profile;
@@ -2688,7 +2692,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     $('ibSub').textContent = myProfile ? '@' + myProfile.username : '';
     // ---- chats
     var q = $('ibSearch').value.trim().toLowerCase().replace(/^@/, '');
-    fr.sort(function (a, b) { return ((b.last && b.last.at) || 0) - ((a.last && a.last.at) || 0) || String(a.username).localeCompare(String(b.username)); });
+    fr.sort(function (a, b) { return Number(pinned(b.username))-Number(pinned(a.username))||((b.last && b.last.at) || 0) - ((a.last && a.last.at) || 0) || String(a.username).localeCompare(String(b.username)); });
     var host = $('ibChats'); host.textContent = '';
     var i = 0;
     function delay(el) { el.style.animationDelay = Math.min(i++, 12) * 28 + 'ms'; return el; }
@@ -2707,7 +2711,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       var row = document.createElement('div'); row.className = 'ib-row'; delay(row);
       var av = peerAv(f.username, 'pav'); var dot = document.createElement('i'); dot.className = 'pdot' + (f.online ? ' on' : ''); av.appendChild(dot);
       var meta = document.createElement('div'); meta.className = 'ib-meta' + (f.unread > 0 ? ' unread' : '');
-      var nm = document.createElement('b'); nm.textContent = '@' + f.username;
+      var nm = document.createElement('b'); nm.textContent = (pinned(f.username)?'📌 ':'')+'@' + f.username+(f.verified?' ✓':'');
       var pv = document.createElement('span'); pv.textContent = lastPreview(f);
       meta.append(nm, pv);
       var side = document.createElement('div'); side.className = 'ib-side';
@@ -2981,6 +2985,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
         toast(m[res.reason] || uiText("ফলো করা যায়নি","Could not follow"));
         return;
       }
+      const heart=node('span','💜','heartRise');$('app').append(heart);setTimeout(()=>heart.remove(),800);
       if (!res.mutual && partnerFollowState !== 'mutual') {
         partnerFollowState = 'pending';
         renderFollowBtn();
@@ -3107,7 +3112,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     var b = document.createElement('div');
     b.className = 'bubble';
     if (okImg(m.image)) { b.classList.add('media'); b.appendChild(imageNode(m.image, mine)); }
-    if (okVoice(m.voice)) { b.classList.add('vbub'); b.appendChild(voiceNode(m.voice)); }
+    if (okVoice(m.voice)) { b.classList.add('vbub'); mountVoice(b,m.voice); }
     if (m.text || (!okImg(m.image) && !okVoice(m.voice))) {
       var dt = document.createElement('div'); dt.className = 'btxt'; dt.textContent = String(m.text || ''); b.appendChild(dt);
       if (EMOJI_ONLY.test(String(m.text || ''))) b.classList.add('emoji');
@@ -3119,7 +3124,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     wrap.appendChild(tm);
     row.appendChild(wrap);
     if (m.rx) setRx(row, m.rx);
-    dmPlace(row);
+    moreMessage(row,mine,true);if(m.deleted||m.edited)updateMessage(row,m);dmPlace(row);
     dmG.prevRow = row; dmG.prevMine = mine; dmG.prevAt = at;
     if (mine && !m.pending) { dmLastMineWrap = wrap; renderDmSeen(!!m.seen); }
     else if (mine) { dmLastMineWrap = wrap; if (dmSeenEl) { dmSeenEl.remove(); dmSeenEl = null; } }
@@ -3174,7 +3179,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     dmBox.addEventListener('click', function (e) {
       if (held) { held = false; return; }
       var row = rowOf(e.target);
-      if (row && row.classList.contains('failed')) { row.remove(); return; }
+      if(row&&row.classList.contains('failed')){if(socket.connected&&!dmInput.value){dmInput.value=row.querySelector('.btxt').textContent;row.remove();dmForm.requestSubmit()}return;}
       if (!row || e.target.closest('.imgmsg') || e.target.closest('.vmsg') || !e.target.closest('.bubble')) { closePick(); return; }
       var now = Date.now();
       if (now - lastTap < 320) { lastTap = 0; openPick(row); return; }
@@ -3229,8 +3234,8 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   function openDm(username, online) {
     if(site.dm===false)return toast(tr('বার্তা আপাতত বন্ধ','DMs are paused'));
     supportMode = false;
-    dmWith = username;
-    syncImgBtns();
+    recCleanup();$('dmTools').hidden=false;$('dmRecording').hidden=true;wall(username);dmWith = username;
+    syncVoiceButtons();
     dmLastMineWrap = null; dmSeenEl = null; dmResetGroup(); hideTyping();
     dmUnfArmed = false; clearTimeout(dmUnfT);
     $('dmUnfollow').hidden = false; $('dmUnfollow').classList.remove('armed'); $('dmUnfollow').textContent = uiText("আনফলো","Unfollow");
@@ -3242,7 +3247,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     loading.className = 'dm-empty';
     loading.textContent = uiText("লোড হচ্ছে…","Loading…");
     dmBox.appendChild(loading);
-    dmView.hidden = false; syncImgBtns(); void dmView.offsetWidth; dmView.classList.add('in');
+    dmView.hidden = false; syncVoiceButtons(); void dmView.offsetWidth; dmView.classList.add('in');
     sendPresence();
     socket.timeout(6000).emit('dm-history', { username: username }, function (err, res) {
       if (dmWith !== username) return;
@@ -3267,7 +3272,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   }
   function openSupportDm() {
     if (!appConfig.db) { toast(uiText("অ্যাডমিন ইনবক্স এখন বন্ধ আছে","Admin inbox is unavailable")); return; }
-    supportMode = true; dmWith = '__support__';
+    recCleanup();$('dmTools').hidden=true;$('dmRecording').hidden=true;dmBox.dataset.wall='';supportMode = true; dmWith = '__support__';
     dmLastMineWrap = null; dmSeenEl = null; dmResetGroup(); hideTyping(); setDmHeaderAvatar('Admin'); $('dmAv').classList.remove('on');
     $('dmUnfollow').hidden = true; $('dmTitle').textContent = 'RU Strangers · Admin';
     $('dmSub').textContent = uiText('সাহায্য ও রিপোর্টের উত্তর','Support and report replies');
@@ -3275,7 +3280,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     dmBox.textContent = '';
     var loading = document.createElement('div'); loading.className = 'dm-empty';
     loading.textContent = uiText('লোড হচ্ছে…','Loading…'); dmBox.appendChild(loading);
-    dmView.hidden = false; syncImgBtns(); void dmView.offsetWidth; dmView.classList.add('in');
+    dmView.hidden = false; syncVoiceButtons(); void dmView.offsetWidth; dmView.classList.add('in');
     sendPresence();
     socket.timeout(6000).emit('support-history', function (err, res) {
       if (!supportMode || dmWith !== '__support__') return;
@@ -3300,13 +3305,13 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   function closeDm() {
     setTimeout(function () { refreshSocial(true); }, 400);
     clearTimeout(dmTypOff); sendTyping(false); hideTyping();
-    if (typeof recCleanup === 'function') recCleanup();
+    if(!panel.hidden)closePanel();if (typeof recCleanup === 'function') recCleanup('dm');
     if (typeof curVoice !== 'undefined' && curVoice) { try { curVoice.pause(); } catch (e) {} }
     dmWith = '';
     supportMode = false;
     sendPresence();
     $('dmUnfollow').hidden = false;
-    syncImgBtns();
+    syncVoiceButtons();
     dmView.classList.remove('in');
     setTimeout(function () { if (!dmView.classList.contains('in')) dmView.hidden = true; }, 420);
   }
@@ -3341,7 +3346,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   });
   dmForm.addEventListener('submit', function (e) {
     e.preventDefault();
-    if (!dmWith) return;
+    if(!dmWith||!socket.connected)return;
     var t = dmInput.value.trim();
     if (!t) return;
     if (t.length > 1000) { addDmSys(REASONS.too_long); return; }
@@ -3362,8 +3367,9 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     }
     var pend = appendDmMsg({ mine: true, text: f.text, at: Date.now(), pending: true });
     function dmFail(msg) {
+      if(dmWith!==target)return;
       pend.classList.remove('pending'); pend.classList.add('failed');
-      var st = document.createElement('div'); st.className = 'dm-status fail'; st.textContent = '⚠ ' + uiText('পাঠানো যায়নি · ট্যাপ করে সরান', 'Not sent · tap to remove');
+      var st = document.createElement('div'); st.className = 'dm-status fail'; st.textContent = '⚠ ' + uiText('পাঠানো নিশ্চিত নয় · আবার চেষ্টা করুন', 'Not confirmed · tap to retry');
       pend.querySelector('.wrap').appendChild(st);
       if (msg) addDmSys(msg);
     }
@@ -3435,7 +3441,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     if (!c) return;
     appConfig.archive = !!c.archive;
     appConfig.db = !!c.db;
-    appConfig.requireProfile = !!c.requireProfile;appConfig.images = !!c.images;appConfig.voice=!!c.voice;appConfig.pushKey=String(c.pushKey||'');syncImgBtns();syncPushButton();setTimeout(function(){if(typeof maybeAskPush==='function')maybeAskPush();},2500);
+    appConfig.requireProfile = !!c.requireProfile;appConfig.images = !!c.images;appConfig.voice=!!c.voice;appConfig.pushKey=String(c.pushKey||'');syncVoiceButtons();syncPushButton();setTimeout(function(){if(typeof maybeAskPush==='function')maybeAskPush();},2500);
     moderationCopy();
     renderProfileUi();
     if (myProfile) refreshSocial(true);
@@ -3504,7 +3510,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   const tr=uiText, panel=$('panel'), content=$('panelContent');
   const topics={music:['গান','Music'],books:['বই','Books'],film:['সিনেমা','Movies'],sport:['খেলা','Sports'],campus:['ক্যাম্পাস','Campus'],games:['গেম','Gaming']};
   const moods={chat:['আড্ডা','Chat'],friends:['বন্ধুত্ব','Friends'],study:['পড়াশোনা','Study'],listen:['মন খুলে কথা','Heart to heart']};
-  const avatarIcons=['','🐼','🦊','🐱','🐯','🐰','🐨','🐸','🐧','🦉','🐳','🐥','🐵','🦁','🐹','🐶','🦄','🐙'];
+  const avatarIcons=['','🐼','🦊','🐱','🐯','🐰','🐨','🐸','🐧','🦉','🐳','🐥','🐵','🦁','🐹','🐶','🦄','🐙','🦦','🦖','🐝','🦋','🐲','🐬','🦜','🐣','🐺','🦩','🐢','🦥'];
   let avatarChoice=0,moodChoice='',picks=[],partnerData={},started=0,total=0,searchTimer;
   function node(tag,text,cls){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;}
   function action(text,fn,cls='option') {const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;}
@@ -3571,6 +3577,10 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
       if(on&&(!window.Notification||await Notification.requestPermission().catch(()=>false)!=='granted')){toast(tr('অনুমতি নেই বা সমর্থিত নয়','Unavailable or permission denied'));return false;}
       setStored('ru_notify',on?'on':'off');
     });
+    wallpaper('');
+    select(tr('প্রোফাইলের রং','Profile theme'),{iris:'Iris',lagoon:'Lagoon',dusk:'Dusk'},getStored('profileTone')||'iris',v=>{setStored('profileTone',v);$('profCard').dataset.tone=v});
+    content.append(action(tr('ম্যাচ ও ভয়েস','Matching & voice'),matchSettings));
+    if(appConfig.db)content.append(action(tr('অ্যাকাউন্ট পুনরুদ্ধার','Account recovery'),restorePanel));
     if(myProfile)toggle(tr('বন্ধুদের কাছে অনলাইন দেখান','Show friends when online'),!myProfile.invisible,async on=>!!await request('privacy-mode',{hidden:!on}));
     content.append(action(tr('ব্লক তালিকা','Blocked users'),blocked),action(tr('গোপনীয়তা ও শর্তাবলি','Terms & Conditions · Privacy'),policy),action(tr('অ্যাপ ইনস্টল','Install app'),()=>{closePanel();$('installGo').click()}));
     if(myProfile)content.append(action(tr('অ্যাকাউন্ট মুছুন','Delete account'),erase,'option dangerText'));
@@ -3579,10 +3589,11 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   function erase(){dialog(tr('অ্যাকাউন্ট মুছবেন?','Delete account?'));
     content.append(node('p',tr('প্রোফাইল, বন্ধুতালিকা ও দুই পক্ষের ব্যক্তিগত বার্তা স্থায়ীভাবে মুছে যাবে। মডারেশনের রিপোর্ট, নিষেধাজ্ঞা ও সংরক্ষিত র‍্যান্ডম চ্যাট মুছবে না।','Permanently removes your profile, follows and DMs for both parties. Moderation reports, bans and archived random chats are not erased.')),
     action(tr('ফিরে যান','Cancel'),settings),action(tr('স্থায়ীভাবে মুছুন','Delete permanently'),async e=>{e.target.disabled=true;if(await request('delete-account',{confirm:true}))clearAccount();else e.target.disabled=false;},'option dangerText'));}
-  function clearAccount(){socket.disconnect();setRt('');try{localStorage.removeItem('ru_profile');localStorage.removeItem('ru_rules');}catch{}location.reload();}
+  function clearAccount(){socket.disconnect();setRt('');try{localStorage.removeItem('ru_device');localStorage.removeItem('ru_profile');localStorage.removeItem('ru_rules');}catch{}location.reload();}
   socket.on('profile-deleted',clearAccount);
   function policy(accept){dialog(tr('গোপনীয়তা ও শর্তাবলি','Terms & Conditions · Privacy'));
     for(const el of document.querySelectorAll('#rulesSource .rule p,#extraRules'))if(el.textContent)content.append(node('p',el.textContent));
+    content.append(node('p',tr('ভয়েসে পরিচয় বোঝা যেতে পারে। অডিও Cloudinary-তে থাকে। লিংক পাওয়া ব্যক্তি শুনতে পারেন। নির্দিষ্ট স্বয়ংক্রিয় মেয়াদ নেই। চ্যাট মুছলেও ক্লাউড ফাইল, রিপোর্ট ও আর্কাইভ থেকে যেতে পারে।','Voice can identify you. Audio is stored on Cloudinary and anyone with its link may listen. No fixed expiry. Cloud copies, reports and archives may remain after deletion.')));
     content.append(node('p',tr('গ্রুপের শেষ ৫০টি বার্তা নতুন সদস্যরাও দেখতে পান।','The last 50 group messages are visible to new participants.')));
     for(const k of ['privacy','terms'])if(languageValue(k))content.append(node('p',languageValue(k)));
     content.append(node('p',tr('শুধু ১৮+ শিক্ষার্থীদের জন্য। কাউকে হয়রানি করবেন না। পরিচয়, যোগাযোগের তথ্য বা লিংক দেবেন না। নিয়ম ভাঙলে অ্যাক্সেস বন্ধ হতে পারে।','For students 18+ only. No harassment, personal details, contact information or links. Violations may result in suspension.')),
@@ -3603,69 +3614,19 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     b.addEventListener('click',ev=>{ev.stopPropagation();b.classList.remove('blur');if(tag){tag.remove();tag=null;}openViewer(im.url);});
     return b;
   }
-  let imgScope='dm',imgBlob=null,imgPrevUrl='';
-  function syncImgBtns(){$('imgBtn').hidden=true;const off=!dmWith||supportMode||dmView.hidden;$('dmImgBtn').hidden=!appConfig.images||site.images===false||off;$('dmMicBtn').hidden=!appConfig.voice||site.voice===false||off||!navigator.mediaDevices||typeof MediaRecorder==='undefined';}
-  function imgOpen(scope){
-    if(scope!=='dm'||!dmWith||dmView.hidden)return;
-    imgScope=scope;openSheet($('imgSheet'));
+  function syncVoiceButtons(){
+    const canVoice=!site.maintenance&&!!appConfig.voice&&site.voice!==false&&!!navigator.mediaDevices&&typeof MediaRecorder!=='undefined';
+    const dmOff=!dmWith||supportMode||dmView.hidden;
+    $('dmMicBtn').hidden=!canVoice||dmOff;
+    $('chatMicBtn').hidden=!canVoice||state!=='chatting'||!allowVoice()||partnerData.voiceAllowed===false;
+    if(rec&&(!canVoice||(rec.scope==='room'&&($('chatMicBtn').hidden||!dmView.hidden))))recCleanup();
   }
-  $('dmImgBtn').onclick=()=>imgOpen('dm');
-  $('imgSheetX').onclick=()=>closeSheet($('imgSheet'));$('imgSheet').onclick=e=>{if(e.target===$('imgSheet'))closeSheet($('imgSheet'));};
-  $('imgCamBtn').onclick=()=>$('imgCam').click();
-  async function compressImage(file){
-    let bmp;
-    try{bmp=await createImageBitmap(file,{imageOrientation:'from-image'});}
-    catch{bmp=await new Promise((ok,no)=>{const i=new Image(),u=URL.createObjectURL(file);i.onload=()=>{URL.revokeObjectURL(u);ok(i);};i.onerror=no;i.src=u;});}
-    const w0=bmp.width||bmp.naturalWidth,h0=bmp.height||bmp.naturalHeight;let last=null;
-    for(const [side,q] of [[1280,.8],[1280,.66],[1024,.6],[800,.55],[640,.5]]){
-      const k=Math.min(1,side/Math.max(w0,h0)),cv=document.createElement('canvas');
-      cv.width=Math.max(1,Math.round(w0*k));cv.height=Math.max(1,Math.round(h0*k));
-      const cx=cv.getContext('2d');cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);cx.drawImage(bmp,0,0,cv.width,cv.height);
-      last=await new Promise(r=>cv.toBlob(r,'image/jpeg',q));
-      if(last&&last.size<=190*1024)break;
-    }
-    if(bmp.close)bmp.close();return last;
-  }
-  function imgPrevClose(){closeSheet($('imgPrev'));if(imgPrevUrl){URL.revokeObjectURL(imgPrevUrl);imgPrevUrl='';}imgBlob=null;}
-  $('imgPrevX').onclick=imgPrevClose;
-  for(const id of ['imgCam','imgGal'])$(id).onchange=async e=>{
-    const inp=e.target,file=inp.files&&inp.files[0];if(!file)return;
-    closeSheet($('imgSheet'));
-    try{
-      let blob=null;
-      try{blob=await compressImage(file);}catch{}
-      if(!blob&&file.type==='image/jpeg'&&file.size<=1500*1024)blob=file;
-      if(!blob)throw 0;
-      imgBlob=blob;
-      if(imgPrevUrl)URL.revokeObjectURL(imgPrevUrl);
-      imgPrevUrl=URL.createObjectURL(imgBlob);$('imgPrevImg').src=imgPrevUrl;
-      $('imgPrevInfo').textContent=Math.round(imgBlob.size/1024)+' KB';$('imgPrevSend').disabled=false;
-      $('imgPrevSend').textContent=tr('পাঠান','Send');openSheet($('imgPrev'));
-    }catch{toast(tr('ছবিটি পড়া যায়নি। JPG বা PNG ছবি বেছে নিন।','Could not read this image. Try a JPG or PNG.'));}
-    finally{inp.value='';}
-  };
-  $('imgPrevSend').onclick=async()=>{
-    const blob=imgBlob,scope=imgScope,peer=dmWith;if(!blob)return;
-    if(scope!=='dm'||!peer||dmView.hidden)return imgPrevClose();
-    const btn=$('imgPrevSend');btn.disabled=true;btn.textContent=tr('পাঠানো হচ্ছে…','Sending…');
-    try{
-      const sg=await socket.timeout(8000).emitWithAck('img-sign',{scope,username:peer});if(!sg.ok)throw sg;
-      const fd=new FormData();fd.append('file',blob,'photo.jpg');fd.append('api_key',sg.apiKey);fd.append('timestamp',String(sg.timestamp));
-      fd.append('signature',sg.signature);fd.append('public_id',sg.publicId);fd.append('allowed_formats','jpg');
-      const up=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(sg.cloud)+'/image/upload',{method:'POST',body:fd});if(!up.ok)throw 0;
-      const res=await socket.timeout(8000).emitWithAck('img-send',{scope,publicId:sg.publicId,username:scope==='dm'?peer:undefined});if(!res.ok)throw res;
-      imgPrevClose();
-      if(dmWith===peer)appendDmMsg({id:res.id,mine:true,text:'',image:res.image,at:res.at,seen:false});
-    }catch(e){
-      btn.disabled=false;btn.textContent=tr('আবার চেষ্টা করুন','Try again');
-      toast(e&&e.reason==='rate'?tr('একটু পরে আবার চেষ্টা করুন','Try again shortly'):e&&e.reason==='muted'?REASONS.muted:e&&e.reason==='not_friends'?tr('শুধু মিউচুয়াল ফলো DM-এ ছবি পাঠানো যাবে','Photos are only available in mutual-follow DMs'):tr('ছবি পাঠানো যায়নি','Could not send the photo'));
-    }
-  };
 
-  /* ---------- Voice notes (mutual-follow DMs only) ---------- */
+  /* ---------- Voice notes (mutual-follow DMs & random chat) ---------- */
   function okVoice(v){return !!v&&typeof v.url==='string'&&/^https:\/\/res\.cloudinary\.com\/[^?#]+\/video\/upload\//.test(v.url);}
   function fmtDur(n){n=Math.max(0,Math.round(n||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
   let curVoice=null;
+  function mountVoice(host,v){const player=voiceNode(v);let i=0;const rates=[1,1.5,2];const speed=action('1×',e=>{e.stopPropagation();i=(i+1)%3;speed.textContent=rates[i]+'×';player.rate(rates[i]);},'speed');host.append(player,speed);}
   function voiceNode(v){
     const b=document.createElement('button');b.type='button';b.className='vmsg';b.setAttribute('aria-label',tr('ভয়েস মেসেজ','Voice message'));
     const PLAY='<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>',PAUSE='<svg viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
@@ -3673,6 +3634,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     let bars='';for(let i=0;i<N;i++){seed=(seed*1103515245+12345)>>>0;const h=22+Math.round(((seed>>>8)%100)/100*68)*(0.55+0.45*Math.sin(i/N*Math.PI));bars+='<u style="height:'+Math.max(14,Math.round(h))+'%"></u>';}
     b.innerHTML='<span class="vp">'+PLAY+'</span><span class="vwave">'+bars+'</span><small>'+fmtDur(v.dur)+'</small>';
     const vp=b.querySelector('.vp'),us=[...b.querySelectorAll('u')],tm=b.querySelector('small');let au=null;
+    let rate=1;b.rate=v=>{rate=v;if(au)au.playbackRate=v};
     const paint=p=>{const n=Math.round(p*N);us.forEach((u,i)=>u.classList.toggle('on',i<n));};
     const reset=()=>{vp.innerHTML=PLAY;paint(0);tm.textContent=fmtDur(v.dur);b.classList.remove('playing');};
     b.addEventListener('click',()=>{
@@ -3684,66 +3646,146 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
         au.addEventListener('ended',reset);au.addEventListener('pause',()=>{if(au.ended||au.currentTime===0)return;vp.innerHTML=PLAY;b.classList.remove('playing');});
         au.addEventListener('error',()=>{reset();toast(tr('ভয়েস চালানো যায়নি','Could not play this voice message'));au=null;});
       }
-      curVoice=au;vp.innerHTML=PAUSE;b.classList.add('playing');au.play().catch(()=>reset());
+      au.playbackRate=rate;curVoice=au;vp.innerHTML=PAUSE;b.classList.add('playing');au.play().catch(()=>reset());
     });
     return b;
   }
-  let rec=null;
-  const REC_TYPES=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'];
-  function recCleanup(){
-    if(!rec)return;clearInterval(rec.tick);clearTimeout(rec.cap);cancelAnimationFrame(rec.raf);try{rec.ac&&rec.ac.close();}catch{}$('dmRec').classList.remove('live');
-    try{if(rec.mr.state!=='inactive')rec.mr.stop();}catch{}
-    rec.stream.getTracks().forEach(t=>t.stop());rec=null;
-    $('dmRec').hidden=true;document.querySelector('.dm-bot').classList.remove('recording');
+  let departments=[];
+  function preferences(){return {dept:getStored('matchDept'),batch:getStored('matchYear'),mode:getStored('matchMode'),receive:getStored('receiveVoice')!=='off'};}
+  function allowVoice(){const p=preferences();return p.mode!=='text'&&p.receive;}
+  function matchSettings(){
+    dialog(tr('ম্যাচের পছন্দ','Matching preferences'));
+    content.append(node('p',tr('সব ঐচ্ছিক। বিভাগ ও ভর্তি সাল অপরজনকে দেখানো হয় না। মিল না পেলে অন্যদেরও খোঁজা হবে।','Optional. Department and admission year stay hidden from others. We widen the search after a short wait.')));
+    const any=tr('যেকোনো','Any');
+    const options=a=>Object.fromEntries([['',any],...a.map(x=>[x,x])]);
+    function change(k,v){setStored(k,v);syncVoiceButtons();if(socket.connected)request('preferences',preferences());}
+    select(tr('বিভাগ','Department'),options(departments),getStored('matchDept')||'',v=>change('matchDept',v));
+    select(tr('ভর্তি সাল','Admission year'),options(Array.from({length:10},(_,i)=>String(new Date().getFullYear()-i))),getStored('matchYear')||'',v=>change('matchYear',v));
+    select(tr('কথা বলার ধরন','Chat style'),{'':any,text:tr('শুধু লেখা','Text only'),voice:tr('ভয়েস পছন্দ','Voice friendly')},getStored('matchMode')||'',v=>{if(v==='voice')setStored('receiveVoice','on');change('matchMode',v);matchSettings()});
+    toggle(tr('অপরিচিতের ভয়েস নেব','Allow stranger voice notes'),allowVoice(),on=>{if(on&&preferences().mode==='text')setStored('matchMode','');if(!on&&preferences().mode==='voice')setStored('matchMode','text');change('receiveVoice',on?'on':'off');matchSettings()});
+    content.append(action(tr('ঠিক আছে','Done'),closePanel));
   }
-  async function recStart(){
-    if(rec||!dmWith||supportMode)return;
-    let stream;
-    try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});}
-    catch{return toast(tr('মাইক্রোফোনের অনুমতি দিন','Allow microphone access'));}
-    const type=REC_TYPES.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
-    let mr;try{mr=type?new MediaRecorder(stream,{mimeType:type,audioBitsPerSecond:32000}):new MediaRecorder(stream);}
-    catch{stream.getTracks().forEach(t=>t.stop());return toast(tr('এই ব্রাউজারে ভয়েস রেকর্ড চলবে না','Voice recording is not supported here'));}
-    const chunks=[];mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
-    rec={mr,stream,chunks,peer:dmWith,t0:Date.now(),type:mr.mimeType||type||'audio/webm'};
-    mr.start(250);
-    try{
-      const AC=window.AudioContext||window.webkitAudioContext,ac=new AC(),an=ac.createAnalyser();an.fftSize=64;ac.createMediaStreamSource(stream).connect(an);
-      const data=new Uint8Array(an.frequencyBinCount),us=[...document.querySelectorAll('#dmRec .recwave u')];rec.ac=ac;$('dmRec').classList.add('live');
-      const loop=()=>{if(!rec||rec.ac!==ac)return;an.getByteFrequencyData(data);us.forEach((u,i)=>{u.style.height=Math.max(6,Math.min(26,data[i*2+1]/255*30))+'px';});rec.raf=requestAnimationFrame(loop);};loop();
-    }catch{}
-    $('dmRec').hidden=false;document.querySelector('.dm-bot').classList.add('recording');$('dmRecT').textContent='0:00';
-    rec.tick=setInterval(()=>{$('dmRecT').textContent=fmtDur((Date.now()-rec.t0)/1000);},250);
-    rec.cap=setTimeout(()=>recFinish(),60000);
-  }
-  async function recFinish(){
-    const r=rec;if(!r)return;
-    const dur=(Date.now()-r.t0)/1000;
-    const done=new Promise(ok=>{r.mr.onstop=ok;});
-    clearInterval(r.tick);clearTimeout(r.cap);cancelAnimationFrame(r.raf);try{r.ac&&r.ac.close();}catch{}$('dmRec').classList.remove('live');
-    try{if(r.mr.state!=='inactive')r.mr.stop();}catch{}
-    await done;r.stream.getTracks().forEach(t=>t.stop());rec=null;
-    $('dmRec').hidden=true;document.querySelector('.dm-bot').classList.remove('recording');
-    if(dur<1)return toast(tr('আরও একটু ধরে রেকর্ড করুন','Recording too short'));
-    const blob=new Blob(r.chunks,{type:r.type});
-    if(!blob.size||blob.size>3*1024*1024)return toast(tr('ভয়েসটি পাঠানো যায়নি','Could not send the voice message'));
-    const peer=r.peer;if(!peer||dmWith!==peer||dmView.hidden)return;
-    toast(tr('ভয়েস পাঠানো হচ্ছে…','Sending voice…'));
-    try{
-      const sg=await socket.timeout(8000).emitWithAck('voice-sign',{username:peer});if(!sg.ok)throw sg;
-      const fd=new FormData();fd.append('file',blob,'voice.'+(/mp4/.test(r.type)?'m4a':/ogg/.test(r.type)?'ogg':'webm'));
-      fd.append('api_key',sg.apiKey);fd.append('timestamp',String(sg.timestamp));fd.append('signature',sg.signature);
-      fd.append('public_id',sg.publicId);fd.append('allowed_formats',sg.formats);
-      const up=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(sg.cloud)+'/video/upload',{method:'POST',body:fd});if(!up.ok)throw 0;
-      const res=await socket.timeout(8000).emitWithAck('voice-send',{publicId:sg.publicId,username:peer,dur});if(!res.ok)throw res;
-      if(dmWith===peer&&!dmView.hidden)appendDmMsg({id:res.id,mine:true,text:'',voice:res.voice,at:res.at,seen:false});
-    }catch(e){
-      toast(e&&e.reason==='rate'?tr('একটু পরে আবার চেষ্টা করুন','Try again shortly'):e&&e.reason==='muted'?REASONS.muted:e&&e.reason==='not_friends'?tr('শুধু মিউচুয়াল ফলো DM-এ ভয়েস পাঠানো যাবে','Voice is only available in mutual-follow DMs'):tr('ভয়েস পাঠানো যায়নি','Could not send the voice message'));
+  socket.on('departments',d=>departments=d);
+  $('matchPrefs').onclick=matchSettings;
+  function restorePanel(){
+    dialog(tr('অ্যাকাউন্ট পুনরুদ্ধার','Account recovery'));
+    if(myProfile){
+      content.append(node('p',tr('একবার ব্যবহারযোগ্য কোডটি নিরাপদে রাখুন। কাউকে দেবেন না। নতুন কোড নিলে আগেরটি বাতিল হবে।','Keep the single-use code private. Generating a new one cancels the previous code.')),
+        action(tr('নতুন কোড তৈরি','Generate new code'),async e=>{e.target.disabled=true;const d=await request('recovery',{op:'issue'});if(d)content.append(node('code',d.code));else e.target.disabled=false;}));
+    }else{
+      const code=node('input');code.type='password';code.autocomplete='off';code.maxLength=32;code.placeholder=tr('একবার ব্যবহারযোগ্য কোড','Single-use recovery code');
+      content.append(code,action(tr('ফিরিয়ে আনুন','Restore'),async()=>{try{localStorage.setItem('ru_storage_test','1');localStorage.removeItem('ru_storage_test')}catch{return toast(tr('স্টোরেজ চালু করুন','Enable storage'))}const d=await request('recovery',{op:'restore',code:code.value.trim()});if(d){localStorage.setItem('ru_device',d.device);setRt('');location.reload();}}));
     }
   }
-  $('dmMicBtn').onclick=recStart;
-  $('dmRecX').onclick=recCleanup;
+  function pinned(name){return getStored('pin:'+name)==='1';}
+  function wall(peer){const key='wall:'+(peer||'room');const el=peer?dmBox:box;el.dataset.wall=getStored(key)||'plain';}
+  function wallpaper(peer){const key='wall:'+(peer||'room');select(tr('চ্যাটের পটভূমি','Wallpaper'),{plain:tr('সাধারণ','Plain'),stars:tr('তারা','Stars'),tide:tr('ঢেউ','Waves'),mist:tr('কুয়াশা','Mist')},getStored(key)||'plain',v=>{setStored(key,v);wall(peer)});}
+  function dmTools(){
+    const username=dmWith;if(!username||supportMode)return;
+    dialog('@'+username);wallpaper(username);
+    content.append(action(pinned(username)?tr('পিন সরান','Unpin chat'):tr('চ্যাট পিন করুন','Pin chat'),()=>{setStored('pin:'+username,pinned(username)?'0':'1');renderInbox();closePanel()}));
+    const term=node('input'),results=node('div');term.type='search';term.maxLength=80;term.placeholder=tr('পুরোনো মেসেজ খুঁজুন','Search history');
+    async function search(){if(!term.value.trim())return;const d=await request('dm-tools',{username,op:'search',text:term.value});if(!d)return;results.replaceChildren();if(!d.items.length)results.append(tr('কিছু পাওয়া যায়নি','No matches'));for(const m of d.items)results.append(node('small',(m.mine?tr('আপনি','You'):username)+' · '+new Date(m.at).toLocaleString()),node('p',m.text));}
+    term.onkeydown=e=>{if(e.key==='Enter')search()};content.append(term,action(tr('খুঁজুন','Search'),search),results,node('p',tr('রিপোর্ট করতে মেসেজের পাশের ••• চাপুন।','Tap ••• beside a message to report it.')),action(tr('ব্লক করুন','Block user'),async()=>{if(confirm(tr('ব্লক করলে বন্ধুত্বও বাতিল হবে।','Block and remove friendship?'))&&await request('dm-tools',{op:'block',username})){closePanel();if(dmWith===username)closeDm();}},'option dangerText'));
+  }
+  $('dmTools').onclick=dmTools;
+  function moreMessage(row,mine,dm){
+    if(dm&&supportMode)return;
+    const name=dm?dmWith:'',roomStart=started;
+    const button=action('•••',()=>{
+      const id=dm?row.dataset.id:Number(row.dataset.mid);
+      if(!id||row.dataset.deleted||row.classList.contains('failed'))return;
+      if(!mine&&!dm)return reportMessage(id);
+      dialog(tr('মেসেজ','Message'));
+      const current=()=>row.isConnected&&(dm?dmWith===name:state==='chatting'&&roomStart===started);
+      async function send(op,text,category){if(!current())return;const d=await request(dm?'dm-tools':'room-change',{id,username:name,started:roomStart,op,text,category,note:text});if(d){closePanel();if(op==='report')toast(tr('রিপোর্ট পাঠানো হয়েছে','Reported'));}}
+      if(!mine){const note=node('textarea');note.placeholder=tr('কারণ লিখুন','Reason');note.maxLength=300;let kind='other';reportCategory(x=>kind=x);content.append(note,action(tr('রিপোর্ট করুন','Report'),()=>note.value.trim().length>=3?send('report',note.value,kind):note.focus()));return;}
+      const txt=row.querySelector('.btxt');
+      if(txt){const edit=node('textarea');edit.value=txt.textContent;edit.maxLength=1000;content.append(edit,action(tr('সম্পাদনা · ৫ মিনিটের মধ্যে','Edit within 5 minutes'),()=>{if(edit.value.trim()&&!contactWarning(edit.value))send('edit',edit.value)}));}
+      content.append(action(tr('সবার জন্য মুছুন','Delete for everyone'),()=>{if(confirm(tr('দুজনের চ্যাট থেকে মুছবেন? রিপোর্ট, ব্যাকআপ ও ক্লাউড ফাইল থেকে যেতে পারে।','Remove from both chats? Reports, backups and cloud files may remain.')))send('delete')},'option dangerText'));
+    },'moreMsg');button.setAttribute('aria-label',tr('মেসেজের অপশন','Message options'));row.append(button);
+  }
+  function reportCategory(set){select(tr('ধরন','Category'),{other:tr('অন্যান্য','Other'),abuse:tr('হয়রানি','Abuse'),sexual:tr('যৌন হয়রানি','Sexual harassment'),fraud:tr('প্রতারণা','Fraud'),spam:tr('স্প্যাম','Spam')},'other',set);}
+  function updateMessage(row,m){if(!row)return;const b=row.querySelector('.bubble');if(!b)return;
+    if(m.deleted){curVoice?.pause();b.replaceChildren(node('span',tr('মেসেজ মুছে ফেলা হয়েছে','Message deleted')));row.dataset.deleted='1';row.querySelector('.moreMsg')?.remove();b.classList.remove('vbub','media','emoji');}
+    else if(b.querySelector('.btxt')){b.querySelector('.btxt').textContent=m.text;b.classList.remove('emoji');if(!b.querySelector('.edited'))b.append(node('small',tr(' · সম্পাদিত',' · edited'),'edited'));}
+  }
+  socket.on('room-change',m=>{if(m.started!==started)return;const item=msgs.get(m.id);if(item){item.text=m.text;updateMessage(item.row,m);if(replyTo?.id===m.id)clearReply();}for(const q of box.querySelectorAll('.quote'))if(q.dataset.ref===String(m.id))q.querySelector('span').textContent=m.text;});
+  socket.on('dm-change',m=>{if(m.with===dmWith)updateMessage(dmBox.querySelector('[data-id="'+m.id+'"]'),m);refreshSocial(true)});
+  const offline=$('offline');function connection(){offline.hidden=(socket.connected&&navigator.onLine)}
+  window.addEventListener('online',()=>{socket.connect();connection()});window.addEventListener('offline',connection);socket.on('connect',connection);socket.on('connect_error',e=>{connection();if(e.message==='recovery unavailable'){$('netText').textContent=tr('পুনরুদ্ধার করা প্রোফাইল পাওয়া যাচ্ছে না।','Recovered profile unavailable.');if(!$('resetDevice')){const b=action(tr('এই ডিভাইস থেকে সাইন আউট','Sign out here'),()=>{if(confirm(tr('এই ডিভাইসের সংযোগ সরাবেন?','Forget this device?')))clearAccount()});b.id='resetDevice';offline.append(b)}}});
+  $('retryNet').onclick=()=>socket.connect();
+  socket.on('disconnect',()=>{connection();recCleanup()});
+  window.addEventListener('pagehide',()=>recCleanup());
+  socket.on('recording',d=>{
+    if(d.with?dmWith!==d.with:d.started!==started)return;
+    const badge=$(d.with?'dmRecording':'chatRecording');clearTimeout(badge.timer);badge.hidden=!d.on;badge.textContent=tr('● রেকর্ড করছেন…','● Recording…');badge.timer=setTimeout(()=>badge.hidden=true,65000);
+  });
+  wall('');$('profCard').dataset.tone=getStored('profileTone')||'iris';
+  let rec=null;
+  function validRecording(r){return rec===r&&socket.connected&&appConfig.voice&&site.voice!==false&&(r.scope==='room'?state==='chatting'&&r.started===started&&dmView.hidden&&allowVoice()&&partnerData.voiceAllowed!==false:!supportMode&&dmWith===r.username&&!dmView.hidden);}
+  function signal(r,on){if(socket.connected)socket.timeout(4000).emit('recording',{scope:r.scope,username:r.username,started:r.started,on},()=>{});}
+  function stopInput(r){clearInterval(r.tick);cancelAnimationFrame(r.raf);r.ac?.close().catch(()=>{});r.ac=null;r.stream?.getTracks().forEach(t=>t.stop());if(r.mr)signal(r,false);}
+  function recCleanup(scope){
+    const r=rec;if(!r||(scope&&scope!==r.scope))return;rec=null;r.abort.abort();
+    if(r.mr&&r.mr.state!=='inactive')try{r.mr.stop()}catch{}
+    stopInput(r);r.player?.pause();if(r.url)URL.revokeObjectURL(r.url);
+    r.bar.hidden=true;r.bar.classList.remove('live','frozen');r.bar.parentElement.classList.remove('recording');r.bar.querySelectorAll('.extra').forEach(e=>e.remove());r.send.disabled=false;
+  }
+  async function recStart(scope){
+    if(rec)return;
+    if(scope==='room'&&!getStored('voiceWarn')){if(!confirm(tr('কণ্ঠ থেকে পরিচয় বোঝা যেতে পারে। অডিও Cloudinary-তে থাকবে এবং মডারেটর শুনতে পারেন। চালিয়ে যাবেন?','Your voice may identify you. Audio is stored on Cloudinary and may be reviewed. Continue?')))return;setStored('voiceWarn','1')}
+    const key=scope==='room'?'chatRec':'dmRec';
+    const r=rec={scope,started,username:scope==='dm'?dmWith:'',bar:$(key),send:$(key+'Send'),time:$(key+'T'),abort:new AbortController(),elapsed:0};
+    if(!validRecording(r))return recCleanup();curVoice?.pause();
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+      if(!validRecording(r)){stream.getTracks().forEach(t=>t.stop());if(rec===r)recCleanup();return;}
+      r.stream=stream;
+      const mimeType=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported?.(t));
+      const mr=r.mr=new MediaRecorder(stream,mimeType?{mimeType,audioBitsPerSecond:32000}:{}),chunks=[];
+      mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+      mr.onerror=()=>{if(rec===r){recCleanup();toast(tr('রেকর্ডিং বন্ধ হয়েছে','Recording interrupted'))}};
+      mr.onstop=()=>{
+        if(rec!==r)return;stopInput(r);r.bar.classList.add('frozen');pause.remove();preview.remove();
+        r.blob=new Blob(chunks,{type:mr.mimeType||mimeType||'audio/webm'});
+        if(r.elapsed<1000||!r.blob.size||r.blob.size>3145728){recCleanup();return toast(tr('১–৬০ সেকেন্ড রেকর্ড করুন','Record 1–60 seconds'));}
+        r.player=node('audio',null,'extra');r.player.controls=true;r.player.src=r.url=URL.createObjectURL(r.blob);r.bar.prepend(r.player);r.send.disabled=false;
+      };
+      const pause=action(tr('বিরতি','Pause'),()=>{
+        if(mr.state==='recording'){r.elapsed+=performance.now()-r.since;mr.pause();signal(r,false);pause.textContent=tr('চালান','Resume');r.bar.classList.add('frozen');}
+        else if(mr.state==='paused'){r.since=performance.now();mr.resume();signal(r,true);pause.textContent=tr('বিরতি','Pause');r.bar.classList.remove('frozen');}
+      },'option extra');pause.hidden=!mr.pause;
+      const preview=action(tr('শুনুন','Review'),()=>{if(mr.state==='recording')r.elapsed+=performance.now()-r.since;if(mr.state!=='inactive')mr.stop()},'option extra');
+      r.bar.insertBefore(pause,r.send);r.bar.insertBefore(preview,r.send);r.send.disabled=true;r.bar.hidden=false;r.bar.parentElement.classList.add('recording');
+      r.time.textContent='0:00';r.since=performance.now();mr.start(250);signal(r,true);
+      r.tick=setInterval(()=>{const ms=r.elapsed+(mr.state==='recording'?performance.now()-r.since:0);r.time.textContent=fmtDur(ms/1000);if(ms>=60000)preview.click()},100);
+      try{const ac=r.ac=new AudioContext(),an=ac.createAnalyser();an.fftSize=64;ac.createMediaStreamSource(stream).connect(an);const levels=new Uint8Array(32),bars=r.bar.querySelectorAll('u');r.bar.classList.add('live');function draw(){if(rec!==r||!r.ac)return;an.getByteFrequencyData(levels);bars.forEach((b,i)=>b.style.height=(6+levels[i*2]/13)+'px');r.raf=requestAnimationFrame(draw)}draw();}catch{}
+    }catch{if(rec===r){recCleanup();toast(tr('মাইক্রোফোনের অনুমতি ও ব্রাউজার দেখুন','Check microphone permissions and browser support'));}}
+  }
+  async function recFinish(){
+    const r=rec;if(!r||!r.blob||r.send.disabled||!validRecording(r))return;
+    r.player.pause();r.send.disabled=true;const {scope,started:match,username,blob}=r;
+    toast(tr('ভয়েস পাঠানো হচ্ছে…','Sending voice…'));
+    try{
+      const target={scope,started:match,username};
+      const sg=await socket.timeout(8000).emitWithAck('voice-sign',target);if(!sg.ok||!validRecording(r))throw sg;
+      const fd=new FormData();fd.append('file',blob,'voice.'+(/mp4/.test(blob.type)?'m4a':/ogg/.test(blob.type)?'ogg':'webm'));
+      for(const [k,v] of Object.entries({api_key:sg.apiKey,timestamp:sg.timestamp,signature:sg.signature,public_id:sg.publicId,allowed_formats:sg.formats}))fd.append(k,v);
+      const up=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(sg.cloud)+'/video/upload',{method:'POST',body:fd,signal:r.abort.signal});if(!up.ok||!validRecording(r))throw Error();
+      const res=await socket.timeout(16000).emitWithAck('voice-send',{...target,publicId:sg.publicId});if(!res.ok)throw res;
+      if(!validRecording(r))return;
+      if(scope==='room'){hideIce();addMsg(res.id,'','me',null,res.t,null,res.voice);}
+      else appendDmMsg({id:res.id,mine:true,text:'',voice:res.voice,at:res.at,seen:false});
+      recCleanup();
+    }catch(e){if(rec===r){r.send.disabled=false;toast(e?.reason==='muted'?REASONS.muted:tr('পাঠানো নিশ্চিত হয়নি। চ্যাট দেখে আবার চেষ্টা করুন।','Not confirmed. Check chat before retrying.'));}}
+  }
+  $('dmMicBtn').onclick=()=>recStart('dm');
+  $('dmRecX').onclick=()=>recCleanup('dm');
   $('dmRecSend').onclick=recFinish;
+  $('chatMicBtn').onclick=()=>recStart('room');
+  $('chatRecX').onclick=()=>recCleanup('room');
+  $('chatRecSend').onclick=recFinish;
 
   function confirmRules(next){
     const version=ruleVersion;
@@ -3830,7 +3872,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     if(s!=='waiting')return;
     started=0;total=0;partnerData={};avatar(document.querySelector('.orb'),myProfile);
     const phrases=languageValue('search')?[languageValue('search')]:[tr('আপনার জন্য কাউকে খুঁজছি…','Looking for someone…'),tr('নতুন একটা গল্প শুরু হতে পারে…','A new story could start here…'),tr('একটু অপেক্ষা করুন…','Just a moment…')];let i=0;
-    const line=document.querySelector('#searching > span');line.textContent=phrases[0];searchTimer=setInterval(()=>line.textContent=phrases[++i%phrases.length],3000);
+    const line=document.querySelector('#searching > span'),time=node('time','0:00');$('searching').querySelector('time')?.remove();$('searching').append(time);line.textContent=phrases[0];const start=Date.now();searchTimer=setInterval(()=>{time.textContent=fmtDur((Date.now()-start)/1000);if(++i%3===0)line.textContent=phrases[(i/3)%phrases.length]},1000);
   }
   function matched(d){partnerData=d.partner||{};started=d.startedAt||Date.now();total=d.count||0;
     const pair=$('pair');pair.replaceChildren();for(const p of [myProfile,partnerData]){const face=node('span',null,'portrait');avatar(face,p);pair.append(face);}pair.hidden=false;setTimeout(()=>pair.hidden=true,730);}
@@ -3878,10 +3920,10 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
     ICE_POOL=languageValue('questions').split('\n').map(x=>x.trim()).filter(Boolean);if(!ICE_POOL.length)ICE_POOL=icePool();
     if(!$('iceRow').hidden)renderIceChips();
     for(const id of ['msgInput','dmInput'])$(id).maxLength=site.length||1000;
-    $('saveBtn').hidden=!site.images;$('socAddForm').hidden=!site.follow;
+    $('saveBtn').hidden=false;$('socAddForm').hidden=!site.follow;
     if(!site.dm&&!dmView.hidden)closeDm();
     picker.querySelectorAll('button:not(.rb)').forEach(b=>b.hidden=!site.reactions);
-    announcement();syncImgBtns();layout();
+    announcement();syncVoiceButtons();layout();
   }
   function applyAvailability(){
     const message=site.maintenance?tr('রক্ষণাবেক্ষণ চলছে। পরে আসুন।','Maintenance in progress.'):site.random===false?tr('নতুন চ্যাট সাময়িক বন্ধ','New chats are paused'):!myProfile&&site.signup===false?tr('নতুন প্রোফাইল আপাতত বন্ধ','Registration is paused'):'';
@@ -3909,6 +3951,7 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   };
 
   renderProfileUi();
+  if(!navigator.onLine)connection();
   setState('ended');
   state = 'landing';
   layout();

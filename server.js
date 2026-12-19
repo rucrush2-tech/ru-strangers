@@ -99,7 +99,7 @@ const CLOUD = {
   key: (process.env.CLOUDINARY_API_KEY || '').trim(),
   secret: (process.env.CLOUDINARY_API_SECRET || '').trim()
 };
-const IMAGES_ON = /^[A-Za-z0-9_-]{2,64}$/.test(CLOUD.name) && !!CLOUD.key && !!CLOUD.secret;
+const VOICE_ON = /^[A-Za-z0-9_-]{2,64}$/.test(CLOUD.name) && !!CLOUD.key && !!CLOUD.secret;
 const DM_WINDOW_MS = 3000;
 const DM_MAX = 5;
 const DM_HISTORY_MAX = 60;
@@ -140,7 +140,7 @@ app.get('/health', (req, res) => res.type('text').send('ok'));
 // Lets the client show truthful privacy wording and know which features are live.
 app.get('/config', (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE, images: false, voice: IMAGES_ON, pushKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : '' });
+  res.json({ version:'operations-3',archive: !!SHEET_WEBHOOK_URL, db: dbReady(), requireProfile: REQUIRE_PROFILE, images: false, voice: VOICE_ON, pushKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : '' });
 });
 
 app.get('/admin', (req, res) => {
@@ -167,6 +167,8 @@ const io = new Server(server, {
   pingTimeout: 6000
 });
 const adminNs = io.of('/admin');
+const features=require('./features');
+features.recovery(io,()=>col);
 
 /* ------------------------- In-memory state (RAM only) ------------------------- */
 const queue = [];                 // sockets waiting for a partner
@@ -251,6 +253,8 @@ async function connectDb() {
       if (index.key.at && index.expireAfterSeconds != null) await c.dms.dropIndex(index.name);
     }
     await Promise.all([
+      c.users.createIndex({recoveryHash:1},{sparse:true}),
+      c.users.createIndex({devices:1},{sparse:true}),
       c.users.createIndex({ sid: 1 }, { unique: true }),
       c.users.createIndex({ unameLower: 1 }, { unique: true }),
       c.follows.createIndex({ from: 1, to: 1 }, { unique: true }),
@@ -630,7 +634,7 @@ function partnerView(s) {
     gender: prof ? prof.gender : '',
     username: prof ? prof.username : '',
     guest: guestName(s.data.sid),
-    avatar:prof?.avatar||0, bio:prof?.bio||'', mood:prof?.mood||'', interests:prof?.interests||[]
+    verified:!!prof?.verified,voiceAllowed:s.data.prefs?.receive===true,avatar:prof?.avatar||0, bio:prof?.bio||'', mood:prof?.mood||'', interests:prof?.interests||[]
   };
 }
 
@@ -956,11 +960,12 @@ function chatStore(room) {
   }
   return {
     insertOne: doc => enqueueWrite(() => col.chats.insertOne(doc)),
-    updateOne: (filter, change) => enqueueWrite(() => col.chats.updateOne(filter, change))
+    updateOne: (filter, change, options) => enqueueWrite(() => col.chats.updateOne(filter, change, options))
   };
 }
 
 function createRoom(a, b) {
+  a.data.previous=b.data.sid;b.data.previous=a.data.sid;
   let id;
   do {
     id = crypto.randomBytes(3).toString('hex').toUpperCase();
@@ -1111,7 +1116,7 @@ function resumeRoom(socket, ref) {
     partner: partnerView(partner),
     buf: room.buf.map((m) => ({
       id: m.id,
-      mine: m.from === side,
+      mine: m.from === side,deleted:m.deleted,edited:m.edited,
       text: m.text,
       image: m.image || null,
       voice: m.voice || null,
@@ -1132,11 +1137,12 @@ function enqueue(socket, fallback=false) {
   let idx=-1, best=-1;
   queue.forEach((q,i)=>{
     if(!q.connected || !canMatch(socket,q))return;
-    const common=affinity(socket,q);
+    const repeat=socket.data.previous===q.data.sid||q.data.previous===socket.data.sid;
+    const common=affinity(socket,q)+features.score(socket.data.prefs,q.data.prefs);
     const age=Date.now()-q.data.queuedAt;
     // Give a preference match a brief chance, then relax it without stranding users.
-    if(!fallback && !common && age<3200 && (hasPreferences(socket)||hasPreferences(q)))return;
-    const score=common+Math.floor(age/15000);
+    if(!fallback && age<3200 && (repeat||(!common&&(hasPreferences(socket)||hasPreferences(q)))))return;
+    const score=(repeat?0:1+common)+Math.floor(age/15000);
     if(score>best){idx=i;best=score;}
   });
   if (idx !== -1) {
@@ -1156,15 +1162,15 @@ function enqueue(socket, fallback=false) {
 // Community features. Publish only explicitly selected profile fields.
 function profileFields(p = {}) {
   return {
-    username:p.username, gender:p.gender,
-    avatar:Number.isInteger(p.avatar) && p.avatar>=0 && p.avatar<18 ? p.avatar : 0,
+    username:p.username, gender:p.gender, verified:p.verified===true,
+    avatar:Number.isInteger(p.avatar) && p.avatar>=0 && p.avatar<30 ? p.avatar : 0,
     bio:typeof p.bio==='string' ? p.bio.trim().slice(0,80) : '',
     mood:['chat','friends','study','listen'].includes(p.mood) ? p.mood : '',
     interests:Array.isArray(p.interests) ? [...new Set(p.interests.filter(k=>['music','books','film','sport','campus','games'].includes(k)))].slice(0,3) : [],
     invisible:p.invisible===true
   };
 }
-function hasPreferences(s){return controls.moods&&s.data.profile?.mood || controls.interests&&s.data.profile?.interests?.length;}
+function hasPreferences(s){return s.data.prefs?.dept||s.data.prefs?.batch||s.data.prefs?.mode|| controls.moods&&s.data.profile?.mood || controls.interests&&s.data.profile?.interests?.length;}
 function affinity(a,b) {
   const x=a.data.profile, y=b.data.profile;
   if(!x || !y) return 0;
@@ -1191,6 +1197,77 @@ function communityUser(socket){
       try{ack(await fn(p||{}));}catch{ack({ok:false});}
     });
   }
+  socket.data.recoveryTimes=[];
+  command('recovery',async p=>{
+    if(!windowAllowed(socket,'recoveryTimes',60000,4)||roomOf.has(socket.id)||queue.includes(socket))return {ok:false};
+    return features.recover(col?.users,sid,socket.data.profile,p);
+  });
+  command('preferences',async p=>{socket.data.prefs=features.preferences(p);syncPartners(roomOf.get(socket.id)?.room);return {ok:true};});
+  command('recording',async p=>{
+    if(!controls.voice)return {ok:false};
+    if(p.scope==='room'){
+      const room=roomOf.get(socket.id)?.room,peer=partnerOf(socket);
+      if(room?.startedAt!==p.started||!features.canTalk(socket,peer,room))return {ok:false};
+      peer.emit('recording',{on:!!p.on,started:room.startedAt});
+    }else{
+      const peer=controls.dm&&await resolveFriend(sid,p.username);
+      if(!peer||!socket.data.profile||blockedSids(sid,peer.sid))return {ok:false};
+      emitToSid(peer.sid,'recording',{with:socket.data.profile.username,on:!!p.on});
+    }return {ok:true};
+  });
+  command('dm-tools',async p=>{
+    const me=socket.data.profile,friend=me&&col&&await resolveFriend(sid,p.username);
+    if(!friend||blockedSids(sid,friend.sid))return {ok:false};
+    const target=friend.sid,pair=pairKey(sid,target);
+    if(p.op==='block'){
+      await col.users.updateOne({sid},{$addToSet:{blocked:{target,name:friend.username}}});
+      rememberBlock(sid,target,friend.username);
+      for(const s of sidSockets.get(sid)||[])if(partnerOf(s)?.data.sid===target)endChat(s);
+      await col.follows.deleteMany({$or:[{from:sid,to:target},{from:target,to:sid}]});
+      for(const id of [sid,target])emitToSid(id,'social-changed',{});
+      return {ok:true};
+    }
+    if(!controls.dm)return {ok:false};
+    if(p.op==='search'){
+      const term=typeof p.text==='string'?p.text.trim().slice(0,80):'';if(!term)return {ok:false};
+      const docs=await col.dms.find({pair,text:{$regex:term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),$options:'i'}},{projection:{text:1,at:1,from:1}}).sort({at:-1}).limit(40).toArray();
+      return {ok:true,items:docs.map(m=>({mine:m.from===sid,text:m.text,at:m.at}))};
+    }
+    if(typeof p.id!=='string'||!/^[0-9a-f]{24}$/.test(p.id))return {ok:false};
+    const _id=new ObjectId(p.id);
+    if(p.op==='report'){
+      if(!windowAllowed(socket,'reportTimes',REPORT_WINDOW_MS,REPORT_MAX_IN_WINDOW))return {ok:false};
+      const m=await col.dms.findOne({_id,pair,from:target});if(!m)return {ok:false};
+      const b=sidSockets.get(target)?.values().next().value||{data:{sid:target,profile:friend}};
+      const report=createReport({id:'DM',a:socket,b,startedAt:+m.at,count:1,buf:[{...m,id:p.id,from:'B',t:+m.at}]},'A',reportTypes.includes(p.category)?p.category:'other',cleanNote(p.note));
+      report.focus=p.id;if(!b.connected)report.reported.ip='';
+      try{await persistCase(report);}catch(e){reports.delete(report.id);throw e;}pushReports();return {ok:true};
+    }
+    const text=features.editText(p,cleanText,inspectText,controls.length);
+    if(!text||Date.now()<mutedUntil(socket))return {ok:false};
+    const query={_id,pair,from:sid,deleted:{$ne:true}};
+    if(p.op==='edit')Object.assign(query,{at:{$gt:new Date(Date.now()-300000)},text:{$ne:''}});
+    const deleted=p.op==='delete';
+    const result=await col.dms.updateOne(query,deleted?{$set:{text,deleted},$unset:{voice:'',image:'',reactions:''}}:{$set:{text,edited:true}});
+    if(!result.matchedCount)return {ok:false};
+    for(const [id,name] of [[sid,friend.username],[target,me.username]])emitToSid(id,'dm-change',{with:name,id:p.id,text,deleted});
+    return {ok:true};
+  });
+  command('room-change',async p=>{
+    const r=roomOf.get(socket.id),room=r?.room;
+    if(!room||room.startedAt!==p.started||Date.now()<mutedUntil(socket))return {ok:false};
+    const m=room.buf.find(x=>x.id===p.id&&x.from===r.side&&!x.deleted);
+    const text=features.editText(p,cleanText,inspectText,controls.length);
+    if(!m||!text||(p.op==='edit'&&(m.voice||Date.now()-m.t>300000)))return {ok:false};
+    const deleted=p.op==='delete';Object.assign(m,{text,deleted,edited:!deleted});if(deleted)delete m.voice;
+    for(const x of room.buf)if(x.reply?.id===m.id)x.reply.text=snippet(text);
+    if(col){
+      chatStore(room).updateOne({_id:room.dbId,'messages.id':m.id},{$set:{'messages.$':{...m}}}).catch(failOps);
+      chatStore(room).updateOne({_id:room.dbId},{$set:{'messages.$[quote].reply.text':snippet(text)}},{arrayFilters:[{'quote.reply.id':m.id}]}).catch(failOps);
+    }
+    for(const peer of [room.a,room.b])peer.emit('room-change',{started:p.started,id:m.id,text,deleted});
+    return {ok:true};
+  });
   command('blocked-list',async()=>({ok:true,items:blockRows(sid)}));
   command('unblock-user',async p=>{
     const target=[...(blocks.get(sid)||[])].find(k=>sha(sid+':'+k).toString('hex')===p.id);
@@ -1213,7 +1290,7 @@ function communityUser(socket){
     if(!socket.data.profile || p.confirm!==true || [...(sidSockets.get(sid)||[])].some(s=>roomOf.has(s.id)))return {ok:false};
     if(col){
       const pair={$or:[{from:sid},{to:sid}]};
-      await Promise.all([col.follows.deleteMany(pair),col.dms.deleteMany(pair)]);
+      await Promise.all([col.follows.deleteMany(pair),col.dms.deleteMany(pair),col.pushSubscriptions.deleteMany({sid})]);
       await col.users.deleteOne({sid});
     }
     profileCache.delete(sid);blocks.delete(sid);blockNames.delete(sid);
@@ -1455,6 +1532,9 @@ async function analytics(period){
     const [users,fresh]=await Promise.all([col.visits.countDocuments(query),col.visits.countDocuments({...query,first:range})]);
     if(users||rows.length){sums.newUsers=fresh;sums.returning=users-fresh;}
   }
+  if(col){const since=localDay(Date.parse(start)-({week:7,month:30}[period]||1)*dayMs);
+    const prev=await col.visits.countDocuments({first:{$gte:since,$lt:start}});
+    sums.previousNew=prev;sums.netNewChange=(sums.newUsers||0)-prev;}
   return {start,end,sums,persistent:!!col};
 }
 function audit(socket,action,target='',detail=''){
@@ -1530,6 +1610,12 @@ function guardAdmin(socket){
 async function operate(socket,p){
   const role=socket.data.role, owner=role==='owner',mod=role==='moderator';
   const sid=typeof p.sid==='string'&&SID_RE.test(p.sid)?p.sid:'';
+  if(p.op==='storage'&&!mod&&VOICE_ON){
+    const response=await fetch('https://api.cloudinary.com/v1_1/'+CLOUD.name+'/usage',{headers:{Authorization:'Basic '+Buffer.from(CLOUD.key+':'+CLOUD.secret).toString('base64')},redirect:'error',signal:AbortSignal.timeout(6000)});
+    if(!response.ok)return;
+    const result=await response.json();if(!Number.isFinite(result.storage?.usage))return;
+    return {bytes:result.storage.usage};
+  }
   if(p.op==='analytics')return analytics(p.period);
   if(p.op==='social')return socialStats();
   if(p.op==='media'){
@@ -1594,6 +1680,13 @@ async function operate(socket,p){
   if(p.op==='users'){
     const q=String(p.search||'').normalize('NFC').toLowerCase().slice(0,20);if(q&&!USERNAME_RE.test(q.padEnd(3,'_')))return;
     const items=col?await col.users.find(q?{unameLower:{$gte:q,$lt:q+'\uffff'}}:{},{projection:{sid:1,username:1}}).sort({createdAt:-1}).limit(50).toArray():[...profileCache].filter(([,v])=>v.username.toLowerCase().startsWith(q)).slice(0,50).map(([sid,v])=>({sid,username:v.username}));return {items};
+  }
+  if(p.op==='verify'&&owner&&sid&&col&&typeof p.value==='boolean'){
+    const doc=await col.users.findOneAndUpdate({sid},{$set:{verified:p.value}},{returnDocument:'after'});
+    if(!doc)return;
+    const live=sidSockets.get(sid)?.values().next().value;
+    if(live)setProfile(live,profileFields(doc));else profileCache.delete(sid);
+    audit(socket,p.value?'student verified':'verification removed',sid);return {};
   }
   if(p.op==='person'&&sid){
     const doc=await col?.users.findOne({sid})||profileCache.get(sid)||{};
@@ -2402,7 +2495,9 @@ const campus=require('./campus')({io,guest:guestName,config:()=>controls,store:(
 });
 io.on('connection', (socket) => {
   const ip = getIp(socket);
-  const rawSid = socket.handshake.auth && socket.handshake.auth.sid;
+  const rawSid = socket.data.restored || socket.handshake.auth?.sid;
+  socket.data.prefs=features.preferences(socket.handshake.auth?.prefs);
+  socket.emit('departments',features.departments);
   socket.data.sid = typeof rawSid === 'string' && SID_RE.test(rawSid) ? rawSid : crypto.randomUUID();
   socket.data.ip = ip;
   // Connection facts shown to moderators when this user is reported (kept in RAM with the socket only).
@@ -2531,7 +2626,7 @@ io.on('connection', (socket) => {
     const ack = typeof cb === 'function' ? cb : () => {};
     const r = roomOf.get(socket.id);
     const partner = partnerOf(socket);
-    if (!r || !partner) return ack({ ok: false, reason: 'no_partner' });
+    if (!r || !partner || (payload?.started&&payload.started!==r.room.startedAt)) return ack({ ok: false, reason: 'no_partner' });
 
     const rate = checkMsgRate(socket);
     if (rate) {
@@ -2583,7 +2678,7 @@ io.on('connection', (socket) => {
     const replyTo = payload && typeof payload === 'object' ? payload.replyTo : null;
     if (Number.isInteger(replyTo)) {
       const target = room.buf.find((m) => m.id === replyTo);
-      if (target) replyRef = { id: target.id, text: snippet(target.text), from: target.from };
+      if (target) replyRef = { id: target.id, text: target.voice?'🎙':snippet(target.text), from: target.from };
     }
 
     metric('messages');visit(socket.data.sid);room.count += 1;
@@ -2666,7 +2761,9 @@ io.on('connection', (socket) => {
     if (col && room.dbId) {
       chatStore(room).updateOne({ _id: room.dbId }, { $set: { reported: true, updatedAt: new Date() } }).catch(() => {});
     }
+    const focus=a?.id&&room.buf.find(m=>m.id===a.id&&m.from!==r.side);
     const report = createReport(room, r.side,reportTypes.includes(a?.category)?a.category:'other',cleanNote(a?.note));
+    if(focus){report.focus=focus.id;if(!report.messages.some(x=>x.id===focus.id))report.messages.unshift({id:focus.id,text:focus.text,voice:focus.voice,from:focus.from,t:focus.t});}
     try{await persistCase(report);}catch{failOps();reports.delete(report.id);room.reports.delete(r.side);return ack({ok:false});}
     adminNs.emit('reported', { roomId: room.id, reports: room.reports.size, reportId: report.id, side: report.reported.side });
     pushReports();
@@ -2694,7 +2791,7 @@ io.on('connection', (socket) => {
       const renamed=editing&&old&&old.username!==username;
       if(renamed&&controls.rename){const previous=col?await col.users.findOne({sid},{projection:{renamed:1}}):null;
         if(Date.now()-(previous?.renamed||renameTime.get(sid)||0)<controls.rename*dayMs)return ack({ok:false,reason:'cooldown'});}
-      const prof = profileFields({...p,username,gender});
+      const prof = profileFields({...p,username,gender,verified:!!old?.verified});
       if(inspectText(prof.bio)||cleanText(prof.bio)!==prof.bio)return ack({ok:false,reason:'bad_bio'});
       if (!col) {
         // Database is off: the profile lives only while this session stays online.
@@ -2888,14 +2985,14 @@ io.on('connection', (socket) => {
           { $sort: { at: -1 } },
           { $group: { _id: '$pair', text: { $first: '$text' }, image: { $first: '$image.url' }, voice: { $first: '$voice.url' }, from: { $first: '$from' }, at: { $first: '$at' } } }
         ]).toArray() : [],
-        wantSids.length ? col.users.find({ sid: { $in: wantSids } }, { projection: { sid: 1, avatar: 1, gender: 1 } }).toArray() : []
+        wantSids.length ? col.users.find({ sid: { $in: wantSids } }, { projection: { sid: 1, avatar: 1, verified:1, gender: 1 } }).toArray() : []
       ]);
       const lastMap = new Map(lastDocs.map((d) => [d._id, d]));
       const avMap = new Map(userDocs.map((u) => [u.sid, u]));
       const friends = friendDocs.map((f) => {
         const last = lastMap.get(pairKey(sid, f.to));
         return {
-          username: f.toName,
+          username: f.toName,verified:!!avMap.get(f.to)?.verified,
           gender: f.toGender,
           avatar: (avMap.get(f.to) || {}).avatar || 0,
           online: !!sidSockets.get(f.to) && !profileCache.get(f.to)?.invisible,
@@ -3068,24 +3165,27 @@ io.on('connection', (socket) => {
   });
 
   /* ---- Voice notes (mutual-follow DMs & random chat rooms): signed direct-to-Cloudinary flow ---- */
-  const VOICE_MAX_SEC = 60;
+
   function voiceUrl(publicId) {
     return 'https://res.cloudinary.com/' + CLOUD.name + '/video/upload/' + publicId + '.mp3';
   }
   socket.on('voice-sign', async (p, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
+    let destination;
     const scope = p && p.scope === 'room' ? 'room' : 'dm';
-    if (!IMAGES_ON || controls.maintenance || controls.voice === false) return ack({ ok: false, reason: 'disabled' });
+    if (!VOICE_ON || controls.maintenance || controls.voice === false) return ack({ ok: false, reason: 'disabled' });
     if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
     try {
       if (scope === 'room') {
         const r = roomOf.get(socket.id);
         const partner = partnerOf(socket);
-        if (!r || !partner) return ack({ ok: false, reason: 'no_partner' });
+        if(!controls.random||!features.canTalk(socket,partner,r?.room)||r.room.startedAt!==p.started)return ack({ok:false,reason:'no_partner'});
+        destination=r.room.dbId;
       } else {
         if (!col || !socket.data.profile || controls.dm === false) return ack({ ok: false, reason: 'no_profile' });
         const friend = await resolveFriend(socket.data.sid, p && p.username);
         if (!friend || blockedSids(socket.data.sid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
+        destination=friend.sid;
       }
       if (!windowAllowed(socket, 'voiceTimes', 60000, 8)) return ack({ ok: false, reason: 'rate' });
       const pending = socket.data.voicePending = socket.data.voicePending || new Map();
@@ -3093,7 +3193,7 @@ io.on('connection', (socket) => {
       for (const [k, item] of pending) if ((item && item.exp ? item.exp : item) < now) pending.delete(k);
       if (pending.size >= 5) return ack({ ok: false, reason: 'rate' });
       const publicId = 'ru-strangers/voice/' + crypto.randomBytes(9).toString('hex');
-      pending.set(publicId, { exp: now + 10 * 60 * 1000, scope });
+      pending.set(publicId, { exp: now + 10 * 60 * 1000, scope,destination });
       const timestamp = Math.floor(now / 1000);
       const formats = 'webm,ogg,oga,opus,mp4,m4a,mp3,wav,aac,3gp,mka';
       const toSign = 'allowed_formats=' + formats + '&public_id=' + publicId + '&timestamp=' + timestamp;
@@ -3111,16 +3211,19 @@ io.on('connection', (socket) => {
       const publicId = p && p.publicId;
       const meta = pending && typeof publicId === 'string' ? pending.get(publicId) : null;
       const exp = meta && typeof meta === 'object' ? meta.exp : meta;
-      if (!IMAGES_ON || controls.maintenance || controls.voice === false || !meta || !(exp > Date.now())) return ack({ ok: false, reason: 'invalid' });
+      if (!VOICE_ON || controls.maintenance || controls.voice === false || !meta || !(exp > Date.now())) return ack({ ok: false, reason: 'invalid' });
       const scope = meta && typeof meta === 'object' && meta.scope === 'room' ? 'room' : 'dm';
       if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
-      const dur = Math.max(1, Math.min(VOICE_MAX_SEC, Math.round(Number(p.dur) || 1)));
-      const voice = { url: voiceUrl(publicId), publicId, dur };
+      pending.delete(publicId);
+      if(scope==='room'&&roomOf.get(socket.id)?.room.dbId!==meta.destination)return ack({ok:false,reason:'no_partner'});
+      const info=await features.audioInfo(CLOUD,publicId);
+      if(!info||!socket.connected||socket.data.banned||controls.maintenance||!controls.voice||Date.now()<mutedUntil(socket))return ack({ok:false,reason:'invalid'});
+      const voice = { url: voiceUrl(publicId), publicId, ...info };
 
       if (scope === 'room') {
         const r = roomOf.get(socket.id);
         const partner = partnerOf(socket);
-        if (!r || !partner) return ack({ ok: false, reason: 'no_partner' });
+        if(!controls.random||!features.canTalk(socket,partner,r?.room)||r.room.dbId!==meta.destination)return ack({ok:false,reason:'no_partner'});
         const rate = checkMsgRate(socket);
         if (rate) {
           if (rate !== 'muted') guardFlag(r.room, r.side, 'flood', rate === 'muted_now' ? 'muted' : 'rate', '', socket);
@@ -3128,7 +3231,7 @@ io.on('connection', (socket) => {
         }
         pending.delete(publicId);
         const room = r.room;
-        metric('messages'); metric('room_voice'); visit(socket.data.sid); room.count += 1;
+        metric('messages'); metric('room_voice');metric('voiceBytes',info.bytes); visit(socket.data.sid); room.count += 1;
         const id = room.count;
         const msgTime = Date.now();
         const senderName = socket.data.profile ? socket.data.profile.username : '';
@@ -3162,14 +3265,14 @@ io.on('connection', (socket) => {
       if (!windowAllowed(socket, 'dmTimes', DM_WINDOW_MS, DM_MAX)) return ack({ ok: false, reason: 'rate' });
       const friend = await resolveFriend(mySid, p.username);
       if (!friend || blockedSids(mySid, friend.sid)) return ack({ ok: false, reason: 'not_friends' });
-      pending.delete(publicId);
+      if(friend.sid!==meta.destination)return ack({ok:false,reason:'not_friends'});
       const at = new Date();
       const r = await col.dms.insertOne({
         pair: pairKey(mySid, friend.sid), from: mySid, to: friend.sid,
         fromName: me.username, fromGender: me.gender, toName: friend.username, toGender: friend.gender,
         text: '', voice, at, seen: false
       });
-      metric('dm'); metric('dm_voice'); visit(mySid);
+      metric('dm'); metric('dm_voice');metric('voiceBytes',info.bytes); visit(mySid);
       adminNs.emit('dm-media', { kind: 'voice', pair: pairKey(mySid, friend.sid), from: me.username, to: friend.username, at: at.getTime() });
       const id = String(r.insertedId);
       emitToSid(friend.sid, 'dm', { with: me.username, mine: false, id, text: '', voice, at: at.getTime() });
@@ -3242,7 +3345,7 @@ io.on('connection', (socket) => {
         ok: true,
         username: friend.username,
         online: sidSockets.has(friend.sid),
-        messages: docs.map((m) => ({ id: String(m._id), mine: m.from === mySid, text: m.text, image: m.image || null, voice: m.voice || null, at: m.at.getTime(), seen: !!m.seen, rx: rxView(m, mySid) }))
+        messages: docs.map((m) => ({ id: String(m._id), mine: m.from === mySid, deleted:m.deleted,edited:m.edited,text: m.text, image: m.image || null, voice: m.voice || null, at: m.at.getTime(), seen: !!m.seen, rx: rxView(m, mySid) }))
       });
     } catch (e) {
       ack({ ok: false, reason: 'error' });
@@ -3286,7 +3389,7 @@ io.on('connection', (socket) => {
   const rt = socket.handshake.auth && socket.handshake.auth.rt;
   if (typeof rt === 'string' && rt) {
     const ref = resumeIndex.get(rt);
-    if (ref && rooms.has(ref.room.id)) resumeRoom(socket, ref);
+    if (ref && rooms.has(ref.room.id)&&ref.room[ref.side.toLowerCase()].data.sid===socket.data.sid) resumeRoom(socket, ref);
     else socket.emit('resume-failed');
   }
 });
