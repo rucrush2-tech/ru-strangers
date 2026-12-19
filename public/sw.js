@@ -40,7 +40,7 @@ self.addEventListener('notificationclick', (event) => {
 });
 
 // Cache static presentation only; never cache conversations, config or admin data.
-const presentation='ru-presentation-2';
+const presentation='ru-presentation-3';
 self.addEventListener('fetch',event=>{
   const request=event.request,url=new URL(request.url);
   if(request.method!=='GET'||url.origin!==location.origin)return;

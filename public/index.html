@@ -885,6 +885,7 @@
       </div>
     </div>
 
+    <button id="ticStart" class="game-home-card" type="button"><span class="game-home-icon">❌⭕</span><span class="game-home-copy"><b>অচেনাদের সাথে Tic-Tac-Toe খেলুন</b><small>ফ্রি খেলোয়াড়ের সঙ্গে স্বয়ংক্রিয় ম্যাচ</small></span><span class="tic-cta">খেলুন</span></button>
     <div class="shortcuts"><button class="option" id="matchPrefs"></button><button id="settings" class="option"></button></div>
     <div hidden id="rulesSource"><div class="sec-h" id="rulesH">কমিউনিটি নিয়ম</div>
     <div class="group">
@@ -907,6 +908,18 @@
     </footer>
   </section>
 
+  <section id="tttView" class="ttt-view" hidden aria-label="Tic-Tac-Toe game">
+    <header class="ttt-head"><button id="tttBack" class="icon-btn" type="button" aria-label="Back">←</button><b>Tic-Tac-Toe</b><span></span></header>
+    <p id="tttStatus" class="ttt-status" role="status"></p>
+    <div id="tttProfiles" class="ttt-profiles" hidden></div>
+    <div id="tttBoard" class="ttt-board" hidden></div>
+    <div class="ttt-actions">
+      <button id="tttFollow" class="option" type="button" hidden></button>
+      <button id="tttDM" class="option" type="button" hidden>বার্তা</button>
+      <button id="tttNext" class="btn-primary" type="button" hidden>পরের খেলোয়াড়</button>
+      <button id="tttCancel" class="option" type="button" hidden>খোঁজা বন্ধ</button>
+    </div>
+  </section>
   <div id="imgView" hidden><img id="imgViewImg" alt=""><button id="imgViewX" type="button" aria-label="Close">✕</button></div>
 
   <dialog id="hall" aria-labelledby="hallTitle">
@@ -1001,7 +1014,6 @@
         </button>
       </div>
       <div class="actions">
-        <button id="chatGameBtn" class="chip" type="button" aria-label="Tic Tac Toe">❌⭕ <span>Tic-Tac-Toe</span></button>
         <button id="nextBtn" class="chip" type="button">
           <svg class="c-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
           <span class="c-tx">Next</span>
@@ -1140,7 +1152,7 @@
         </div>
       </div>
       <div class="r">
-        <button type="button" class="icon-btn" id="dmGameBtn" aria-label="Tic Tac Toe">❌⭕</button><button type="button" class="icon-btn" id="dmTools" aria-label="Chat settings">•••</button><button id="dmUnfollow" class="funf" type="button">Unfollow</button>
+        <button type="button" class="icon-btn" id="dmTools" aria-label="Chat settings">•••</button><button id="dmUnfollow" class="funf" type="button">Unfollow</button>
       </div>
     </header>
     <div id="dmMsgs" class="dm-msgs" aria-live="polite"></div>
@@ -1268,7 +1280,7 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
   label('.rule:nth-child(2) p','নাম, ফোন নম্বর, আইডি বা ঠিকানা শেয়ার করবেন না। লিংক পাঠানো নিষেধ।','Do not share your name, number, ID, address or links.');
   label('.rule:nth-child(3) p','চ্যাট করতে বয়স অন্তত ১৮ বছর হতে হবে।','You must be at least 18 to chat.');
   ['♡','⌁','18+'].forEach(function(icon,i){label('.rule:nth-child('+(i+1)+') .n',icon,icon);});
-  label('#startBtn','চ্যাট শুরু করুন','Start chatting'); fragment('.credit','তৈরি করেছে ','Developed by ');
+  label('#startBtn','চ্যাট শুরু করুন','Start chatting');label('#ticStart b','অচেনাদের সাথে Tic-Tac-Toe খেলুন','Play Tic-Tac-Toe with strangers');label('#ticStart small','ফ্রি খেলোয়াড়ের সঙ্গে স্বয়ংক্রিয় ম্যাচ','Auto-match with an available player');label('#ticStart .tic-cta','খেলুন','Play');label('#tttFollow','ফলো','Follow');label('#tttDM','বার্তা','Message');label('#tttNext','পরের খেলোয়াড়','Next player');label('#tttCancel','খোঁজা বন্ধ','Cancel search'); fragment('.credit','তৈরি করেছে ','Developed by ');
   label('#gMale b','ছেলে','Male'); label('#gFemale b','মেয়ে','Female');label('#profClose1,#profClose','বাতিল','Cancel');
   fragment('.chosen-g span','লিঙ্গ: ','Gender: ');label('#profBackBtn','বদলান','Change');
   label('#profName','ইউজারনেম (৩–২০ অক্ষর)','Username (3–20 characters)','placeholder');
@@ -2816,6 +2828,7 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
       updateUnreadBadges();
       updateProfStats();
       renderInbox();
+      renderTicActions();
       if (dmWith && !supportMode) {
         var cur = socialData.friends.filter(function (x) { return x.username === dmWith; })[0];
         if (cur) { setDmStatus(cur.online); setDmHeaderAvatar(dmWith); }
@@ -3009,11 +3022,13 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
     toast('🎉 @' + d.username + uiText(" এর সাথে মিউচুয়াল ফলো হয়েছে!"," is now your friend!"));
     beep('match');
     refreshSocial(true);
+    renderTicActions();
   });
 
   socket.on('social-changed', function () {
     refreshSocial(true);
     refreshSupportUnread();
+    renderTicActions();
   });
 
   /* ---------- 1-on-1 DM View ---------- */
@@ -3515,7 +3530,7 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
   let avatarChoice=0,moodChoice='',picks=[],partnerData={},started=0,total=0,searchTimer;
   function node(tag,text,cls){const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;}
   function action(text,fn,cls='option') {const b=node('button',text,cls);b.type='button';b.onclick=fn;return b;}
-  function closePanel(){if(ticGame){const g=ticGame;ticGame=null;socket.emit('ttt:leave',{id:g.id});}closeSheet(panel);}
+  function closePanel(){closeSheet(panel);}
   function dialog(title){$('panelTitle').textContent=title;content.replaceChildren();openSheet(panel);$('panel').querySelector('.sheet').scrollTop=0;$('closePanel').focus({preventScroll:true});}
   $('closePanel').onclick=closePanel;panel.onclick=e=>{if(e.target===panel)closePanel();};
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden)closePanel()});
@@ -3683,18 +3698,70 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
   function pinned(name){return getStored('pin:'+name)==='1';}
   function wall(peer){const key='wall:'+(peer||'room');const el=peer?dmBox:box;el.dataset.wall=getStored(key)||'plain';}
   function wallpaper(peer){const key='wall:'+(peer||'room');select(tr('চ্যাটের পটভূমি','Wallpaper'),{plain:tr('সাধারণ','Plain'),stars:tr('তারা','Stars'),tide:tr('ঢেউ','Waves'),mist:tr('কুয়াশা','Mist')},getStored(key)||'plain',v=>{setStored(key,v);wall(peer)});}
-  let ticGame=null;
-  function showTicGame(g){
-    dialog(tr('Tic-Tac-Toe','Tic-Tac-Toe'));ticGame=g;
-    const me=g.mine?'O':'X',status=node('p',g.status==='won'?tr(g.winner+' জিতেছেন!',''+g.winner+' wins!'):g.status==='draw'?tr('ড্র হয়েছে','It is a draw'):g.turn===g.mine?tr('আপনার চাল','Your turn'):(g.players[g.mine?0:1]+'-এর চাল'),'ttt-status');
-    const board=node('div',null,'ttt-board');board.setAttribute('role','grid');
-    g.board.forEach((v,i)=>{const b=node('button',v||'','ttt-cell');b.type='button';b.disabled=!!v||g.status!=='playing'||g.turn!==g.mine;b.setAttribute('aria-label',tr('ঘর '+(i+1),'Square '+(i+1)));b.onclick=async()=>{b.disabled=true;const r=await socket.timeout(4000).emitWithAck('ttt:move',{id:g.id,index:i});if(!r.ok)b.disabled=false;};board.append(b);});
-    content.append(status,board,action(tr('খেলা বন্ধ','Close game'),()=>{socket.emit('ttt:leave',{id:g.id});ticGame=null;closePanel();}));
+  let ticGame=null,ticQueued=false;
+  function ticPeer(){return ticGame?.players?.[1-ticGame.mine]||null;}
+  function renderTicActions(){
+    const peer=ticPeer(),name=peer?.hasProfile?peer.username:'';
+    const isFriend=name&&socialData.friends?.some(x=>x.username.toLowerCase()===name.toLowerCase());
+    const incoming=name&&socialData.requestList?.some(x=>x.username.toLowerCase()===name.toLowerCase());
+    const sent=name&&socialData.sent?.some(x=>x.username.toLowerCase()===name.toLowerCase());
+    $('tttFollow').hidden=!!ticQueued||!peer?.hasProfile||!appConfig.db;
+    $('tttFollow').disabled=!!sent||!!isFriend;
+    $('tttFollow').textContent=isFriend?tr('বন্ধু ✓','Friends ✓'):incoming?tr('ফলো ব্যাক','Follow back'):sent?tr('রিকোয়েস্ট পাঠানো হয়েছে','Request sent'):tr('ফলো','Follow');
+    $('tttDM').hidden=!!ticQueued||!isFriend;
   }
-  socket.on('tic-state',showTicGame);
-  socket.on('tic-closed',()=>{if(ticGame){ticGame=null;closeSheet(panel);}});
-  $('chatGameBtn').onclick=async()=>{const r=await socket.timeout(4000).emitWithAck('ttt:invite',{scope:'room',started});if(!r.ok)toast(tr('গেম শুরু করা যায়নি—আবার চেষ্টা করুন।','Could not start game; try again.'));};
-  $('dmGameBtn').onclick=async()=>{if(!dmWith||supportMode)return;const r=await socket.timeout(4000).emitWithAck('ttt:invite',{scope:'dm',username:dmWith});if(!r.ok)toast(tr('গেম শুরু করা যায়নি—আবার চেষ্টা করুন।','Could not start game; try again.'));};
+  function renderTicProfiles(g){
+    const host=$('tttProfiles');host.replaceChildren();
+    g.players.forEach((p,i)=>{
+      const card=node('div',null,'ttt-player'+(i===g.mine?' mine':''));
+      const av=node('span',null,'ttt-avatar');avatar(av,p);
+      const details=node('span',null,'ttt-player-info'),name=node('b','@'+p.username),meta=node('small',p.gender==='Female'?tr('নারী','Female'):p.gender==='Male'?tr('পুরুষ','Male'):tr('অ্যানোনিমাস','Anonymous'));
+      details.append(name,meta);
+      if(i===g.mine)details.append(node('small',tr('আপনি','You'),'ttt-you'));
+      const bio=p.bio?node('small',p.bio,'ttt-bio'):null;if(bio)details.append(bio);
+      const tags=[p.mood,...(p.interests||[])].filter(Boolean);if(tags.length)details.append(node('small',tags.join(' · '),'ttt-tags'));
+      card.append(av,details);host.append(card);
+    });
+    host.hidden=false;
+  }
+  function renderTic(g){
+    ticGame=g;ticQueued=false;$('tttView').hidden=false;
+    renderTicProfiles(g);
+    const winnerIndex=g.winner==='X'?0:1,winnerName=g.players[winnerIndex]?.username||'';
+    $('tttStatus').textContent=g.status==='won'?tr('@'+winnerName+' জিতেছেন!','@'+winnerName+' wins!'):g.status==='draw'?tr('ড্র হয়েছে','It is a draw'):g.turn===g.mine?tr('আপনার চাল','Your turn'):tr('@'+g.players[1-g.mine].username+'-এর চাল','@'+g.players[1-g.mine].username+'’s turn');
+    const board=$('tttBoard');board.replaceChildren();board.hidden=false;
+    g.board.forEach((v,i)=>{const b=node('button',v||'','ttt-cell');b.type='button';b.disabled=!!v||g.status!=='playing'||g.turn!==g.mine;b.setAttribute('aria-label',tr('ঘর '+(i+1),'Square '+(i+1)));b.onclick=async()=>{b.disabled=true;const r=await socket.timeout(4000).emitWithAck('ttt:move',{id:g.id,index:i});if(!r.ok)b.disabled=false;};board.append(b);});
+    $('tttNext').hidden=g.status==='playing';$('tttCancel').hidden=true;renderTicActions();
+  }
+  function joinTic(){
+    if(!socket.connected){connection();return;}
+    $('tttView').hidden=false;ticGame=null;ticQueued=true;
+    $('tttStatus').textContent=tr('খেলোয়াড় খুঁজছি…','Finding an available player…');
+    $('tttProfiles').hidden=true;$('tttBoard').hidden=true;$('tttNext').hidden=true;$('tttFollow').hidden=true;$('tttDM').hidden=true;$('tttCancel').hidden=false;
+    socket.timeout(5000).emit('ttt:join',{},(err,res)=>{if(err||!res?.ok){ticQueued=false;$('tttStatus').textContent=tr('এখন ম্যাচ শুরু করা যাচ্ছে না। আবার চেষ্টা করুন।','Could not start a match. Try again.');$('tttCancel').hidden=true;}});
+  }
+  function leaveTic(hide=true){
+    socket.timeout(4000).emit('ttt:leave',{},()=>{});
+    ticGame=null;ticQueued=false;if(hide)$('tttView').hidden=true;
+  }
+  $('ticStart').onclick=()=>{if(!agree.checked)return confirmRules(()=>$('ticStart').click());if(appConfig.requireProfile&&!myProfile)return openProfileSheet(()=>$('ticStart').click());joinTic();};
+  $('tttBack').onclick=()=>leaveTic(true);
+  $('tttCancel').onclick=()=>leaveTic(true);
+  $('tttNext').onclick=async()=>{await socket.timeout(4000).emitWithAck('ttt:leave',{}).catch(()=>{});joinTic();};
+  $('tttFollow').onclick=()=>{
+    const peer=ticPeer();if(!peer?.hasProfile)return;
+    const send=()=>socket.timeout(5000).emit('follow',{username:peer.username},(err,res)=>{
+      if(err||!res?.ok){toast(tr('ফলো করা যায়নি','Could not follow'));return;}
+      toast(res.mutual?tr('এখন আপনারা বন্ধু—DM করা যাবে','You are friends; DM is ready'):tr('ফলো রিকোয়েস্ট পাঠানো হয়েছে','Follow request sent'));
+      refreshSocial(true);renderTicActions();
+    });
+    if(!myProfile)openProfileSheet(send);else send();
+  };
+  $('tttDM').onclick=()=>{const peer=ticPeer();if(peer?.hasProfile)openDm(peer.username,true);};
+  socket.on('tic-waiting',()=>{if(ticQueued){$('tttStatus').textContent=tr('খেলোয়াড় খুঁজছি…','Finding an available player…');}});
+  socket.on('tic-state',renderTic);
+  socket.on('tic-ended',d=>{if(!ticGame)return;ticGame=null;ticQueued=false;$('tttBoard').hidden=true;$('tttStatus').textContent=tr('অপরজন গেম থেকে বের হয়েছেন। নতুন খেলোয়াড় খুঁজুন।','The other player left. Find another player.');$('tttNext').hidden=false;$('tttCancel').hidden=true;renderTicActions();});
+  socket.on('tic-left',()=>{if(ticQueued){ticQueued=false;$('tttView').hidden=true;}});
   function dmTools(){
     const username=dmWith;if(!username||supportMode)return;
     dialog('@'+username);wallpaper(username);

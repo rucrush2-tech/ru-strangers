@@ -175,11 +175,28 @@ const queue = [];                 // sockets waiting for a partner
 const rooms = new Map();          // roomId -> room
 const roomOf = new Map();         // socket.id -> { room, side: 'A' | 'B' }
 const ticGames = new Map();
+const ticQueue = [];
+function ticForSid(sid){return [...ticGames.values()].find(g=>g.sids.includes(sid));}
+function ticProfile(s){
+  const p=s.data.profile||{};
+  return {username:p.username||guestName(s.data.sid),hasProfile:!!p.username,gender:p.gender||'',avatar:p.avatar||0,bio:p.bio||'',mood:p.mood||'',interests:Array.isArray(p.interests)?p.interests.slice(0,3):[],verified:p.verified===true};
+}
 function ticState(g){
-  return {id:g.id,scope:g.scope,started:g.started,players:g.names,board:g.board,turn:g.turn,status:g.status,winner:g.winner||''};
+  return {id:g.id,players:g.profiles,board:g.board,turn:g.turn,status:g.status,winner:g.winner||''};
 }
 function ticBroadcast(g){
-  for(let i=0;i<g.sids.length;i++)for(const s of sidSockets.get(g.sids[i])||[])s.emit('tic-state',{...ticState(g),mine:i});
+  for(let i=0;i<g.sids.length;i++){
+    const payload={...ticState(g),mine:i},primary=g.sockets[i];
+    if(primary?.connected)primary.emit('tic-state',payload);
+    for(const s of sidSockets.get(g.sids[i])||[])if(s!==primary)s.emit('tic-state',payload);
+  }
+}
+function removeTicQueued(socket){const i=ticQueue.indexOf(socket);if(i>=0)ticQueue.splice(i,1);}
+function dropTic(socket,reason='left'){
+  removeTicQueued(socket);
+  const g=ticForSid(socket.data.sid);if(!g)return;
+  ticGames.delete(g.id);
+  for(let i=0;i<g.sids.length;i++)if(g.sids[i]!==socket.data.sid){g.sockets[i]?.emit('tic-ended',{reason});for(const s of sidSockets.get(g.sids[i])||[])if(s!==g.sockets[i])s.emit('tic-ended',{reason});}
 }
 const resumeIndex = new Map();    // resume token -> { room, side }
 const blocks = new Map();         // sid -> Set(blocked sids)
@@ -2599,6 +2616,7 @@ io.on('connection', (socket) => {
 
   socket.on('find', (p) => {
     if (!p || p.agreed !== true) return;
+    dropTic(socket,'chat');
     // A buffered/retried search must never terminate an existing conversation.
     if (roomOf.has(socket.id)) return;
     socket.data.agreed = true;
@@ -2647,43 +2665,28 @@ io.on('connection', (socket) => {
     endChat(socket);
   });
 
-  socket.on('ttt:invite', async (p, cb) => {
+  socket.on('ttt:join', (p, cb) => {
     const ack=typeof cb==='function'?cb:()=>{};
-    try{
-      if(controls.maintenance||Date.now()<mutedUntil(socket))return ack({ok:false});
-      const scope=p?.scope==='dm'?'dm':'room';let sids,names,started=0,key='';
-      if(scope==='room'){
-        const r=roomOf.get(socket.id),other=partnerOf(socket);
-        if(!r||!other||!controls.random||r.room.startedAt!==p.started||!features.canTalk(socket,other,r.room))return ack({ok:false});
-        sids=[socket.data.sid,other.data.sid];names=[socket.data.profile?.username||guestName(sids[0]),other.data.profile?.username||guestName(sids[1])];
-        started=r.room.startedAt;key='room:'+r.room.id;
-      }else{
-        if(!col||!socket.data.profile||!controls.dm)return ack({ok:false});
-        const friend=await resolveFriend(socket.data.sid,p.username);
-        if(!friend||blockedSids(socket.data.sid,friend.sid)||!sidSockets.get(friend.sid)?.size)return ack({ok:false});
-        sids=[socket.data.sid,friend.sid];names=[socket.data.profile.username,friend.username];key='dm:'+pairKey(...sids);
-      }
-      const now=Date.now();
-      for(const [k,g] of ticGames)if(g.exp<now)ticGames.delete(k);
-      if(ticGames.size>=1000||ticGames.has(key))return ack({ok:false,reason:'active'});
-      const g={id:crypto.randomUUID(),key,scope,sids,names,started,board:Array(9).fill(''),turn:0,status:'playing',winner:'',exp:now+10*60*1000};
-      ticGames.set(key,g);ticBroadcast(g);ack({ok:true});
-    }catch{ack({ok:false});}
+    if(socket.data.banned||controls.maintenance||!controls.random||Date.now()<mutedUntil(socket)||roomOf.has(socket.id)||socket.data.dmWith)return ack({ok:false});
+    for(const [id,g] of ticGames)if(g.exp<Date.now()){ticGames.delete(id);for(const sid of g.sids)for(const s of sidSockets.get(sid)||[])s.emit('tic-ended',{reason:'expired'});}
+    const active=ticForSid(socket.data.sid);if(active){ticBroadcast(active);return ack({ok:true,matched:true});}
+    if(ticQueue.includes(socket))return ack({ok:true,waiting:true});
+    let other=null;
+    for(let i=ticQueue.length-1;i>=0;i--){
+      const candidate=ticQueue[i];
+      if(!candidate.connected||roomOf.has(candidate.id)||candidate.data.dmWith||candidate.data.sid===socket.data.sid){ticQueue.splice(i,1);continue;}
+      other=candidate;ticQueue.splice(i,1);break;
+    }
+    if(!other){ticQueue.push(socket);socket.emit('tic-waiting');return ack({ok:true,waiting:true});}
+    const g={id:crypto.randomUUID(),sids:[socket.data.sid,other.data.sid],sockets:[socket,other],profiles:[ticProfile(socket),ticProfile(other)],board:Array(9).fill(''),turn:0,status:'playing',winner:'',exp:Date.now()+10*60*1000};
+    ticGames.set(g.id,g);ticBroadcast(g);ack({ok:true,matched:true});
   });
   socket.on('ttt:move',async(p,cb)=>{
     const ack=typeof cb==='function'?cb:()=>{};
     try{
-      if(controls.maintenance||Date.now()<mutedUntil(socket))return ack({ok:false});
+      if(socket.data.banned||controls.maintenance||!controls.random||Date.now()<mutedUntil(socket))return ack({ok:false});
       const g=[...ticGames.values()].find(x=>x.id===p?.id),index=Number(p?.index),mine=g?.sids.indexOf(socket.data.sid);
-      if(!g||mine<0||g.status!=='playing'||g.turn!==mine||!Number.isInteger(index)||index<0||index>8||g.board[index])return ack({ok:false});
-      if(g.scope==='room'){
-        const r=roomOf.get(socket.id),other=partnerOf(socket);
-        if(!r||!other||!controls.random||r.room.id!==g.key.slice(5)||r.room.startedAt!==g.started||!features.canTalk(socket,other,r.room))return ack({ok:false});
-      }else{
-        if(!controls.dm)return ack({ok:false});
-        const friend=await resolveFriend(socket.data.sid,g.names[1-mine]);
-        if(!friend||friend.sid!==g.sids[1-mine]||blockedSids(socket.data.sid,friend.sid))return ack({ok:false});
-      }
+      if(!g||g.exp<Date.now()||mine<0||g.status!=='playing'||g.turn!==mine||!Number.isInteger(index)||index<0||index>8||g.board[index])return ack({ok:false});
       g.board[index]=mine?'O':'X';
       const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
       const line=wins.find(a=>a.every(i=>g.board[i]===g.board[index]));
@@ -2693,10 +2696,7 @@ io.on('connection', (socket) => {
       ticBroadcast(g);ack({ok:true});
     }catch{ack({ok:false});}
   });
-  socket.on('ttt:leave',(p)=>{
-    const g=[...ticGames.values()].find(x=>x.id===p?.id);
-    if(g&&g.sids.includes(socket.data.sid)){ticGames.delete(g.key);for(const sid of g.sids)for(const s of sidSockets.get(sid)||[])s.emit('tic-closed');}
-  });
+  socket.on('ttt:leave',(p,cb)=>{dropTic(socket);socket.emit('tic-left');if(typeof cb==='function')cb({ok:true});});
 
   socket.on('message', (payload, cb) => {
     const ack = typeof cb === 'function' ? cb : () => {};
@@ -3366,6 +3366,7 @@ io.on('connection', (socket) => {
   socket.on('dm-presence', (p) => {
     const w = p && typeof p.with === 'string' ? p.with.trim().slice(0, 40) : '';
     socket.data.dmWith = w === '__support__' ? w : w.toLowerCase();
+    if(socket.data.dmWith)removeTicQueued(socket);
   });
   socket.on('dm-typing', async (p) => {
     try {
@@ -3450,6 +3451,7 @@ io.on('connection', (socket) => {
 
   socket.on('disconnect', (reason) => {
     removeFromQueue(socket);
+    dropTic(socket,'disconnect');
     const r = roomOf.get(socket.id);
     if (r && !socket.data.superseded) {
       if (GRACE_REASONS.has(reason)) startGrace(socket, r); // network drop / screen lock: 12s grace
