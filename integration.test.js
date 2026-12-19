@@ -8,6 +8,22 @@ const {MongoMemoryServer}=require('mongodb-memory-server-core');
 const features=require('./features');
 const path=require('node:path');
 const fs=require('node:fs');
+test('Cloudinary Admin API audio metadata and invalid recordings',async t=>{
+  const id='test/tone';
+  const sample={public_id:id,bytes:80666,is_audio:true,has_audio:true,has_video:false,duration:5.041625};
+  let data=sample;
+  t.mock.method(globalThis,'fetch',async url=>{
+    assert.equal(new URL(url).searchParams.get('media_metadata'),'true');
+    return {ok:true,json:async()=>data};
+  });
+  const check=()=>features.audioInfo({name:'test'},id);
+  assert.deepEqual(await check(),{dur:5,bytes:80666});
+  data={public_id:id,bytes:80666,video_metadata:sample};
+  assert.deepEqual(await check(),{dur:5,bytes:80666});
+  for(const patch of [{has_video:true},{has_audio:false},{duration:undefined},{duration:70},{bytes:4000000},{public_id:'other'}]){
+    data={...sample,...patch};assert.equal(await check(),null);
+  }
+});
 test('preferences keep voice opt-out and boost common interests',()=>{
   assert.equal(features.preferences({mode:'text'}).receive,false);
   assert.equal(features.preferences({receive:false}).receive,false);
