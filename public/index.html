@@ -3729,43 +3729,41 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
   function recCleanup(scope){
     const r=rec;if(!r||(scope&&scope!==r.scope))return;rec=null;r.abort.abort();
     if(r.mr&&r.mr.state!=='inactive')try{r.mr.stop()}catch{}
-    stopInput(r);r.player?.pause();if(r.url)URL.revokeObjectURL(r.url);
-    r.bar.hidden=true;r.bar.classList.remove('live','frozen');r.bar.parentElement.classList.remove('recording');r.bar.querySelectorAll('.extra').forEach(e=>e.remove());r.send.disabled=false;
+    stopInput(r);
+    r.bar.hidden=true;r.bar.classList.remove('live','frozen');r.bar.parentElement.classList.remove('recording');r.send.disabled=false;
   }
   async function recStart(scope){
     if(rec)return;
     if(scope==='room'&&!getStored('voiceWarn')){if(!confirm(tr('কণ্ঠ থেকে পরিচয় বোঝা যেতে পারে। অডিও Cloudinary-তে থাকবে এবং মডারেটর শুনতে পারেন। চালিয়ে যাবেন?','Your voice may identify you. Audio is stored on Cloudinary and may be reviewed. Continue?')))return;setStored('voiceWarn','1')}
     const key=scope==='room'?'chatRec':'dmRec';
-    const r=rec={scope,started,username:scope==='dm'?dmWith:'',bar:$(key),send:$(key+'Send'),time:$(key+'T'),abort:new AbortController(),elapsed:0};
+    const r=rec={scope,started,username:scope==='dm'?dmWith:'',bar:$(key),send:$(key+'Send'),time:$(key+'T'),abort:new AbortController(),chunks:[],sending:false};
     if(!validRecording(r))return recCleanup();curVoice?.pause();
     try{
       const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
       if(!validRecording(r)){stream.getTracks().forEach(t=>t.stop());if(rec===r)recCleanup();return;}
       r.stream=stream;
       const mimeType=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(t=>MediaRecorder.isTypeSupported?.(t));
-      const mr=r.mr=new MediaRecorder(stream,mimeType?{mimeType,audioBitsPerSecond:32000}:{}),chunks=[];
-      mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+      const mr=r.mr=new MediaRecorder(stream,mimeType?{mimeType,audioBitsPerSecond:32000}:{});
+      r.mimeType=mr.mimeType||mimeType||'audio/webm';
+      mr.ondataavailable=e=>{if(e.data&&e.data.size)r.chunks.push(e.data)};
       mr.onerror=()=>{if(rec===r){recCleanup();toast(tr('রেকর্ডিং বন্ধ হয়েছে','Recording interrupted'))}};
-      mr.onstop=()=>{
-        if(rec!==r)return;stopInput(r);r.bar.classList.add('frozen');pause.remove();preview.remove();
-        r.blob=new Blob(chunks,{type:mr.mimeType||mimeType||'audio/webm'});
-        if(r.elapsed<1000||!r.blob.size||r.blob.size>3145728){recCleanup();return toast(tr('১–৬০ সেকেন্ড রেকর্ড করুন','Record 1–60 seconds'));}
-        r.player=node('audio',null,'extra');r.player.controls=true;r.player.src=r.url=URL.createObjectURL(r.blob);r.bar.prepend(r.player);r.send.disabled=false;
-      };
-      const pause=action(tr('বিরতি','Pause'),()=>{
-        if(mr.state==='recording'){r.elapsed+=performance.now()-r.since;mr.pause();signal(r,false);pause.textContent=tr('চালান','Resume');r.bar.classList.add('frozen');}
-        else if(mr.state==='paused'){r.since=performance.now();mr.resume();signal(r,true);pause.textContent=tr('বিরতি','Pause');r.bar.classList.remove('frozen');}
-      },'option extra');pause.hidden=!mr.pause;
-      const preview=action(tr('শুনুন','Review'),()=>{if(mr.state==='recording')r.elapsed+=performance.now()-r.since;if(mr.state!=='inactive')mr.stop()},'option extra');
-      r.bar.insertBefore(pause,r.send);r.bar.insertBefore(preview,r.send);r.send.disabled=true;r.bar.hidden=false;r.bar.parentElement.classList.add('recording');
-      r.time.textContent='0:00';r.since=performance.now();mr.start(250);signal(r,true);
-      r.tick=setInterval(()=>{const ms=r.elapsed+(mr.state==='recording'?performance.now()-r.since:0);r.time.textContent=fmtDur(ms/1000);if(ms>=60000)preview.click()},100);
+      r.send.disabled=false;r.bar.hidden=false;r.bar.parentElement.classList.add('recording');
+      r.time.textContent='0:00';r.t0=performance.now();mr.start(250);signal(r,true);
+      r.tick=setInterval(()=>{const ms=performance.now()-r.t0;r.time.textContent=fmtDur(ms/1000);if(ms>=60000)recFinish();},100);
       try{const ac=r.ac=new AudioContext(),an=ac.createAnalyser();an.fftSize=64;ac.createMediaStreamSource(stream).connect(an);const levels=new Uint8Array(32),bars=r.bar.querySelectorAll('u');r.bar.classList.add('live');function draw(){if(rec!==r||!r.ac)return;an.getByteFrequencyData(levels);bars.forEach((b,i)=>b.style.height=(6+levels[i*2]/13)+'px');r.raf=requestAnimationFrame(draw)}draw();}catch{}
     }catch{if(rec===r){recCleanup();toast(tr('মাইক্রোফোনের অনুমতি ও ব্রাউজার দেখুন','Check microphone permissions and browser support'));}}
   }
   async function recFinish(){
-    const r=rec;if(!r||!r.blob||r.send.disabled||!validRecording(r))return;
-    r.player.pause();r.send.disabled=true;const {scope,started:match,username,blob}=r;
+    const r=rec;if(!r||r.sending||!r.mr||!validRecording(r))return;
+    r.sending=true;r.send.disabled=true;
+    const ms=performance.now()-r.t0;
+    const stopped=r.mr.state==='inactive'?Promise.resolve():new Promise(ok=>{r.mr.onstop=ok;try{r.mr.stop();}catch{ok();}});
+    stopInput(r);
+    await stopped;
+    if(rec!==r)return;
+    const blob=new Blob(r.chunks,{type:r.mimeType});
+    if(ms<1000||!blob.size||blob.size>3145728){recCleanup();return toast(tr('১–৬০ সেকেন্ড রেকর্ড করুন','Record 1–60 seconds'));}
+    const {scope,started:match,username}=r;
     toast(tr('ভয়েস পাঠানো হচ্ছে…','Sending voice…'));
     try{
       const target={scope,started:match,username};
@@ -3778,7 +3776,7 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
       if(scope==='room'){hideIce();addMsg(res.id,'','me',null,res.t,null,res.voice);}
       else appendDmMsg({id:res.id,mine:true,text:'',voice:res.voice,at:res.at,seen:false});
       recCleanup();
-    }catch(e){if(rec===r){r.send.disabled=false;toast(e?.reason==='muted'?REASONS.muted:tr('পাঠানো নিশ্চিত হয়নি। চ্যাট দেখে আবার চেষ্টা করুন।','Not confirmed. Check chat before retrying.'));}}
+    }catch(e){if(rec===r){recCleanup();toast(e?.reason==='muted'?REASONS.muted:tr('ভয়েস পাঠানো যায়নি। সার্ভারের Cloudinary সেটিংস চেক করুন।','Could not send voice. Check server Cloudinary settings.'));}}
   }
   $('dmMicBtn').onclick=()=>recStart('dm');
   $('dmRecX').onclick=()=>recCleanup('dm');
