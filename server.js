@@ -425,6 +425,13 @@ const NUMBER_WORD_RE = new RegExp('\\b(' + NUMBER_WORDS + ')\\b', 'gi');
 const SOCIAL_HANDLE_RE = /(?:\b(?:instagram|insta|ig)\s*[:=]?\s*)?@[\p{L}\p{N}][\p{L}\p{N}._]{0,28}|\b[\p{L}\p{N}]+(?:_[\p{L}\p{N}]+)+\b/giu;
 const SOCIAL_PREFIX_RE = /\b(?:instagram|insta|ig|facebook|fb|whatsapp|whats\s*app|wa|wp)\s*(?:[:=@]\s*|\s+)[\p{L}\p{N}][\p{L}\p{N}._-]{2,30}/giu;
 
+// Strict "take it off-platform" detection: platform names, "send me your ID", "I'll send it as a photo".
+const PLATFORM_SRC = '(?:\\b(?:face\\s*book|fb|insta(?:gram)?|ig|whats\\s*app|wa|telegram|tg|messenger|snap\\s*chat|imo|tik\\s*tok|discord|viber|twitter|linkedin|gmail)\\b|ফেস\\s*বুক|ফেইস\\s*বুক|ইন্সটা\\S*|ইনস্টা\\S*|ইনষ্টা\\S*|হোয়াটস\\s*\\S*|হোয়াটসঅ্যাপ|ওয়াটস\\S*|টেলিগ্রাম|মেসেঞ্জার|স্ন্যাপচ্যাট|ইমো|টিকটক|ডিসকর্ড)';
+const PLATFORM_RE = new RegExp(PLATFORM_SRC + '(?:\\s*(?:id|আইডি|আই\\s*ডি|account|একাউন্ট|অ্যাকাউন্ট|profile|প্রোফাইল|link|লিংক|no|number|নাম্বার|নম্বর))?', 'giu');
+const CONTACT_WORD_RE = /(?:\b(?:id|i\.d|userid|user\s*name|num(?:ber)?|nmbr|account)\b|আইডি|আই\s*ডি|ইউজারনেম|নাম্বার|নম্বর|নাম্বর|একাউন্ট|অ্যাকাউন্ট)/iu;
+const ASK_VERB_RE = /(?:\b(?:den|dan|dao|daw|dibo|dibi|dis|dite|send|share|pathao|pathabo|pathai|pathacchi|pathachhi|pathiye|pathan|bolo|bolen|drop|dm)\b|দেন|দাও|দিন|দিবা|দিবি|দিতে|দে\b|পাঠা\S*|শেয়ার|বলেন|বলো|ড্রপ)/iu;
+const IMG_HIDE_RE = /(?:ছবি|ছবিতে|পিক|ফটো|স্ক্রিনশট|\b(?:photo|pic|image|screenshot|chobi|chhobi|ss)\b)\s*(?:হিসে?বে|হিসাবে|দিয়ে|আকারে|\b(?:hisebe|hishebe|hisabe|diye|akare|akhane|e|te)\b)/giu;
+
 function mask(m) {
   return '*'.repeat(m.length);
 }
@@ -458,7 +465,9 @@ function cleanText(t) {
   );
   return clean
     .replace(SOCIAL_PREFIX_RE, '[ID removed]')
-    .replace(SOCIAL_HANDLE_RE, '[ID removed]');
+    .replace(SOCIAL_HANDLE_RE, '[ID removed]')
+    .replace(PLATFORM_RE, '[ID removed]')
+    .replace(IMG_HIDE_RE, '[removed]');
 }
 
 // Link shorteners, IP grabbers and "move to another app" invites: the usual scam / doxxing bait.
@@ -478,9 +487,12 @@ function inspectText(t) {
   const numberSequence = findNumberSequence(t);
   SOCIAL_PREFIX_RE.lastIndex = 0;
   SOCIAL_HANDLE_RE.lastIndex = 0;
-  const social = SOCIAL_PREFIX_RE.test(t) || SOCIAL_HANDLE_RE.test(t);
+  PLATFORM_RE.lastIndex = 0; IMG_HIDE_RE.lastIndex = 0;
+  const intent = PLATFORM_RE.test(t) || IMG_HIDE_RE.test(t) || (CONTACT_WORD_RE.test(t) && ASK_VERB_RE.test(t));
+  PLATFORM_RE.lastIndex = 0; IMG_HIDE_RE.lastIndex = 0;
+  const social = SOCIAL_PREFIX_RE.test(t) || SOCIAL_HANDLE_RE.test(t) || intent;
   if (!mail && !url && !phone && !numberSequence && !social) return null;
-  const sample = Array.from(url || (phone || numberSequence ? '[number removed]' : social ? '[ID removed]' : mail)).slice(0, GUARD_SAMPLE_MAX).join('');
+  const sample = Array.from(url || (phone || numberSequence ? '[number removed]' : social ? cleanText(t).trim() : mail)).slice(0, GUARD_SAMPLE_MAX).join('');
   if (url && RISKY_RE.test(url)) return { detail: 'risky', sample };
   if (url) return { detail: 'link', sample };
   return { detail: social && !mail && !phone && !numberSequence ? 'social' : 'contact', sample };
@@ -773,19 +785,22 @@ function muteFor(socket, ms) {
 }
 
 // Flags a room for moderators. kind: 'flood' | 'link'. Repeats from the same user merge into one alert.
-function guardFlag(room, side, kind, detail, sample, who) {
+function guardFlag(room, side, kind, detail, sample, who, meta) {
   const now = Date.now();
   room.flags[kind] += 1;
   const last = guardLog[guardLog.length - 1];
-  if (last && last.roomId === room.id && last.side === side && last.kind === kind && now - last.at < GUARD_MERGE_MS) {
+  if (last && last.roomId === room.id && last.side === side && last.kind === kind && (!meta || last.pair === meta.pair) && now - last.at < GUARD_MERGE_MS) {
     last.n += 1;
     last.at = now;
     last.detail = detail;
     if (sample) last.sample = sample;
+    if (meta) last.msgAt = meta.msgAt || now;
     adminNs.emit('guard', { entry: last, fresh: false });
     return;
   }
   const entry = { id: crypto.randomBytes(4).toString('hex'), roomId: room.id, side, kind, detail, sample: sample || '', at: now, n: 1 };
+  if (meta) { entry.pair = meta.pair; entry.from = meta.from; entry.to = meta.to; entry.msgAt = meta.msgAt || now; }
+  else if (who && who.data && who.data.profile) entry.from = who.data.profile.username;
   guardLog.push(entry);
   if (guardLog.length > GUARD_LOG_MAX) guardLog.shift();
   adminNs.emit('guard', { entry, fresh: true });
@@ -1388,7 +1403,7 @@ const defaults={...flags,length:1000,grace:12,friends:300,rename:0,theme:'dark',
 for(const key of copyKeys)for(const lang of ['bn','en'])defaults[key+lang]='';
 let controls={...defaults}, scheduled=null, shown='', staff={}, opsErrors=0;
 const dayMs=86400000, localDay=t=>new Date(t+21600000).toISOString().slice(0,10);
-const days=new Map(), activity=[], appeals=new Map(), identities=new Map(), renameTime=new Map();
+const appealDone=new Map(), days=new Map(), activity=[], appeals=new Map(), identities=new Map(), renameTime=new Map();
 const forever=253402300799000;
 function failOps(){opsErrors++;}
 function metric(key,n=1){
@@ -1537,11 +1552,11 @@ async function operate(socket,p){
     const item={...r,status:p.status,note:String(p.note||'').slice(0,800),by:socket.data.actor,reviewed:['dismissed','resolved'].includes(p.status)};
     await persistCase(item);if(reports.has(r.id))reports.set(r.id,item);pushReports();audit(socket,'case:'+p.status,r.reported.sid);return {};
   }
-  if(p.op==='appeals')return {items:[...appeals.values()]};
+  if(p.op==='appeals')return {items:[...appeals.values()].map(a=>({...a,name:banSid.get(a.sid)?.name||profileCache.get(a.sid)?.username||'',left:Math.max(0,(banSid.get(a.sid)?.exp||0)-Date.now())})).sort((x,y)=>y.at-x.at)};
   if(p.op==='decision'&&!mod){const a=appeals.get(p.id);if(!a)return;
     if(p.accept && banSid.get(a.sid)?.grp===a.id){removeBan(a.sid);}
     if(col)await col.appeals.updateOne({_id:a.id},{$set:{status:p.accept?'accepted':'declined'}});
-    appeals.delete(a.id);audit(socket,p.accept?'appeal accepted':'appeal declined',a.sid);return {};
+    appealDone.set(a.sid,{status:p.accept?'accepted':'declined',at:Date.now()});appeals.delete(a.id);adminNs.emit('appeals-changed');audit(socket,p.accept?'appeal accepted':'appeal declined',a.sid);return {};
   }
   if(p.op==='sanction'&&sid){
     const reason=cleanReason(p.reason);if(!reason)return;
@@ -1609,8 +1624,13 @@ async function updateNames(sid,username,gender){
 app.post('/appeal', express.json({limit:'4kb'}),async(req,res)=>{
   const sid=req.body?.sid,ban=banSid.get(sid),text=typeof req.body?.text==='string'?req.body.text.trim().slice(0,600):'';
   if(!ban||ban.exp<Date.now()||!text||appeals.has(ban.grp))return res.status(400).json({ok:false});
-  const item={id:ban.grp,sid,text,status:'pending',at:Date.now(),reason:ban.reason};appeals.set(item.id,item);
-  try{if(col)await col.appeals.insertOne({_id:item.id,...item});res.json({ok:true});}catch{appeals.delete(item.id);res.status(409).json({ok:false});}
+  const item={id:ban.grp,sid,text,status:'pending',at:Date.now(),reason:ban.reason};appeals.set(item.id,item);appealDone.delete(sid);
+  try{if(col)await col.appeals.insertOne({_id:item.id,...item});res.json({ok:true});adminNs.emit('appeals-changed');adminNs.emit('appeal-new',{name:ban.name||'',text:text.slice(0,80)});}catch{appeals.delete(item.id);res.status(409).json({ok:false});}
+});
+app.get('/appeal-status',(req,res)=>{
+  const sid=String(req.query.sid||''),ban=banSid.get(sid);
+  if(!ban||ban.exp<Date.now()){const d=appealDone.get(sid);return res.json({ban:false,status:d?d.status:'none'});}
+  const a=appeals.get(ban.grp);res.json({ban:true,ms:ban.exp-Date.now(),status:a?a.status:(appealDone.get(sid)?.status||'none')});
 });
 function featureGuard(socket){
   socket.emit('site',controls);
@@ -2551,6 +2571,7 @@ io.on('connection', (socket) => {
         muteFor(socket, LINK_MUTE_MS);
         warn = privacyHit ? 'privacy_muted' : 'link_muted';
       }
+      if (privacyHit) socket.data.socialAt = Date.now();
       guardFlag(room, r.side, 'link', warn.endsWith('_muted') ? found.detail + '_muted' : found.detail, found.sample, socket);
     }
 
@@ -2934,7 +2955,8 @@ io.on('connection', (socket) => {
           muteFor(socket, LINK_MUTE_MS);
           warn = privacyHit ? 'privacy_muted' : 'link_muted';
         }
-        guardFlag(DM_PSEUDO, 'U', 'link', warn.endsWith('_muted') ? found.detail + '_muted' : found.detail, found.sample, socket);
+        if (privacyHit) socket.data.socialAt = Date.now();
+        guardFlag(DM_PSEUDO, 'U', 'link', warn.endsWith('_muted') ? found.detail + '_muted' : found.detail, found.sample, socket, { pair: pairKey(mySid, friend.sid), from: me.username, to: friend.username, msgAt: Date.now() });
       }
 
       const clean = cleanText(text);
@@ -3090,6 +3112,7 @@ io.on('connection', (socket) => {
         const alertId = crypto.randomUUID();
         const imageAlert = { id: alertId, pair: pairKey(mySid, friend.sid), fromName: me.username, toName: friend.username, image, at: at.getTime(), opened: false };
         await col.dmImageAlerts.insertOne({ _id: alertId, ...imageAlert, at: new Date(at) }).catch(() => {});
+        if (Date.now() - (socket.data.socialAt || 0) < 180000) guardFlag(DM_PSEUDO, 'U', 'link', 'img_suspect', '', socket, { pair: imageAlert.pair, from: me.username, to: friend.username, msgAt: at.getTime() });
         adminNs.emit('dm-image-alert', imageAlert);
         adminNs.emit('dm-media', { kind: 'image', pair: imageAlert.pair, from: me.username, to: friend.username, at: at.getTime() });
         pushToSid(friend.sid, { title: 'নতুন ছবি', body: '@' + me.username + ' আপনাকে ছবি পাঠিয়েছেন', url: '/', tag: 'dm-' + mySid }).catch(() => {});

@@ -443,6 +443,25 @@
   .hachip i{width:8px;height:8px;border-radius:50%;background:var(--c);flex:none}
   .hachip b{color:var(--label);font-size:14px}
   body[data-role=moderator] #homeAct{display:none!important}
+
+  /* ===== v5: guard / ban / appeal cards ===== */
+  #safetySeg{grid-template-columns:1fr 1fr}
+  #safetySeg button:last-child:nth-child(odd){grid-column:1/-1}
+  #safetyList .item,.bancard{animation:riseIn .45s cubic-bezier(.2,.9,.25,1) both;animation-delay:calc(var(--i,0)*40ms)}
+  .gcard .gwhy{font-size:13px;font-weight:600;color:var(--orange)}
+  .gcard .gsample{font-size:13px;color:var(--label);background:var(--fill);border-radius:10px;padding:6px 9px;margin-top:3px;overflow-wrap:anywhere;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .gcard .gopen{color:var(--cyan);font-weight:600}
+  .gcard .itop{gap:6px}
+  .bancard{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:20px;border:1px solid var(--glass-border);background:linear-gradient(150deg,rgba(255,93,115,.10),var(--glass-card) 60%)}
+  .bancard.appeal{background:linear-gradient(150deg,rgba(251,146,60,.13),var(--glass-card) 60%)}
+  .bc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.bc-top b{font-size:15.5px;flex:1;min-width:0;overflow-wrap:anywhere}
+  .bc-top .av{width:34px;height:34px;font-size:16px}
+  .bc-time{font-size:12px;color:var(--label2);margin-left:auto}
+  .bc-lbl{font-size:11px;font-weight:700;letter-spacing:.5px;color:var(--label2);margin-top:4px}
+  .bc-reason,.bc-msg{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+  .bc-msg{background:var(--fill);border-radius:14px;padding:10px 12px}
+  .bc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
+  .bc-act{display:flex;gap:8px;margin-top:6px}.bc-act .btn{flex:1}
 </style>
 </head>
 <body>
@@ -542,7 +561,7 @@
         <button type="button" class="hub " data-tool="notice" style="--c1:#fbbf24;--c2:#f97316"><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 004 0"/></svg></span><span class="ht"><b>নোটিশ</b><small>সময় ধরে ঘোষণা</small></span><i class="chev">›</i></button>
       </div></div>
       <div class="hgroup "><h4>ম্যানেজমেন্ট</h4><div class="hgrid">
-        <button type="button" class="hub " data-tool="appeals" style="--c1:#22d3ee;--c2:#3b82f6"><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M6 21h12M5 7h14"/><path d="M5 7l-3 7a3.5 3.5 0 006 0L5 7zM19 7l-3 7a3.5 3.5 0 006 0l-3-7z"/></svg></span><span class="ht"><b>ব্যান আপিল</b><small>আপিলের সিদ্ধান্ত</small></span><i class="chev">›</i></button>
+        <button type="button" class="hub " id="hubAppeals" style="--c1:#22d3ee;--c2:#3b82f6"><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M6 21h12M5 7h14"/><path d="M5 7l-3 7a3.5 3.5 0 006 0L5 7zM19 7l-3 7a3.5 3.5 0 006 0l-3-7z"/></svg></span><span class="ht"><b>ব্যান আপিল</b><small>আপিলের সিদ্ধান্ত</small></span><i class="chev">›</i></button>
         <button type="button" class="hub " data-tool="cases" style="--c1:#94a3b8;--c2:#64748b"><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4"/></svg></span><span class="ht"><b>রিপোর্ট আর্কাইভ</b><small>পুরোনো কেস</small></span><i class="chev">›</i></button>
         <button type="button" class="hub privileged" data-tool="users" style="--c1:#60a5fa;--c2:#818cf8"><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span><span class="ht"><b>প্রোফাইল খুঁজুন</b><small>ইউজার সার্চ</small></span><i class="chev">›</i></button>
         <button type="button" class="hub privileged ownerOnly" data-tool="team" style="--c1:#4ade80;--c2:#22c55e"><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.6-4 3.4-6 7-6s6.4 2 7 6"/></svg></span><span class="ht"><b>টিম</b><small>অ্যাডমিন ও মডারেটর</small></span><i class="chev">›</i></button>
@@ -646,6 +665,7 @@
         <button type="button" class="on" data-s="reports" style="--c:#ff5d73"><span class="si">🚩</span><span class="sl">রিপোর্ট</span><span id="segRpN" class="pill red" hidden>0</span></button>
         <button type="button" data-s="guard" style="--c:#f59e0b"><span class="si">🛡</span><span class="sl">গার্ড</span><span id="segGdN" class="pill warn" hidden>0</span></button>
         <button type="button" data-s="bans" style="--c:#a78bfa"><span class="si">🚫</span><span class="sl">ব্যান</span><span id="segBnN" class="pill" hidden>0</span></button>
+        <button type="button" data-s="appeals" style="--c:#fb923c"><span class="si">🙏</span><span class="sl">আপিল</span><span id="segApN" class="pill red" hidden>0</span></button>
         <button type="button" data-s="inbox" style="--c:#38bdf8"><span class="si">💬</span><span class="sl">ইনবক্স</span><span id="segSupportN" class="pill red" hidden>0</span></button>
       </div>
       <div id="safetyActions" class="bc-row"></div>
@@ -797,7 +817,8 @@
     link: 'লিংক পাঠানোর চেষ্টা',
     risky: 'সন্দেহজনক লিংক পাঠানোর চেষ্টা',
     contact: 'ফোন নম্বর / ইমেইল পাঠানোর চেষ্টা',
-    social: 'সোশ্যাল মিডিয়া আইডি পাঠানোর চেষ্টা'
+    social: 'সোশ্যাল মিডিয়া / আইডি পাঠানোর চেষ্টা',
+    img_suspect: 'আইডি চাওয়ার পরেই ছবি পাঠিয়েছে (ছবির ভেতরে আইডি থাকতে পারে)'
   };
 
   function getToken() { try { return sessionStorage.getItem(TOKEN_KEY); } catch (e) { return null; } }
@@ -1057,8 +1078,9 @@
   }
   function openTool(key) { switchTab('More', { keep: true }); tool(key); }
   $('homeAct').addEventListener('click', function () { switchTab('Act'); });
+  $('hubAppeals').addEventListener('click', function () { safetySub = 'appeals'; syncSafetySeg(); switchTab('Safety'); });
   $('subBack').addEventListener('click', function () { switchTab('Home'); });
-  $('inboxFab').addEventListener('click', function () { safetySub = 'inbox'; syncSafetySeg(); switchTab('Safety'); });
+  $('inboxFab').addEventListener('click', function () { safetySub = (appealsData.length && !supportData.some(function (t) { return t.unread; })) ? 'appeals' : 'inbox'; syncSafetySeg(); switchTab('Safety'); });
   Array.prototype.forEach.call(document.querySelectorAll('.hub'), function (h, i) {
     h.style.setProperty('--i', i);
     if (h.dataset.go) h.addEventListener('click', function () { switchTab(h.dataset.go); });
@@ -1748,15 +1770,17 @@
     var unreadSupport = supportData.reduce(function (n, t) { return n + (Number(t.unread) || 0); }, 0);
     $('segSupportN').textContent = unreadSupport > 99 ? '99+' : unreadSupport;
     $('segSupportN').hidden = unreadSupport <= 0;
-    var combined = openRp + unreadSupport;
+    var ap = appealsData.length; $('segApN').textContent = ap; $('segApN').hidden = !ap;
+    var combined = openRp + unreadSupport + ap;
     $('navRpBadge').textContent = combined > 99 ? '99+' : String(combined);
     $('navRpBadge').hidden = combined <= 0;
-    var fb = $('fabInboxN'); fb.textContent = unreadSupport > 99 ? '99+' : unreadSupport; fb.hidden = unreadSupport <= 0;
+    var fb = $('fabInboxN'), fn = unreadSupport + ap; fb.textContent = fn > 99 ? '99+' : fn; fb.hidden = fn <= 0;
   }
 
   const reasons={abuse:'হয়রানি',sexual:'অশালীন আচরণ',spam:'স্প্যাম',fraud:'প্রতারণা',other:'অন্যান্য'};
   let votes=[0,0,0,0], category='all',statusFilter='all';
   function renderSafety() {
+    if(activeTab==='Safety'&&(safetySub==='bans'||safetySub==='appeals'))loadAppeals();
     $('summary').textContent='নতুন রিপোর্ট '+reportsData.filter(r=>!r.reviewed).length+' · এই সেশনের রেটিং '+votes.map((v,i)=>['😞','😐','😊','😍'][i]+' '+v).join('  ');
     updateSafetyBadges();
     var acts = $('safetyActions'); acts.textContent = '';
@@ -1820,46 +1844,107 @@
         if(operator==='owner')acts.appendChild(clr);
       }
       if (!guardData.length) { host.appendChild(el('div', 'empty', 'এখন কোনো Flood বা Link সতর্কতা নেই।')); return; }
-      guardData.slice().reverse().forEach(function (g) {
-        var row = el('div', 'item');
-        row.appendChild(el('span', 'av warn', g.kind === 'link' ? '🔗' : '⚡'));
+      guardData.slice().reverse().forEach(function (g, gi) {
+        var dm = g.roomId === 'DM';
+        var row = el('div', 'item gcard');
+        row.style.setProperty('--i', Math.min(gi, 8));
+        row.appendChild(el('span', 'av warn', g.kind === 'link' ? (g.detail === 'img_suspect' ? '🖼' : '🔗') : '⚡'));
         var main = el('div', 'imain');
         var dKey = String(g.detail || '').replace(/_muted$/, '');
-        main.appendChild(el('b', '', (g.roomId === 'DM' ? 'DM' : '#' + g.roomId) + ' · ' + (GUARD_TXT[dKey] || 'সতর্কতা')));
-        main.appendChild(el('div', 'isub', g.sample || ('User ' + g.side)));
+        var who = dm && g.from ? '@' + g.from + (g.to ? ' → @' + g.to : '') : (g.from ? '@' + g.from + ' · ' : '') + '#' + g.roomId;
+        var top = el('div', 'itop');
+        top.appendChild(el('b', '', who));
+        top.appendChild(el('span', 'pill ' + (dm ? 'blue' : ''), dm ? 'DM' : 'র‍্যান্ডম'));
+        main.appendChild(top);
+        main.appendChild(el('div', 'gwhy', GUARD_TXT[dKey] || 'সতর্কতা'));
+        if (g.sample) main.appendChild(el('div', 'gsample', g.sample));
         var right = el('div', 'iright');
         right.appendChild(el('span', '', fmtTime(g.at)));
         if (g.n > 1) right.appendChild(el('span', 'pill warn', '×' + g.n));
+        right.appendChild(el('span', 'gopen', 'চ্যাট দেখুন ›'));
         row.appendChild(main); row.appendChild(right);
-        if (g.roomId !== 'DM') row.addEventListener('click', function () { openChatDrawer('random', g.roomId); });
+        row.addEventListener('click', function () {
+          if (dm) { if (g.pair) openChatDrawer('dm', g.pair, g.msgAt || g.at); else toast('এই পুরোনো অ্যালার্টে চ্যাটের তথ্য নেই।'); }
+          else openChatDrawer('random', g.roomId);
+        });
         host.appendChild(row);
+      });
+    } else if (safetySub === 'appeals') {
+      if (!appealsData.length) { host.appendChild(el('div', 'empty', 'কোনো আপিল অপেক্ষায় নেই।')); return; }
+      appealsData.forEach(function (a, ai) {
+        var c = el('div', 'bancard appeal'); c.style.setProperty('--i', Math.min(ai, 8));
+        var top = el('div', 'bc-top');
+        top.append(el('span', 'av warn', '🙏'), el('b', '', a.name ? '@' + a.name : 'Session ' + String(a.sid).slice(0, 8)), el('span', 'pill warn', 'আপিল'), el('span', 'bc-time', fmtStamp(a.at)));
+        c.appendChild(top);
+        c.appendChild(el('div', 'bc-lbl', 'ব্যানের কারণ'));
+        c.appendChild(el('div', 'bc-reason', a.reason || 'দেওয়া হয়নি'));
+        c.appendChild(el('div', 'bc-lbl', 'ইউজারের অনুরোধ'));
+        c.appendChild(el('div', 'bc-msg', a.text));
+        var foot = el('div', 'bc-foot');
+        foot.appendChild(el('span', 'isub', a.left > 200000000000000 ? 'স্থায়ী ব্যান' : 'ব্যানের বাকি: ' + fmtDur(a.left || 0)));
+        var prof = el('button', 'btn xs', 'প্রোফাইল'); prof.type = 'button';
+        prof.addEventListener('click', function () { openUserDrawer(a.sid); });
+        foot.appendChild(prof);
+        c.appendChild(foot);
+        if (operator !== 'moderator') {
+          var act = el('div', 'bc-act');
+          var yes = el('button', 'btn primary sm', '✅ ব্যান তুলুন'); yes.type = 'button';
+          var no = el('button', 'btn sm', '✕ বাতিল'); no.type = 'button';
+          [[yes, true], [no, false]].forEach(function (pr) {
+            pr[0].addEventListener('click', async function () {
+              if (!confirm(pr[1] ? 'আপিল গ্রহণ করে ব্যান তুলবেন?' : 'আপিল বাতিল করবেন?')) return;
+              pr[0].disabled = true;
+              var r = await ask('decision', { id: a.id, accept: pr[1] });
+              if (r) { toast(pr[1] ? '✅ ব্যান তুলে নেওয়া হয়েছে' : 'আপিল বাতিল করা হয়েছে'); loadAppeals(); } else pr[0].disabled = false;
+            });
+            act.appendChild(pr[0]);
+          });
+          c.appendChild(act);
+        }
+        host.appendChild(c);
       });
     } else {
       if (bansData.length) {
-        var cb = el('button', 'btn xs', 'Clear all bans'); cb.type = 'button';
+        var cb = el('button', 'btn xs', 'সব ব্যান তুলুন'); cb.type = 'button';
         cb.addEventListener('click', function () { if(!confirm('স্থায়ীসহ সব ব্যান তুলবেন?'))return;socket.emit('clear-bans', function (r) { toast((r ? r.cleared : 0) + ' টি ব্যান তুলে নেওয়া হয়েছে'); }); });
         if(operator==='owner')acts.appendChild(cb);
       }
       if (!bansData.length) { host.appendChild(el('div', 'empty', 'এখন কেউ ব্যানড নেই।')); return; }
       var passed = Date.now() - bansAt;
-      bansData.forEach(function (b) {
-        var row = el('div', 'item');
-        row.appendChild(el('span', 'av warn', '🚫'));
-        var main = el('div', 'imain');
-        main.appendChild(el('b', '', b.name ? '@' + b.name : 'Session ' + String(b.sid).slice(0, 8)));
-        main.appendChild(el('div', 'isub', 'কারণ: ' + (b.reason || 'দেওয়া হয়নি') + (b.ip ? ' · IP: ' + b.ip : '')));
-        var right = el('div', 'iright');
-        right.appendChild(el('span', '', b.ms>200000000000000?'স্থায়ী':'বাকি ' + fmtDur(Math.max(0, b.ms - passed))));
-        var ub = el('button', 'btn xs', 'Unban'); ub.type = 'button';
-        ub.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          socket.emit('unban', { sid: b.sid }, function (res) { toast(res && res.ok ? '✅ Unban করা হয়েছে।' : 'ব্যর্থ হয়েছে।'); });
-        });
-        if(operator!=='moderator')right.appendChild(ub);
-        row.appendChild(main); row.appendChild(right);
-        host.appendChild(row);
+      bansData.forEach(function (b, bi) {
+        var c = el('div', 'bancard'); c.style.setProperty('--i', Math.min(bi, 8));
+        var perm = b.ms > 200000000000000;
+        var top = el('div', 'bc-top');
+        top.append(el('span', 'av warn', '🚫'), el('b', '', b.name ? '@' + b.name : 'Session ' + String(b.sid).slice(0, 8)));
+        top.appendChild(el('span', 'pill ' + (perm ? 'red' : 'warn'), perm ? 'স্থায়ী' : 'বাকি ' + fmtDur(Math.max(0, b.ms - passed))));
+        if (appealsData.some(function (a) { return a.sid === b.sid; })) top.appendChild(el('span', 'pill blue', '🙏 আপিল করেছে'));
+        c.appendChild(top);
+        c.appendChild(el('div', 'bc-lbl', 'কারণ'));
+        c.appendChild(el('div', 'bc-reason', b.reason || 'দেওয়া হয়নি'));
+        var foot = el('div', 'bc-foot');
+        if (b.ip) foot.appendChild(el('span', 'isub', 'IP: ' + b.ip));
+        var prof = el('button', 'btn xs', 'প্রোফাইল'); prof.type = 'button';
+        prof.addEventListener('click', function () { openUserDrawer(b.sid); });
+        foot.appendChild(prof);
+        c.appendChild(foot);
+        if (operator !== 'moderator') {
+          var ub = el('button', 'btn primary sm', '✅ আনব্যান করুন'); ub.type = 'button';
+          ub.addEventListener('click', function () {
+            if (!confirm((b.name ? '@' + b.name : 'এই ইউজারের') + ' ব্যান তুলবেন?')) return;
+            socket.emit('unban', { sid: b.sid }, function (res) { toast(res && res.ok ? '✅ আনব্যান করা হয়েছে।' : 'ব্যর্থ হয়েছে।'); });
+          });
+          c.appendChild(el('div', 'bc-act')).appendChild(ub);
+        }
+        host.appendChild(c);
       });
     }
+  }
+  var appealsData = [];
+  async function loadAppeals() {
+    var d = await ask('appeals', {}, true); if (!d) return;
+    var changed = JSON.stringify(appealsData) !== JSON.stringify(d.items || []);
+    appealsData = d.items || []; updateSafetyBadges();
+    if (changed && activeTab === 'Safety' && (safetySub === 'appeals' || safetySub === 'bans')) renderSafety();
   }
 
   function refreshSupportInbox() {
@@ -2020,7 +2105,7 @@
     setConn(false, 'Connecting…');
     socket = io('/admin', { auth: { token: token } });
 
-    socket.on('identity',function(i){paintRole(i);setTimeout(loadSocial,300);});
+    socket.on('identity',function(i){paintRole(i);setTimeout(function(){loadSocial();loadAppeals();},300);});
     socket.on('chat-ratings', data=>{
       votes=data;
       if(activeTab==='Safety')renderSafety();
@@ -2077,6 +2162,12 @@
       if (activeTab === 'Media') { loadMedia(); return; }
       mediaNew += 1; paintMediaBadge();
     });
+    socket.on('appeals-changed', loadAppeals);
+    socket.on('appeal-new', function (d) {
+      if (operator === 'moderator') return;
+      alertSound(); loadAppeals();
+      toast('🙏 ' + (d && d.name ? '@' + d.name : 'একজন ইউজার') + ' ব্যান আপিল করেছে — ট্যাপ করে দেখুন', { alert: true, ms: 6000, onClick: function () { safetySub = 'appeals'; syncSafetySeg(); switchTab('Safety'); } });
+    });
     socket.on('guard-log', function (list) {
       guardData = Array.isArray(list) ? list.slice() : [];
       updateSafetyBadges();
@@ -2092,7 +2183,7 @@
       if (d.fresh) {
         alertSound();
         toast('⚡ ' + (e.roomId === 'DM' ? 'DM' : '#' + e.roomId) + ' · Guard Alert', {
-          amber: true, ms: 4500, onClick: function () { if (e.roomId !== 'DM') openChatDrawer('random', e.roomId); }
+          amber: true, ms: 4500, onClick: function () { if (e.roomId !== 'DM') openChatDrawer('random', e.roomId); else if (e.pair) openChatDrawer('dm', e.pair, e.msgAt || e.at); }
         });
       }
     });

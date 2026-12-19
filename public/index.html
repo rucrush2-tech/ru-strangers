@@ -1210,7 +1210,7 @@
   <div id="ban" class="ban" hidden>
     <div class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></div>
     <h2>অ্যাক্সেস সাময়িকভাবে বন্ধ</h2>
-    <p>কমিউনিটি নিয়ম লঙ্ঘনের কারণে আপনাকে ২৪ ঘণ্টার জন্য ব্যান করা হয়েছে।</p>
+    <p>কমিউনিটি নিয়ম লঙ্ঘনের কারণে আপনার অ্যাক্সেস বন্ধ করা হয়েছে। ভুল মনে হলে নিচে লিখে আপিল করুন।</p>
     <div id="banWhy" class="why" hidden><small>কারণ</small><span id="banWhyTx"></span></div>
     <div id="banT" class="cd">--:--:--</div>
     <p>বাকি সময়</p>
@@ -3892,11 +3892,19 @@ label('#imgSheetH','ছবি পাঠান','Send a photo');label('#imgCamT',
   socket.on('site',useSite);
   socket.on('site-notice',d=>{notice=d;announcement()});
   socket.on('paused',()=>{setRt('');clearMessages();setState('ended');state='landing';showScreen('landing');applyAvailability();});
+    let apTimer;
+  function apStatus(){fetch('/appeal-status?sid='+encodeURIComponent(sid)).then(r=>r.json()).then(d=>{
+    const note=$('appealStatus');
+    if(!d.ban&&d.status==='accepted'){clearInterval(apTimer);$('appealText').hidden=true;$('appealBtn').hidden=true;note.textContent=tr('✅ আপনার আপিল গৃহীত হয়েছে। ব্যান তুলে নেওয়া হয়েছে।','✅ Appeal accepted. Your ban is lifted.');$('banDone').hidden=false;}
+    else if(d.status==='declined'){clearInterval(apTimer);$('appealText').hidden=true;$('appealBtn').hidden=true;note.textContent=tr('আপনার আপিল গ্রহণ করা হয়নি।','Your appeal was not accepted.');}
+    else if(d.status==='pending'){$('appealText').hidden=true;$('appealBtn').hidden=true;note.textContent=tr('⏳ আপনার আপিল অ্যাডমিন দেখছেন। সিদ্ধান্ত এখানেই জানানো হবে।','⏳ An admin is reviewing your appeal. The result will show here.');}
+  }).catch(()=>{});}
+  socket.on('banned',()=>{clearInterval(apTimer);setTimeout(apStatus,600);apTimer=setInterval(apStatus,7000);});
   $('appealBtn').onclick=async()=>{
     const text=$('appealText').value.trim();if(!text)return;
     $('appealBtn').disabled=true;
     try{const result=await fetch('/appeal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sid,text})});
-      if(!result.ok)throw Error();$('appealText').hidden=true;$('appealBtn').textContent=tr('আপিল পাঠানো হয়েছে','Appeal sent');
+      if(!result.ok)throw Error();apStatus();
     }catch{$('appealBtn').disabled=false;$('appealStatus').textContent=tr('পাঠানো যায়নি। প্রতি ব্যানে একটি আপিল করা যায়।','Not sent. Only one appeal per ban.');}
   };
 
