@@ -3771,7 +3771,8 @@ label('#matchPrefs','ম্যাচের পছন্দ','Match preferences')
       const fd=new FormData();fd.append('file',blob,'voice.'+(/mp4/.test(blob.type)?'m4a':/ogg/.test(blob.type)?'ogg':'webm'));
       for(const [k,v] of Object.entries({api_key:sg.apiKey,timestamp:sg.timestamp,signature:sg.signature,public_id:sg.publicId,allowed_formats:sg.formats}))fd.append(k,v);
       const up=await fetch('https://api.cloudinary.com/v1_1/'+encodeURIComponent(sg.cloud)+'/video/upload',{method:'POST',body:fd,signal:r.abort.signal});if(!up.ok||!validRecording(r))throw Error();
-      const res=await socket.timeout(16000).emitWithAck('voice-send',{...target,publicId:sg.publicId});if(!res.ok)throw res;
+      const dur=Math.max(1,Math.min(60,Math.round(ms/1000)));
+      const res=await socket.timeout(16000).emitWithAck('voice-send',{...target,publicId:sg.publicId,dur});if(!res.ok)throw res;
       if(!validRecording(r))return;
       if(scope==='room'){hideIce();addMsg(res.id,'','me',null,res.t,null,res.voice);}
       else appendDmMsg({id:res.id,mine:true,text:'',voice:res.voice,at:res.at,seen:false});

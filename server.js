@@ -1626,10 +1626,28 @@ async function operate(socket,p){
     const before=Number(p.before);if(Number.isFinite(before)&&before>0)q.at={$lt:new Date(before)};
     const limit=Math.min(60,Math.max(1,Number(p.limit)||30));
     const docs=await col.dms.find(q).sort({at:-1}).limit(limit+1).toArray();
-    const more=docs.length>limit;
-    return {more,items:docs.slice(0,limit).map(d=>({id:String(d._id),pair:d.pair,at:d.at?d.at.getTime():0,from:d.fromName||'',to:d.toName||'',fromGender:d.fromGender||'',
+    let items=docs.slice(0,limit).map(d=>({id:String(d._id),pair:d.pair,at:d.at?d.at.getTime():0,from:d.fromName||'',to:d.toName||'',fromGender:d.fromGender||'',
       kind:d.image?.url?'image':d.voice?.url?'voice':'text',url:d.image?.url||d.voice?.url||'',dur:d.voice?.dur||0,text:String(d.text||'').slice(0,160),
-      rx:[d.reactFrom,d.reactTo].filter(Boolean)}))};
+      rx:[d.reactFrom,d.reactTo].filter(Boolean)}));
+    let more=docs.length>limit;
+    if(kind==='media'||kind==='voice'){
+      const cq={'messages.voice.url':{$exists:true}};
+      if(Number.isFinite(before)&&before>0)cq.updatedAt={$lt:new Date(before)};
+      const chats=await col.chats.find(cq,{projection:{_id:1,roomId:1,userA:1,userB:1,messages:1}}).sort({updatedAt:-1}).limit(limit).toArray();
+      for(const c of chats){
+        const nameA=c.userA?.username||'Guest A',nameB=c.userB?.username||'Guest B';
+        for(const m of c.messages||[]){
+          if(!m.voice?.url)continue;
+          const t=m.t instanceof Date?m.t.getTime():Number(m.t)||0;
+          if(Number.isFinite(before)&&before>0&&t>=before)continue;
+          items.push({id:c._id+':'+m.id,pair:'room:'+c.roomId,roomId:c._id,at:t,from:m.from==='A'?nameA:nameB,to:m.from==='A'?nameB:nameA,fromGender:'',
+            kind:'voice',url:m.voice.url,dur:m.voice.dur||0,text:'',rx:[]});
+        }
+      }
+      items.sort((a,b)=>b.at-a.at);
+      if(items.length>limit){more=true;items=items.slice(0,limit);}
+    }
+    return {more,items};
   }
   if(p.op==='cases'){
     const list=col?await col.cases.find({}).sort({at:-1}).skip(Math.min(100000,Math.max(0,Number(p.skip)||0))).limit(100).toArray():reportList();
@@ -3216,7 +3234,7 @@ io.on('connection', (socket) => {
       if (Date.now() < mutedUntil(socket)) return ack({ ok: false, reason: 'muted' });
       pending.delete(publicId);
       if(scope==='room'&&roomOf.get(socket.id)?.room.dbId!==meta.destination)return ack({ok:false,reason:'no_partner'});
-      const info=await features.audioInfo(CLOUD,publicId);
+      const info=await features.audioInfo(CLOUD,publicId,p.dur);
       if(!info||!socket.connected||socket.data.banned||controls.maintenance||!controls.voice||Date.now()<mutedUntil(socket))return ack({ok:false,reason:'invalid'});
       const voice = { url: voiceUrl(publicId), publicId, ...info };
 
@@ -3257,6 +3275,7 @@ io.on('connection', (socket) => {
         }
         partner.emit('message', { id, t: msgTime, text: '', voice, reply: null });
         adminNs.to('watch:' + room.id).emit('room-msg', { roomId: room.id, msg: entry });
+        adminNs.emit('dm-media', { kind: 'voice', pair: 'room:' + room.id, roomId: room.dbId, from: senderName || guestName(socket.data.sid), to: partner.data.profile ? partner.data.profile.username : guestName(partner.data.sid), at: msgTime });
         return ack({ ok: true, id, t: msgTime, text: '', voice });
       }
 
