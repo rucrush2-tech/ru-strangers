@@ -5,6 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "build": "node -e \"process.exit(0)\"",
     "test": "node --test integration.test.js"
   },
   "engines": {
